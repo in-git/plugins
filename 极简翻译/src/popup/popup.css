@@ -1,0 +1,135 @@
+@import '../shared/ui.css';
+
+:root {
+  /* 弹窗固定使用明亮主题，与参考图保持统一 */
+  color-scheme: light;
+  --et-border: rgba(124, 92, 252, 0.14);
+  --et-text: #262238;
+  --et-muted: #7c7890;
+  --et-input-bg: #ffffff;
+  --et-surface: #ffffff;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html,
+body {
+  margin: 0;
+  padding: 0;
+}
+
+body {
+  width: 300px;
+  background: linear-gradient(180deg, #ffffff 0%, #faf8ff 100%);
+  color: var(--et-text);
+  font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Microsoft YaHei', sans-serif;
+  font-size: 13px;
+  line-height: 1.6;
+}
+
+.popup {
+  padding: 14px 14px 16px;
+}
+
+.popup-loading {
+  padding: 32px 0;
+  text-align: center;
+  color: var(--et-muted);
+  font-size: 13px;
+}
+
+.popup-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 6px;
+}
+
+.popup-title {
+  color: #262238;
+  font-size: 16px;
+  font-weight: 600;
+}
+
+.popup-shortcut {
+  padding: 2px 8px;
+  border-radius: var(--et-radius-pill);
+  background: #f3efff;
+  color: #7c5cfc;
+  font-size: 11px;
+  font-weight: 500;
+}
+
+.popup-hint {
+  margin: 0 0 12px;
+  color: var(--et-muted);
+  font-size: 11px;
+  line-height: 1.5;
+}
+
+/* 每一行设置做成独立的大圆角浅色卡片，圆角与译文卡片统一 */
+.popup .et-field {
+  margin: 0 0 8px;
+  padding: 12px 14px;
+  border: 1px solid rgba(124, 92, 252, 0.12);
+  border-radius: var(--et-radius-card);
+  background: #f8f6ff;
+}
+
+.popup .et-field-title {
+  color: #262238;
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.popup .et-field-desc {
+  margin-top: 3px;
+  color: #8b85a0;
+  font-size: 11px;
+}
+
+.popup .et-switch.is-on {
+  background: #7c5cfc;
+}
+
+.popup .et-select {
+  border-color: rgba(124, 92, 252, 0.16);
+  border-radius: var(--et-radius-control);
+  background: #ffffff;
+}
+
+.popup .et-select:focus {
+  border-color: #7c5cfc;
+  box-shadow: 0 0 0 3px rgba(124, 92, 252, 0.14);
+}
+
+.popup .et-color {
+  border-radius: var(--et-radius-control);
+}
+
+.popup-foot {
+  margin-top: 14px;
+}
+
+.popup-foot .et-button {
+  width: 100%;
+  height: 38px;
+  border: none;
+  border-radius: var(--et-radius-pill);
+  background: #7c5cfc;
+  color: #ffffff;
+  font-size: 13px;
+  font-weight: 500;
+  box-shadow: 0 10px 22px rgba(124, 92, 252, 0.28);
+}
+
+.popup-foot .et-button:hover {
+  background: #6d4cf0;
+}
+
+.popup-foot .et-button:active {
+  background: #6243e6;
+}

@@ -1,0 +1,157 @@
+@import '../shared/ui.css';
+
+:root {
+  color-scheme: light dark;
+  --et-border: #e2e8f0;
+  --et-text: #0f172a;
+  --et-muted: #64748b;
+  --et-input-bg: #ffffff;
+  --et-surface: #ffffff;
+  --et-bg: #f6f8fc;
+  --et-card-bg: #ffffff;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --et-border: #33405a;
+    --et-text: #e2e8f0;
+    --et-muted: #94a3b8;
+    --et-input-bg: #262f3f;
+    --et-surface: #1e2430;
+    --et-bg: #171c26;
+    --et-card-bg: #1e2430;
+  }
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html,
+body {
+  margin: 0;
+  padding: 0;
+}
+
+body {
+  min-height: 100vh;
+  background: var(--et-bg);
+  color: var(--et-text);
+  font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Microsoft YaHei', sans-serif;
+  font-size: 14px;
+  line-height: 1.6;
+}
+
+.page {
+  max-width: 720px;
+  margin: 0 auto;
+  padding: 40px 24px 56px;
+}
+
+.page-loading {
+  padding: 80px 0;
+  text-align: center;
+  color: var(--et-muted);
+}
+
+.page-head {
+  margin-bottom: 20px;
+}
+
+.page-head h1 {
+  margin: 0 0 6px;
+  font-size: 22px;
+  font-weight: 600;
+}
+
+.page-head p {
+  margin: 0;
+  color: var(--et-muted);
+  font-size: 13px;
+}
+
+.card {
+  margin-bottom: 16px;
+  padding: 4px 20px 16px;
+  border: 1px solid var(--et-border);
+  border-radius: var(--et-radius-card);
+  background: var(--et-card-bg);
+}
+
+.card h2 {
+  margin: 16px 0 4px;
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.card .note {
+  margin: 4px 0 8px;
+  color: var(--et-muted);
+  font-size: 12px;
+  line-height: 1.6;
+}
+
+.note-list {
+  margin: 4px 0 0;
+  padding-left: 18px;
+  color: var(--et-muted);
+  font-size: 12px;
+  line-height: 1.8;
+}
+
+.mono-input {
+  width: 260px;
+  font-family: ui-monospace, SFMono-Regular, Consolas, monospace;
+  font-size: 12px;
+}
+
+.shortcut-badge {
+  padding: 3px 10px;
+  border: 1px solid var(--et-border);
+  border-radius: var(--et-radius-control);
+  background: var(--et-input-bg);
+  color: var(--et-muted);
+  font-family: ui-monospace, SFMono-Regular, Consolas, monospace;
+  font-size: 12px;
+}
+
+.card-actions {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-top: 14px;
+}
+
+.status {
+  font-size: 12px;
+  color: var(--et-muted);
+}
+
+.status-saved {
+  color: #15803d;
+}
+
+.status-empty,
+.status-error {
+  color: #dc2626;
+}
+
+@media (max-width: 640px) {
+  .page {
+    padding: 24px 16px 40px;
+  }
+
+  .mono-input {
+    width: 100%;
+  }
+
+  .et-field {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 8px;
+  }
+
+  .et-field-control {
+    width: 100%;
+  }
+}

@@ -1,0 +1,10 @@
+{
+  "extName": {
+    "message": "极简翻译",
+    "description": "扩展名称"
+  },
+  "extDescription": {
+    "message": "选中文字即可翻译，支持快捷键唤起与复制。",
+    "description": "扩展描述"
+  }
+}
