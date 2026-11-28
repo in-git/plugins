@@ -10,28 +10,27 @@ export default defineConfig(() => {
     plugins: [
       react(),
       tailwindcss(),
-      // Copies src/assets into dist/ so root-relative URLs like
-      // "/src/assets/images/..." (e.g. generate_image output) still resolve
-      // in production builds. Do not remove.
+      // Copies top-level assets into dist/ so bundled wallpaper URLs resolve
+      // both in the dev server and inside the extension. Do not remove.
       {
-        name: 'copy-unbundled-src-assets',
+        name: 'copy-unbundled-assets',
         apply: 'build',
         closeBundle(error?: Error): void {
           if (error) {
             return;
           }
-          const distDir = path.resolve(__dirname, 'dist');
-          const srcAssets = path.resolve(__dirname, 'src/assets');
-          const distAssets = path.resolve(distDir, 'src/assets');
-          if (fs.existsSync(distDir) && fs.existsSync(srcAssets)) {
-            fs.cpSync(srcAssets, distAssets, {recursive: true, force: true});
+          const distDir = path.resolve(import.meta.dirname, 'dist');
+          const assetsDir = path.resolve(import.meta.dirname, 'assets');
+          const distAssets = path.resolve(distDir, 'assets');
+          if (fs.existsSync(distDir) && fs.existsSync(assetsDir)) {
+            fs.cpSync(assetsDir, distAssets, {recursive: true, force: true});
           }
         },
       },
     ],
     resolve: {
       alias: {
-        '@': path.resolve(__dirname, '.'),
+        '@': path.resolve(import.meta.dirname, '.'),
       },
     },
     server: {

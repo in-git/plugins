@@ -37,6 +37,9 @@ export interface BookmarkEntry {
   category: string;
   addedAt: string;
   description: string;
+  parentId?: string;
+  path?: string[];
+  source?: 'browser' | 'local';
 }
 
 export interface WallpaperOption {

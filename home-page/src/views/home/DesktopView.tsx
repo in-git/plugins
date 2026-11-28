@@ -125,6 +125,7 @@ export const DesktopView: React.FC<DesktopViewProps> = ({ controller }) => {
           onOpenFavorites={() => actions.openFavorites(null)}
           onOpenWallpapers={actions.openWallpaperModal}
           onOpenSettings={() => actions.openSettings('behavior')}
+          onCreateFolder={actions.openCreateFolder}
         />
       )}
 

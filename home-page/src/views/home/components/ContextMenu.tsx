@@ -1,10 +1,12 @@
 import React, { useEffect, useRef } from 'react';
+import { Button, Tooltip } from '@heroui/react';
 import {
   Bookmark,
   ExternalLink,
   FolderInput,
   FolderMinus,
   FolderOpen,
+  FolderPlus,
   Image as ImageIcon,
   Pencil,
   SlidersHorizontal,
@@ -29,6 +31,7 @@ interface ContextMenuProps {
   onOpenFavorites: () => void;
   onOpenWallpapers: () => void;
   onOpenSettings: () => void;
+  onCreateFolder: () => void;
 }
 
 export const ContextMenu: React.FC<ContextMenuProps> = ({
@@ -44,6 +47,7 @@ export const ContextMenu: React.FC<ContextMenuProps> = ({
   onOpenFavorites,
   onOpenWallpapers,
   onOpenSettings,
+  onCreateFolder,
 }) => {
   const menuRef = useRef<HTMLDivElement>(null);
 
@@ -75,6 +79,22 @@ export const ContextMenu: React.FC<ContextMenuProps> = ({
     >
       {target.kind === 'desktop' ? (
         <>
+          <Tooltip delay={0}>
+            <Button
+              variant="ghost"
+              className="w-full h-auto justify-start gap-2.5 px-3.5 py-2 text-xs font-normal text-slate-800 dark:text-slate-100"
+              onPress={() => {
+                onCreateFolder();
+                onClose();
+              }}
+            >
+              <FolderPlus className="w-3.5 h-3.5 opacity-70" />
+              <span>新建文件夹</span>
+            </Button>
+            <Tooltip.Content placement="right">
+              <p>在桌面创建新文件夹</p>
+            </Tooltip.Content>
+          </Tooltip>
           <button
             type="button"
             onClick={() => {

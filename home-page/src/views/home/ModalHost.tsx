@@ -1,6 +1,7 @@
 import React from 'react';
 import { AnimatePresence } from 'motion/react';
 import { FavoritesModal } from './components/FavoritesModal';
+import { FolderCreateModal } from './components/FolderCreateModal';
 import { FolderModal } from './components/FolderModal';
 import { SettingsModal } from './components/SettingsModal';
 import { SiteEditModal } from './components/SiteEditModal';
@@ -16,11 +17,14 @@ export const ModalHost: React.FC<ModalHostProps> = ({ controller }) => {
   const {
     settings,
     bookmarks,
+    bookmarksLoading,
+    bookmarksError,
     desktopItems,
     activeFolder,
     activeBreadcrumbs,
     favoritesState,
     wallpaperModalOpen,
+    folderCreateOpen,
     settingsState,
     siteModalState,
     allFolderOptions,
@@ -55,9 +59,11 @@ export const ModalHost: React.FC<ModalHostProps> = ({ controller }) => {
           desktopItems={desktopItems}
           defaultTargetFolderId={favoritesState.targetFolderId}
           openInNewTab={settings.openInNewTab}
+          bookmarksLoading={bookmarksLoading}
+          bookmarksError={bookmarksError}
           onClose={actions.closeFavorites}
+          onReloadBookmarks={actions.reloadBookmarks}
           onAddToDesktop={actions.handleAddBookmarkToDesktop}
-          onAddNewBookmark={actions.handleAddNewBookmark}
           onDeleteBookmark={actions.handleDeleteBookmark}
         />
       )}
@@ -70,6 +76,12 @@ export const ModalHost: React.FC<ModalHostProps> = ({ controller }) => {
           onClose={actions.closeWallpaperModal}
         />
       )}
+
+      <FolderCreateModal
+        isOpen={folderCreateOpen}
+        onClose={actions.closeCreateFolder}
+        onCreate={actions.handleCreateFolder}
+      />
 
       {settingsState.open && (
         <SettingsModal

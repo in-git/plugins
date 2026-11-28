@@ -5,8 +5,14 @@ import {
   DEFAULT_SETTINGS,
   DEFAULT_SYSTEM_ACTIONS,
   INITIAL_DESKTOP_ITEMS,
-  MOCK_BOOKMARKS,
 } from '../../data/mockData';
+import {
+  ensureBrowserBookmarksReady,
+  isBrowserBookmarksSupported,
+  readBrowserBookmarks,
+  removeBrowserBookmark,
+  subscribeBrowserBookmarks,
+} from '../../services/browserBookmarks';
 import {
   AppSettings,
   BookmarkEntry,
@@ -30,10 +36,11 @@ import { createId, getDeterministicColor, normalizeUrl } from '../../utils/url';
 export type SettingsTab = 'wallpaper' | 'behavior' | 'data';
 
 const STORAGE_KEYS = {
-  items: 'wenlong_home_items_v1',
+  items: 'wenlong_home_items_v2',
   settings: 'wenlong_home_settings_v1',
-  bookmarks: 'wenlong_home_bookmarks_v1',
 };
+
+const LEGACY_STORAGE_KEYS = ['wenlong_home_items_v1', 'wenlong_home_bookmarks_v1'];
 
 const REMOVED_ACTION_KINDS = new Set<string>(['new-site', 'new-folder']);
 
@@ -72,9 +79,9 @@ export function useHomePageController() {
     ...DEFAULT_SETTINGS,
     ...loadStored<Partial<AppSettings>>(STORAGE_KEYS.settings, {}),
   }));
-  const [bookmarks, setBookmarks] = useState<BookmarkEntry[]>(() =>
-    loadStored(STORAGE_KEYS.bookmarks, MOCK_BOOKMARKS)
-  );
+  const [bookmarks, setBookmarks] = useState<BookmarkEntry[]>([]);
+  const [bookmarksLoading, setBookmarksLoading] = useState(true);
+  const [bookmarksError, setBookmarksError] = useState<string | null>(null);
 
   const [openFolderId, setOpenFolderId] = useState<string | null>(null);
   const [favoritesState, setFavoritesState] = useState<{
@@ -82,6 +89,7 @@ export function useHomePageController() {
     targetFolderId: string | null;
   }>({ open: false, targetFolderId: null });
   const [wallpaperModalOpen, setWallpaperModalOpen] = useState(false);
+  const [folderCreateOpen, setFolderCreateOpen] = useState(false);
   const [settingsState, setSettingsState] = useState<{
     open: boolean;
     tab: SettingsTab;
@@ -113,15 +121,44 @@ export function useHomePageController() {
 
   useEffect(() => {
     try {
-      window.localStorage.setItem(STORAGE_KEYS.bookmarks, JSON.stringify(bookmarks));
+      LEGACY_STORAGE_KEYS.forEach((key) => window.localStorage.removeItem(key));
     } catch {
-      // Ignore quota errors
+      // Ignore storage errors
     }
-  }, [bookmarks]);
+  }, []);
 
   const showToast = useCallback((msg: string) => {
     setToastMessage(msg);
   }, []);
+
+  const reloadBookmarks = useCallback(async () => {
+    if (!isBrowserBookmarksSupported()) {
+      setBookmarksError('当前普通网页环境无法读取浏览器收藏夹，请在 Edge 扩展新标签页中测试。');
+      setBookmarksLoading(false);
+      return;
+    }
+
+    setBookmarksLoading(true);
+    try {
+      const data = await ensureBrowserBookmarksReady();
+      setBookmarks(data);
+      setBookmarksError(null);
+    } catch {
+      setBookmarksError('读取浏览器收藏夹失败，请重新加载扩展后再试。');
+    } finally {
+      setBookmarksLoading(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    void reloadBookmarks();
+    const unsubscribe = subscribeBrowserBookmarks(() => {
+      void readBrowserBookmarks()
+        .then(setBookmarks)
+        .catch(() => setBookmarksError('同步浏览器收藏夹失败。'));
+    });
+    return unsubscribe;
+  }, [reloadBookmarks]);
 
   useEffect(() => {
     if (!toastMessage) return;
@@ -248,6 +285,24 @@ export function useHomePageController() {
       updateFolderById(prev, folderId, (folder) => ({ ...folder, name: newName }))
     );
   }, []);
+
+  const handleCreateFolder = useCallback(
+    (name: string) => {
+      const trimmed = name.trim();
+      if (!trimmed) return;
+
+      const newFolder: FolderItem = {
+        id: createId('folder'),
+        type: 'folder',
+        name: trimmed,
+        items: [],
+        createdAt: Date.now(),
+      };
+      setDesktopItems((prev) => [...prev, newFolder]);
+      showToast(`已新建文件夹「${trimmed}」`);
+    },
+    [showToast]
+  );
 
   const handleReorderInFolder = useCallback(
     (folderId: string, draggedId: string, targetId: string, position: 'before' | 'after') => {
@@ -376,22 +431,18 @@ export function useHomePageController() {
     [allFolderOptions, showToast]
   );
 
-  const handleAddNewBookmark = useCallback(
-    (entry: Omit<BookmarkEntry, 'id' | 'addedAt'>) => {
-      const created: BookmarkEntry = {
-        ...entry,
-        id: createId('bm'),
-        addedAt: new Date().toISOString().slice(0, 10),
-      };
-      setBookmarks((prev) => [created, ...prev]);
-      showToast(`已收藏「${entry.title}」`);
+  const handleDeleteBookmark = useCallback(
+    async (id: string) => {
+      try {
+        await removeBrowserBookmark(id);
+        setBookmarks((prev) => prev.filter((bookmark) => bookmark.id !== id));
+        showToast('已从浏览器收藏夹移除');
+      } catch {
+        showToast('删除收藏失败，请检查浏览器收藏夹权限。');
+      }
     },
     [showToast]
   );
-
-  const handleDeleteBookmark = useCallback((id: string) => {
-    setBookmarks((prev) => prev.filter((b) => b.id !== id));
-  }, []);
 
   const handleUpdateSettings = useCallback((patch: Partial<AppSettings>) => {
     setSettings((prev) => ({ ...prev, ...patch }));
@@ -424,10 +475,7 @@ export function useHomePageController() {
         if (parsed.settings) {
           setSettings((prev) => ({ ...prev, ...parsed.settings }));
         }
-        if (Array.isArray(parsed.bookmarks)) {
-          setBookmarks(parsed.bookmarks);
-        }
-        showToast('配置已成功导入');
+        showToast('配置已成功导入，浏览器收藏夹保持不变');
         return true;
       } catch {
         return false;
@@ -439,7 +487,6 @@ export function useHomePageController() {
   const handleResetAll = useCallback(() => {
     setDesktopItems(INITIAL_DESKTOP_ITEMS);
     setSettings(DEFAULT_SETTINGS);
-    setBookmarks(MOCK_BOOKMARKS);
     setOpenFolderId(null);
     showToast('已恢复默认桌面与设置');
   }, [showToast]);
@@ -486,6 +533,9 @@ export function useHomePageController() {
   const openWallpaperModal = useCallback(() => setWallpaperModalOpen(true), []);
   const closeWallpaperModal = useCallback(() => setWallpaperModalOpen(false), []);
 
+  const openCreateFolder = useCallback(() => setFolderCreateOpen(true), []);
+  const closeCreateFolder = useCallback(() => setFolderCreateOpen(false), []);
+
   const openSettings = useCallback((tab: SettingsTab = 'behavior') => {
     setSettingsState({ open: true, tab });
   }, []);
@@ -511,6 +561,8 @@ export function useHomePageController() {
     desktopItems,
     settings,
     bookmarks,
+    bookmarksLoading,
+    bookmarksError,
     contextMenu,
     toastMessage,
     isLightSurface,
@@ -524,6 +576,7 @@ export function useHomePageController() {
     activeBreadcrumbs,
     favoritesState,
     wallpaperModalOpen,
+    folderCreateOpen,
     settingsState,
     siteModalState,
     actions: {
@@ -536,14 +589,15 @@ export function useHomePageController() {
       handleMoveItemToFolder,
       handleMoveItemOutToDesktop,
       handleRenameFolder,
+      handleCreateFolder,
       handleReorderInFolder,
       handleDeleteItemInFolder,
       handleDissolveFolder,
       handleDeleteDesktopItem,
       handleSaveSite,
       handleAddBookmarkToDesktop,
-      handleAddNewBookmark,
       handleDeleteBookmark,
+      reloadBookmarks,
       handleUpdateSettings,
       handleExportData,
       handleImportData,
@@ -555,6 +609,8 @@ export function useHomePageController() {
       closeFavorites,
       openWallpaperModal,
       closeWallpaperModal,
+      openCreateFolder,
+      closeCreateFolder,
       openSettings,
       closeSettings,
       openSiteEditor,
