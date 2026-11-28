@@ -105,6 +105,14 @@ body {
   font-size: 12px;
 }
 
+.feedback-link {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  text-decoration: none;
+  white-space: nowrap;
+}
+
 .shortcut-badge {
   padding: 3px 10px;
   border: 1px solid var(--et-border);

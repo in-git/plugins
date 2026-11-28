@@ -1,10 +1,17 @@
 # 极简翻译 · 译文呈现与交互改造说明
 
 > **变更日期**：2026-11-28
-> **当前版本**：0.1.6
+> **当前版本**：0.1.7
 > **涉及模块**：整页翻译（`src/content/page-translate.js`）、译文弹窗（`Panel.jsx` / `panel.css`）、选区触发（`src/content/index.jsx`）、全局样式（`shared/ui.css` / `popup.css` / `options.css`）、打包链路（根目录 `build.mjs` / `pack.mjs` / `bump-version.mjs`）
 >
 > **项目结构对齐**：项目目录由「极简翻译」改为 `translate-extension`（package name 同步），目录布局、构建脚本命名与打包产物路径均与仓库其它扩展统一；manifest 与图标、HTML 入口从 `public/` 与根目录移入 `src/`，构建脚本从 `scripts/` 提升到根目录。扩展显示名仍为「极简翻译」。
+
+---
+
+## 0. 反馈交流模块（v0.1.7）
+
+- 设置面板新增「反馈交流」卡片，含「关注B站」入口，点击新窗口打开作者 B 站空间 `https://space.bilibili.com/3706965849016893`（与仓库其它扩展的反馈链接一致）。
+- 改动文件：`src/options/App.jsx`、`src/options/options.css`。
 
 ---
 

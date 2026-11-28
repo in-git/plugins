@@ -10,6 +10,9 @@ function openShortcutSettings() {
   chrome.tabs.create({ url });
 }
 
+// 反馈交流入口：与仓库其它扩展一致，指向作者的 B 站空间
+const FEEDBACK_URL = 'https://space.bilibili.com/3706965849016893';
+
 export default function App() {
   const [settings, setSettings] = useState(null);
   const [shortcuts, setShortcuts] = useState({ selection: '', page: '' });
@@ -120,6 +123,21 @@ export default function App() {
           />
         </Field>
         <p className="note">两个接口都会收到选中的文本；免费额度均按 IP 计算，不提供密钥配置。</p>
+      </section>
+
+      <section className="card">
+        <h2>反馈交流</h2>
+        <Field title="关注B站" description="关注作者的 B 站空间，获取更多工具与更新">
+          <a
+            className="et-button feedback-link"
+            href={FEEDBACK_URL}
+            target="_blank"
+            rel="noopener noreferrer"
+            aria-label="关注B站"
+          >
+            关注B站
+          </a>
+        </Field>
       </section>
 
       <section className="card">
