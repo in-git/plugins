@@ -10,3 +10,20 @@ _resize.mjs
 _check.mjs
 _check_img.mjs
 *.ps1
+
+# 环境变量与密钥（禁止提交）
+.env
+.env.*
+!.env.example
+*.key
+*.pem
+*.p12
+credentials.json
+secrets.json
+
+# 本地缓存
+.cache/
+__pycache__/
+*.pyc
+.DS_Store
+Thumbs.db
