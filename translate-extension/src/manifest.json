@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "极简翻译",
-  "version": "0.1.5",
+  "version": "0.1.6",
   "description": "选中文字按 Alt+T 或整页翻译，支持快捷键唤起与复制。",
   "minimum_chrome_version": "114",
   "icons": {

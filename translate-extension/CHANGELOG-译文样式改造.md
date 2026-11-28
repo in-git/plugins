@@ -1,7 +1,7 @@
 # 极简翻译 · 译文呈现与交互改造说明
 
 > **变更日期**：2026-11-28
-> **当前版本**：0.1.5
+> **当前版本**：0.1.6
 > **涉及模块**：整页翻译（`src/content/page-translate.js`）、译文弹窗（`Panel.jsx` / `panel.css`）、选区触发（`src/content/index.jsx`）、全局样式（`shared/ui.css` / `popup.css` / `options.css`）、打包链路（根目录 `build.mjs` / `pack.mjs` / `bump-version.mjs`）
 >
 > **项目结构对齐**：项目目录由「极简翻译」改为 `translate-extension`（package name 同步），目录布局、构建脚本命名与打包产物路径均与仓库其它扩展统一；manifest 与图标、HTML 入口从 `public/` 与根目录移入 `src/`，构建脚本从 `scripts/` 提升到根目录。扩展显示名仍为「极简翻译」。
@@ -72,7 +72,7 @@
 ### 3.5 打包链路（根目录脚本）
 
 - `pack.mjs`：手写 zip，条目路径强制用 `/`，修复 Edge「Couldn't load icon icons/icon16.png」错误；产物为 `releases/translate-extension.zip` 与同名解压目录。
-- `bump-version.mjs`：patch 版本 +1，同步 `package.json` 与 `src/manifest.json`。
+- `scripts/bump-version.mjs`：patch 版本 +1，同步 `package.json` 与 `src/manifest.json`。
 - `build.mjs`：统一构建入口（内部按目标调用 Vite），复制 manifest 与 icons 到 `dist/`。
 - `npm run pack` 一条命令完成「递增版本 → 构建 → 打包」，与仓库其它扩展约定一致。
 

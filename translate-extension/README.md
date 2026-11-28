@@ -33,7 +33,7 @@ npm run build      # 构建到 dist/
 npm run pack       # 递增版本 + 构建 + 生成 releases/translate-extension.zip
 ```
 
-`npm run pack` 会先执行 `bump-version.mjs` 自动递增 patch 版本，同步更新 `package.json` 与 `src/manifest.json`，再构建并打包。产物固定为 `releases/translate-extension.zip`（每次覆盖），同时生成可「加载已解压的扩展程序」的目录 `releases/translate-extension/`。打包脚本手写 zip 并强制正斜杠路径，规避 Edge 图标加载失败问题。
+`npm run pack` 会先执行 `scripts/bump-version.mjs` 自动递增 patch 版本，同步更新 `package.json` 与 `src/manifest.json`，再构建并打包。产物固定为 `releases/translate-extension.zip`（每次覆盖），同时生成可「加载已解压的扩展程序」的目录 `releases/translate-extension/`。打包脚本手写 zip 并强制正斜杠路径，规避 Edge 图标加载失败问题。
 
 ### 加载到浏览器
 
@@ -58,7 +58,8 @@ npm run pack       # 递增版本 + 构建 + 生成 releases/translate-extension
 ```
 build.mjs        # 统一构建入口（内部按目标调用 Vite）
 pack.mjs         # 打包：生成 releases/translate-extension.zip 与解压目录
-bump-version.mjs # 版本号 patch +1
+scripts/
+  bump-version.mjs # 版本号 patch +1
 sync-edge.mjs    # 可选：构建产物同步到本机 Edge 加载目录
 vite.config.mjs  # Vite 多入口配置
 src/
