@@ -1,6 +1,6 @@
-# 极简翻译
+# translate-extension（极简翻译）
 
-一个面向 Chromium 内核浏览器（Chrome / Edge）的翻译扩展，Manifest V3 架构。选中文字按快捷键弹出译文，或一键把整页正文译成目标语言。
+一个面向 Chromium 内核浏览器（Chrome / Edge）的翻译扩展，Manifest V3 架构。选中文字按快捷键弹出译文，或一键把整页正文译成目标语言。项目结构与本仓库其它扩展一致：根目录构建脚本 + `src/` 源码与静态资源。
 
 ## 功能
 
@@ -30,15 +30,15 @@
 ```bash
 npm install
 npm run build      # 构建到 dist/
-npm run package    # 递增版本 + 构建 + 生成 极简翻译-x.y.z.zip
+npm run pack       # 递增版本 + 构建 + 生成 releases/translate-extension.zip
 ```
 
-`npm run package` 会自动递增 patch 版本号，同步更新 `package.json` 与 `public/manifest.json`，并删除旧版本 zip。需要指定版本号时：`npm run package -- 1.2.0`。
+`npm run pack` 会先执行 `bump-version.mjs` 自动递增 patch 版本，同步更新 `package.json` 与 `src/manifest.json`，再构建并打包。产物固定为 `releases/translate-extension.zip`（每次覆盖），同时生成可「加载已解压的扩展程序」的目录 `releases/translate-extension/`。打包脚本手写 zip 并强制正斜杠路径，规避 Edge 图标加载失败问题。
 
 ### 加载到浏览器
 
 1. 在 `edge://extensions` / `chrome://extensions` 打开「开发人员模式」。
-2. 选择「加载已解压的扩展程序」，选中 `dist/` 目录；或将 `极简翻译-x.y.z.zip` 拖入扩展页面。
+2. 选择「加载已解压的扩展程序」，选中 `dist/` 或 `releases/translate-extension/` 目录；或将 `releases/translate-extension.zip` 拖入扩展页面。
 3. 到 `edge://extensions/shortcuts` 确认 `Alt+T` 和 `Alt+Shift+Z` 已绑定。
 
 ## 翻译接口
@@ -56,14 +56,21 @@ npm run package    # 递增版本 + 构建 + 生成 极简翻译-x.y.z.zip
 ## 目录结构
 
 ```
+build.mjs        # 统一构建入口（内部按目标调用 Vite）
+pack.mjs         # 打包：生成 releases/translate-extension.zip 与解压目录
+bump-version.mjs # 版本号 patch +1
+sync-edge.mjs    # 可选：构建产物同步到本机 Edge 加载目录
+vite.config.mjs  # Vite 多入口配置
 src/
+  manifest.json  # 扩展清单
+  icons/         # 图标（含 dark/）
+  popup.html / options.html  # 页面入口
   background/    # Service worker：消息路由、翻译请求、快捷键分发
   content/       # 选区面板、整页翻译 DOM 注入与还原
   options/       # 设置页（React）
   popup/         # 工具栏弹窗（React）
   shared/        # 常量、存储、共享样式
-public/          # manifest、图标
-scripts/         # 构建、Edge 同步、打包脚本
+  _locales/      # 语言包（仅源码，不进 dist）
 ```
 
 ## 已知限制

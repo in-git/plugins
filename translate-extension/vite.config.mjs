@@ -18,8 +18,8 @@ const fixedOutput = {
 function pageConfig(name) {
   return {
     base: './',
-    // 不整体复制 public：_locales 会被 Edge 判为系统保留名而拒绝加载，
-    // manifest 与 icons 由 scripts/build.mjs 显式复制
+    // 不整体复制静态资源：_locales 会被 Edge 判为系统保留名而拒绝加载，
+    // manifest 与 icons 由根目录 build.mjs 显式复制
     publicDir: false,
     plugins: [react()],
     // 库/IIFE 产物不会自动替换 NODE_ENV，显式写死为 production
@@ -35,7 +35,7 @@ function pageConfig(name) {
       cssCodeSplit: true,
       sourcemap: false,
       rollupOptions: {
-        input: { [name]: resolve(root, `${name}.html`) },
+        input: { [name]: resolve(root, 'src', `${name}.html`) },
         output: fixedOutput,
       },
     },

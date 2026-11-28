@@ -1,8 +1,10 @@
 # 极简翻译 · 译文呈现与交互改造说明
 
 > **变更日期**：2026-11-28
-> **当前版本**：0.1.4
-> **涉及模块**：整页翻译（`src/content/page-translate.js`）、译文弹窗（`Panel.jsx` / `panel.css`）、选区触发（`src/content/index.jsx`）、全局样式（`shared/ui.css` / `popup.css` / `options.css`）、打包链路（`scripts/`）
+> **当前版本**：0.1.5
+> **涉及模块**：整页翻译（`src/content/page-translate.js`）、译文弹窗（`Panel.jsx` / `panel.css`）、选区触发（`src/content/index.jsx`）、全局样式（`shared/ui.css` / `popup.css` / `options.css`）、打包链路（根目录 `build.mjs` / `pack.mjs` / `bump-version.mjs`）
+>
+> **项目结构对齐**：项目目录由「极简翻译」改为 `translate-extension`（package name 同步），目录布局、构建脚本命名与打包产物路径均与仓库其它扩展统一；manifest 与图标、HTML 入口从 `public/` 与根目录移入 `src/`，构建脚本从 `scripts/` 提升到根目录。扩展显示名仍为「极简翻译」。
 
 ---
 
@@ -67,11 +69,12 @@
 - **主色**：设置页残留蓝色 `#2f6bff` 全量替换为紫色 `#7c5cfc`。
 - **译文弹窗**：按参考图重构——浅灰紫大圆角卡片、双色粗体标题、右上 CSS 星球装饰、浅紫内容区、底部胶囊按钮（关闭 / 复制）。辅助灰字对比度从 2.1–2.9:1 提升到 ≥4.55:1，过 WCAG AA。
 
-### 3.5 打包链路（`scripts/`）
+### 3.5 打包链路（根目录脚本）
 
-- `scripts/zip_dist.py`：Python zipfile 打包，arcname 显式把 `os.sep` 换成 `/`，修复 Edge「Couldn't load icon icons/icon16.png」错误。
-- `scripts/package.mjs`：一键流程——读版本 → patch +1 → 同步 `package.json` 与 `manifest.json` → `npm run build` → 打包 → 删除旧版本 zip。
-- `package.json` 新增 `npm run package`；显式指定版本用 `npm run package -- 1.2.0`。
+- `pack.mjs`：手写 zip，条目路径强制用 `/`，修复 Edge「Couldn't load icon icons/icon16.png」错误；产物为 `releases/translate-extension.zip` 与同名解压目录。
+- `bump-version.mjs`：patch 版本 +1，同步 `package.json` 与 `src/manifest.json`。
+- `build.mjs`：统一构建入口（内部按目标调用 Vite），复制 manifest 与 icons 到 `dist/`。
+- `npm run pack` 一条命令完成「递增版本 → 构建 → 打包」，与仓库其它扩展约定一致。
 
 ---
 
@@ -95,8 +98,8 @@
 
 ## 6. 影响范围与回滚
 
-**改动文件**：`src/content/page-translate.js`、`src/content/index.jsx`、`src/content/Panel.jsx`、`src/content/panel.css`、`src/shared/ui.css`、`src/shared/constants.js`、`src/shared/storage.js`、`src/popup/App.jsx`、`src/popup/popup.css`、`src/options/App.jsx`、`src/options/options.css`、`public/manifest.json`、`package.json`、`scripts/`（新增打包脚本）、`README.md`。
+**改动文件**：`src/content/page-translate.js`、`src/content/index.jsx`、`src/content/Panel.jsx`、`src/content/panel.css`、`src/shared/ui.css`、`src/shared/constants.js`、`src/shared/storage.js`、`src/popup/App.jsx`、`src/popup/popup.css`、`src/options/App.jsx`、`src/options/options.css`、`src/manifest.json`、`package.json`、`build.mjs` / `pack.mjs` / `bump-version.mjs`（打包脚本）、`README.md`。
 
 **不受影响**：翻译接口调用（suapi / MyMemory）、设置存储与迁移、站点黑名单、复制功能。
 
-**回滚**：各版本改动集中在上述文件，可用 git 逐版本回退；`npm run package -- <版本号>` 可打包指定版本。
+**回滚**：各版本改动集中在上述文件，可用 git 逐版本回退；需指定版本时手动改 `package.json` 与 `src/manifest.json` 的版本号后再 `npm run build && node pack.mjs`。
