@@ -1,0 +1,66 @@
+export type SystemActionKind =
+  | 'favorites'
+  | 'wallpaper'
+  | 'settings';
+
+export interface WebSiteItem {
+  id: string;
+  type: 'site';
+  title: string;
+  url: string;
+  accentColor?: string;
+  createdAt: number;
+}
+
+export interface FolderItem {
+  id: string;
+  type: 'folder';
+  name: string;
+  items: Array<WebSiteItem | FolderItem>;
+  createdAt: number;
+}
+
+export interface SystemActionItem {
+  id: string;
+  type: 'action';
+  action: SystemActionKind;
+  title: string;
+  createdAt: number;
+}
+
+export type DesktopItem = WebSiteItem | FolderItem | SystemActionItem;
+
+export interface BookmarkEntry {
+  id: string;
+  title: string;
+  url: string;
+  category: string;
+  addedAt: string;
+  description: string;
+}
+
+export interface WallpaperOption {
+  id: string;
+  name: string;
+  subtitle: string;
+  kind: 'image' | 'gradient';
+  src: string;
+  recommendedTheme: 'dark' | 'light';
+}
+
+export type SearchEngineId = 'bing' | 'google' | 'baidu' | 'duckduckgo';
+
+export type GridDensity = 'compact' | 'comfortable' | 'spacious';
+
+export interface AppSettings {
+  wallpaperId: string;
+  customWallpaperUrl: string;
+  wallpaperBlur: number;
+  wallpaperDim: number;
+  showClock: boolean;
+  showSearchBar: boolean;
+  searchEngine: SearchEngineId;
+  openInNewTab: boolean;
+  gridDensity: GridDensity;
+  surfaceTheme: 'auto' | 'dark' | 'light';
+}

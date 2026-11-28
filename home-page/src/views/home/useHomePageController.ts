@@ -1,0 +1,566 @@
+import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import { ContextMenuTarget } from './components/ContextMenu';
+import {
+  BUILT_IN_WALLPAPERS,
+  DEFAULT_SETTINGS,
+  DEFAULT_SYSTEM_ACTIONS,
+  INITIAL_DESKTOP_ITEMS,
+  MOCK_BOOKMARKS,
+} from '../../data/mockData';
+import {
+  AppSettings,
+  BookmarkEntry,
+  DesktopItem,
+  FolderItem,
+  SystemActionKind,
+  WebSiteItem,
+} from '../../types';
+import {
+  containsItemId,
+  dissolveFolderById,
+  findFolderById,
+  FolderEntry,
+  getAllFolders,
+  getFolderPath,
+  removeItemById,
+  updateFolderById,
+} from '../../utils/desktopTree';
+import { createId, getDeterministicColor, normalizeUrl } from '../../utils/url';
+
+export type SettingsTab = 'wallpaper' | 'behavior' | 'data';
+
+const STORAGE_KEYS = {
+  items: 'wenlong_home_items_v1',
+  settings: 'wenlong_home_settings_v1',
+  bookmarks: 'wenlong_home_bookmarks_v1',
+};
+
+const REMOVED_ACTION_KINDS = new Set<string>(['new-site', 'new-folder']);
+
+function filterRemovedActions(items: DesktopItem[]): DesktopItem[] {
+  return items.filter(
+    (item) => !(item.type === 'action' && REMOVED_ACTION_KINDS.has(item.action as string))
+  );
+}
+
+function loadStored<T>(key: string, fallback: T): T {
+  try {
+    const raw = window.localStorage.getItem(key);
+    if (!raw) return fallback;
+    return JSON.parse(raw) as T;
+  } catch {
+    return fallback;
+  }
+}
+
+function loadDesktopItemsWithActions(): DesktopItem[] {
+  const stored = filterRemovedActions(
+    loadStored<DesktopItem[]>(STORAGE_KEYS.items, INITIAL_DESKTOP_ITEMS)
+  );
+  const existingActions = new Set(
+    stored
+      .filter((it): it is Extract<DesktopItem, { type: 'action' }> => it.type === 'action')
+      .map((it) => it.action)
+  );
+  const missingActions = DEFAULT_SYSTEM_ACTIONS.filter((a) => !existingActions.has(a.action));
+  return missingActions.length > 0 ? [...stored, ...missingActions] : stored;
+}
+
+export function useHomePageController() {
+  const [desktopItems, setDesktopItems] = useState<DesktopItem[]>(loadDesktopItemsWithActions);
+  const [settings, setSettings] = useState<AppSettings>(() => ({
+    ...DEFAULT_SETTINGS,
+    ...loadStored<Partial<AppSettings>>(STORAGE_KEYS.settings, {}),
+  }));
+  const [bookmarks, setBookmarks] = useState<BookmarkEntry[]>(() =>
+    loadStored(STORAGE_KEYS.bookmarks, MOCK_BOOKMARKS)
+  );
+
+  const [openFolderId, setOpenFolderId] = useState<string | null>(null);
+  const [favoritesState, setFavoritesState] = useState<{
+    open: boolean;
+    targetFolderId: string | null;
+  }>({ open: false, targetFolderId: null });
+  const [wallpaperModalOpen, setWallpaperModalOpen] = useState(false);
+  const [settingsState, setSettingsState] = useState<{
+    open: boolean;
+    tab: SettingsTab;
+  }>({ open: false, tab: 'behavior' });
+  const [siteModalState, setSiteModalState] = useState<{
+    open: boolean;
+    site?: WebSiteItem;
+    folderId?: string | null;
+  }>({ open: false });
+  const [contextMenu, setContextMenu] = useState<ContextMenuTarget | null>(null);
+  const [toastMessage, setToastMessage] = useState<string | null>(null);
+  const [customWallpaperBroken, setCustomWallpaperBroken] = useState(false);
+
+  useEffect(() => {
+    try {
+      window.localStorage.setItem(STORAGE_KEYS.items, JSON.stringify(desktopItems));
+    } catch {
+      // Ignore quota errors
+    }
+  }, [desktopItems]);
+
+  useEffect(() => {
+    try {
+      window.localStorage.setItem(STORAGE_KEYS.settings, JSON.stringify(settings));
+    } catch {
+      // Ignore quota errors
+    }
+  }, [settings]);
+
+  useEffect(() => {
+    try {
+      window.localStorage.setItem(STORAGE_KEYS.bookmarks, JSON.stringify(bookmarks));
+    } catch {
+      // Ignore quota errors
+    }
+  }, [bookmarks]);
+
+  const showToast = useCallback((msg: string) => {
+    setToastMessage(msg);
+  }, []);
+
+  useEffect(() => {
+    if (!toastMessage) return;
+    const t = window.setTimeout(() => setToastMessage(null), 2400);
+    return () => window.clearTimeout(t);
+  }, [toastMessage]);
+
+  const activeBuiltInWallpaper = useMemo(
+    () =>
+      BUILT_IN_WALLPAPERS.find((w) => w.id === settings.wallpaperId) ||
+      BUILT_IN_WALLPAPERS[0],
+    [settings.wallpaperId]
+  );
+
+  const isLightSurface = useMemo(() => {
+    if (settings.surfaceTheme === 'light') return true;
+    if (settings.surfaceTheme === 'dark') return false;
+    if (settings.wallpaperId === 'custom') {
+      return settings.wallpaperDim < 20;
+    }
+    return activeBuiltInWallpaper.recommendedTheme === 'light' && settings.wallpaperDim < 35;
+  }, [settings.surfaceTheme, settings.wallpaperId, settings.wallpaperDim, activeBuiltInWallpaper]);
+
+  useEffect(() => {
+    document.documentElement.classList.toggle('dark', !isLightSurface);
+  }, [isLightSurface]);
+
+  useEffect(() => {
+    setCustomWallpaperBroken(false);
+  }, [settings.customWallpaperUrl, settings.wallpaperId]);
+
+  const rootFolders = useMemo(
+    () => desktopItems.filter((item): item is FolderItem => item.type === 'folder'),
+    [desktopItems]
+  );
+
+  const allFolderOptions = useMemo(() => getAllFolders(desktopItems), [desktopItems]);
+
+  const activeFolder = useMemo(
+    () => (openFolderId ? findFolderById(desktopItems, openFolderId) : null),
+    [desktopItems, openFolderId]
+  );
+
+  const activeBreadcrumbs = useMemo(
+    () => (openFolderId ? getFolderPath(desktopItems, openFolderId) : []),
+    [desktopItems, openFolderId]
+  );
+
+  const handleTriggerAction = useCallback((action: SystemActionKind) => {
+    switch (action) {
+      case 'favorites':
+        setFavoritesState({ open: true, targetFolderId: null });
+        break;
+      case 'wallpaper':
+        setWallpaperModalOpen(true);
+        break;
+      case 'settings':
+        setSettingsState({ open: true, tab: 'behavior' });
+        break;
+    }
+  }, []);
+
+  const handleReorderDesktopItems = useCallback(
+    (draggedId: string, targetId: string, position: 'before' | 'after') => {
+      setDesktopItems((prev) => {
+        const draggedIndex = prev.findIndex((it) => it.id === draggedId);
+        if (draggedIndex === -1) return prev;
+
+        const next = [...prev];
+        const [removed] = next.splice(draggedIndex, 1);
+        const newTargetIndex = next.findIndex((it) => it.id === targetId);
+        if (newTargetIndex === -1) return prev;
+
+        const insertAt = position === 'after' ? newTargetIndex + 1 : newTargetIndex;
+        next.splice(insertAt, 0, removed);
+        return next;
+      });
+    },
+    []
+  );
+
+  const handleMoveItemToFolder = useCallback(
+    (itemId: string, targetFolderId: string) => {
+      if (itemId === targetFolderId) return;
+
+      setDesktopItems((prev) => {
+        const targetFolder = findFolderById(prev, targetFolderId);
+        if (!targetFolder) return prev;
+
+        const { nextItems, removed } = removeItemById(prev, itemId);
+        if (!removed || removed.type === 'action') return prev;
+
+        if (removed.type === 'folder' && containsItemId(removed, targetFolderId)) {
+          return prev;
+        }
+
+        const label = removed.type === 'folder' ? removed.name : removed.title;
+        showToast(`已将「${label}」放入「${targetFolder.name}」`);
+
+        return updateFolderById(nextItems, targetFolderId, (folder) => ({
+          ...folder,
+          items: [...folder.items, removed as FolderEntry],
+        }));
+      });
+    },
+    [showToast]
+  );
+
+  const handleMoveItemOutToDesktop = useCallback(
+    (itemId: string) => {
+      setDesktopItems((prev) => {
+        const { nextItems, removed } = removeItemById(prev, itemId);
+        if (!removed || removed.type === 'action') return prev;
+        const label = removed.type === 'folder' ? removed.name : removed.title;
+        showToast(`已将「${label}」移出到桌面`);
+        return [...nextItems, removed];
+      });
+    },
+    [showToast]
+  );
+
+  const handleRenameFolder = useCallback((folderId: string, newName: string) => {
+    setDesktopItems((prev) =>
+      updateFolderById(prev, folderId, (folder) => ({ ...folder, name: newName }))
+    );
+  }, []);
+
+  const handleReorderInFolder = useCallback(
+    (folderId: string, draggedId: string, targetId: string, position: 'before' | 'after') => {
+      setDesktopItems((prev) =>
+        updateFolderById(prev, folderId, (folder) => {
+          const draggedIndex = folder.items.findIndex((s) => s.id === draggedId);
+          if (draggedIndex === -1) return folder;
+          const nextItems = [...folder.items];
+          const [removed] = nextItems.splice(draggedIndex, 1);
+          const targetIdx = nextItems.findIndex((s) => s.id === targetId);
+          if (targetIdx === -1) return folder;
+          const insertAt = position === 'after' ? targetIdx + 1 : targetIdx;
+          nextItems.splice(insertAt, 0, removed);
+          return { ...folder, items: nextItems };
+        })
+      );
+    },
+    []
+  );
+
+  const handleDeleteItemInFolder = useCallback((folderId: string, itemId: string) => {
+    setDesktopItems((prev) =>
+      updateFolderById(prev, folderId, (folder) => ({
+        ...folder,
+        items: folder.items.filter((s) => s.id !== itemId),
+      }))
+    );
+  }, []);
+
+  const handleDissolveFolder = useCallback(
+    (folderId: string) => {
+      setDesktopItems((prev) => {
+        const target = findFolderById(prev, folderId);
+        if (!target) return prev;
+        showToast(`已解散文件夹「${target.name}」`);
+        return dissolveFolderById(prev, folderId);
+      });
+      if (openFolderId === folderId) setOpenFolderId(null);
+    },
+    [openFolderId, showToast]
+  );
+
+  const handleDeleteDesktopItem = useCallback(
+    (id: string) => {
+      setDesktopItems((prev) => removeItemById(prev, id).nextItems);
+      if (openFolderId === id) setOpenFolderId(null);
+      showToast('已从桌面移除');
+    },
+    [openFolderId, showToast]
+  );
+
+  const handleSaveSite = useCallback(
+    ({
+      siteId,
+      title,
+      url,
+      targetFolderId,
+      sourceFolderId,
+    }: {
+      siteId: string;
+      title: string;
+      url: string;
+      targetFolderId: string | null;
+      sourceFolderId: string | null;
+    }) => {
+      const normalized = normalizeUrl(url);
+      setDesktopItems((prev) => {
+        if (!sourceFolderId && !targetFolderId) {
+          return prev.map((it) =>
+            it.id === siteId && it.type === 'site' ? { ...it, title, url: normalized } : it
+          );
+        }
+
+        if (sourceFolderId && sourceFolderId === targetFolderId) {
+          return updateFolderById(prev, sourceFolderId, (folder) => ({
+            ...folder,
+            items: folder.items.map((s) =>
+              s.id === siteId && s.type === 'site' ? { ...s, title, url: normalized } : s
+            ),
+          }));
+        }
+
+        const { nextItems, removed } = removeItemById(prev, siteId);
+        if (!removed || removed.type !== 'site') return prev;
+        const updatedSite: WebSiteItem = { ...removed, title, url: normalized };
+
+        if (targetFolderId) {
+          return updateFolderById(nextItems, targetFolderId, (folder) => ({
+            ...folder,
+            items: [...folder.items, updatedSite],
+          }));
+        }
+        return [...nextItems, updatedSite];
+      });
+      showToast(`已保存「${title}」`);
+    },
+    [showToast]
+  );
+
+  const handleAddBookmarkToDesktop = useCallback(
+    (bm: BookmarkEntry, targetFolderId: string | null) => {
+      const newSite: WebSiteItem = {
+        id: createId('site'),
+        type: 'site',
+        title: bm.title,
+        url: normalizeUrl(bm.url),
+        accentColor: getDeterministicColor(bm.url),
+        createdAt: Date.now(),
+      };
+
+      if (targetFolderId) {
+        setDesktopItems((prev) =>
+          updateFolderById(prev, targetFolderId, (folder) => ({
+            ...folder,
+            items: [...folder.items, newSite],
+          }))
+        );
+        const folderName =
+          allFolderOptions.find((f) => f.folder.id === targetFolderId)?.folder.name || '文件夹';
+        showToast(`已将「${bm.title}」添加到「${folderName}」`);
+      } else {
+        setDesktopItems((prev) => [...prev, newSite]);
+        showToast(`已将「${bm.title}」添加到桌面`);
+      }
+    },
+    [allFolderOptions, showToast]
+  );
+
+  const handleAddNewBookmark = useCallback(
+    (entry: Omit<BookmarkEntry, 'id' | 'addedAt'>) => {
+      const created: BookmarkEntry = {
+        ...entry,
+        id: createId('bm'),
+        addedAt: new Date().toISOString().slice(0, 10),
+      };
+      setBookmarks((prev) => [created, ...prev]);
+      showToast(`已收藏「${entry.title}」`);
+    },
+    [showToast]
+  );
+
+  const handleDeleteBookmark = useCallback((id: string) => {
+    setBookmarks((prev) => prev.filter((b) => b.id !== id));
+  }, []);
+
+  const handleUpdateSettings = useCallback((patch: Partial<AppSettings>) => {
+    setSettings((prev) => ({ ...prev, ...patch }));
+  }, []);
+
+  const handleExportData = useCallback(() => {
+    const payload = {
+      version: 1,
+      exportedAt: new Date().toISOString(),
+      desktopItems,
+      settings,
+      bookmarks,
+    };
+    const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `wenlong-home-backup-${new Date().toISOString().slice(0, 10)}.json`;
+    a.click();
+    URL.revokeObjectURL(url);
+    showToast('已导出桌面配置备份');
+  }, [desktopItems, settings, bookmarks, showToast]);
+
+  const handleImportData = useCallback(
+    (jsonText: string): boolean => {
+      try {
+        const parsed = JSON.parse(jsonText);
+        if (!parsed || !Array.isArray(parsed.desktopItems)) return false;
+        setDesktopItems(filterRemovedActions(parsed.desktopItems as DesktopItem[]));
+        if (parsed.settings) {
+          setSettings((prev) => ({ ...prev, ...parsed.settings }));
+        }
+        if (Array.isArray(parsed.bookmarks)) {
+          setBookmarks(parsed.bookmarks);
+        }
+        showToast('配置已成功导入');
+        return true;
+      } catch {
+        return false;
+      }
+    },
+    [showToast]
+  );
+
+  const handleResetAll = useCallback(() => {
+    setDesktopItems(INITIAL_DESKTOP_ITEMS);
+    setSettings(DEFAULT_SETTINGS);
+    setBookmarks(MOCK_BOOKMARKS);
+    setOpenFolderId(null);
+    showToast('已恢复默认桌面与设置');
+  }, [showToast]);
+
+  const openUrlDirect = useCallback(
+    (url: string) => {
+      const target = normalizeUrl(url);
+      if (settings.openInNewTab) {
+        window.open(target, '_blank', 'noopener,noreferrer');
+      } else {
+        window.location.href = target;
+      }
+    },
+    [settings.openInNewTab]
+  );
+
+  const closeContextMenu = useCallback(() => setContextMenu(null), []);
+
+  const showDesktopContextMenu = useCallback((e: React.MouseEvent) => {
+    e.preventDefault();
+    setContextMenu({ kind: 'desktop', x: e.clientX, y: e.clientY });
+  }, []);
+
+  const showItemContextMenu = useCallback((e: React.MouseEvent, item: DesktopItem) => {
+    setContextMenu({ kind: 'item', item, x: e.clientX, y: e.clientY });
+  }, []);
+
+  const showMoreItemMenu = useCallback((e: React.MouseEvent, item: DesktopItem) => {
+    const rect = (e.currentTarget as HTMLElement).getBoundingClientRect();
+    setContextMenu({ kind: 'item', item, x: rect.right, y: rect.bottom + 4 });
+  }, []);
+
+  const openFolder = useCallback((folderId: string) => setOpenFolderId(folderId), []);
+  const closeFolder = useCallback(() => setOpenFolderId(null), []);
+
+  const openFavorites = useCallback((targetFolderId: string | null = null) => {
+    setFavoritesState({ open: true, targetFolderId });
+  }, []);
+  const closeFavorites = useCallback(
+    () => setFavoritesState({ open: false, targetFolderId: null }),
+    []
+  );
+
+  const openWallpaperModal = useCallback(() => setWallpaperModalOpen(true), []);
+  const closeWallpaperModal = useCallback(() => setWallpaperModalOpen(false), []);
+
+  const openSettings = useCallback((tab: SettingsTab = 'behavior') => {
+    setSettingsState({ open: true, tab });
+  }, []);
+  const closeSettings = useCallback(
+    () => setSettingsState((prev) => ({ ...prev, open: false })),
+    []
+  );
+
+  const openSiteEditor = useCallback((site: WebSiteItem, folderId: string | null = null) => {
+    setSiteModalState({ open: true, site, folderId });
+  }, []);
+  const closeSiteEditor = useCallback(
+    () => setSiteModalState((prev) => ({ ...prev, open: false })),
+    []
+  );
+
+  const isCustomImage =
+    settings.wallpaperId === 'custom' &&
+    Boolean(settings.customWallpaperUrl) &&
+    !customWallpaperBroken;
+
+  return {
+    desktopItems,
+    settings,
+    bookmarks,
+    contextMenu,
+    toastMessage,
+    isLightSurface,
+    activeBuiltInWallpaper,
+    isCustomImage,
+    customWallpaperBroken,
+    setCustomWallpaperBroken,
+    rootFolders,
+    allFolderOptions,
+    activeFolder,
+    activeBreadcrumbs,
+    favoritesState,
+    wallpaperModalOpen,
+    settingsState,
+    siteModalState,
+    actions: {
+      closeContextMenu,
+      showDesktopContextMenu,
+      showItemContextMenu,
+      showMoreItemMenu,
+      handleTriggerAction,
+      handleReorderDesktopItems,
+      handleMoveItemToFolder,
+      handleMoveItemOutToDesktop,
+      handleRenameFolder,
+      handleReorderInFolder,
+      handleDeleteItemInFolder,
+      handleDissolveFolder,
+      handleDeleteDesktopItem,
+      handleSaveSite,
+      handleAddBookmarkToDesktop,
+      handleAddNewBookmark,
+      handleDeleteBookmark,
+      handleUpdateSettings,
+      handleExportData,
+      handleImportData,
+      handleResetAll,
+      openUrlDirect,
+      openFolder,
+      closeFolder,
+      openFavorites,
+      closeFavorites,
+      openWallpaperModal,
+      closeWallpaperModal,
+      openSettings,
+      closeSettings,
+      openSiteEditor,
+      closeSiteEditor,
+    },
+  };
+}
+
+export type HomePageController = ReturnType<typeof useHomePageController>;

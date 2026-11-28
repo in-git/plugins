@@ -1,0 +1,166 @@
+import React, { useEffect, useState } from 'react';
+import { motion } from 'motion/react';
+import { Pencil, X } from 'lucide-react';
+import { FolderItem, WebSiteItem } from '../../../types';
+import { normalizeUrl } from '../../../utils/url';
+
+interface SiteEditModalProps {
+  site: WebSiteItem;
+  initialFolderId?: string | null;
+  folderOptions: Array<{ folder: FolderItem; pathLabel: string }>;
+  onSaveSite: (payload: {
+    siteId: string;
+    title: string;
+    url: string;
+    targetFolderId: string | null;
+    sourceFolderId: string | null;
+  }) => void;
+  onClose: () => void;
+}
+
+export const SiteEditModal: React.FC<SiteEditModalProps> = ({
+  site,
+  initialFolderId = null,
+  folderOptions,
+  onSaveSite,
+  onClose,
+}) => {
+  const [title, setTitle] = useState(site.title);
+  const [url, setUrl] = useState(site.url);
+  const [targetFolderId, setTargetFolderId] = useState<string>(initialFolderId || '');
+
+  useEffect(() => {
+    const handleEsc = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') onClose();
+    };
+    window.addEventListener('keydown', handleEsc);
+    return () => window.removeEventListener('keydown', handleEsc);
+  }, [onClose]);
+
+  const handleSubmit = (e: React.FormEvent) => {
+    e.preventDefault();
+    const cleanTitle = title.trim();
+    const cleanUrl = normalizeUrl(url);
+    if (!cleanTitle || !cleanUrl) return;
+
+    onSaveSite({
+      siteId: site.id,
+      title: cleanTitle,
+      url: cleanUrl,
+      targetFolderId: targetFolderId || null,
+      sourceFolderId: initialFolderId || null,
+    });
+    onClose();
+  };
+
+  return (
+    <motion.div
+      initial={{ opacity: 0 }}
+      animate={{ opacity: 1 }}
+      exit={{ opacity: 0 }}
+      transition={{ duration: 0.16 }}
+      onClick={onClose}
+      className="fixed inset-0 z-50 flex items-center justify-center bg-black/45 backdrop-blur-sm p-6"
+    >
+      <motion.div
+        initial={{ opacity: 0, scale: 0.96, y: 10 }}
+        animate={{ opacity: 1, scale: 1, y: 0 }}
+        exit={{ opacity: 0, scale: 0.96, y: 6 }}
+        transition={{ duration: 0.18, ease: [0.16, 1, 0.3, 1] }}
+        onClick={(e) => e.stopPropagation()}
+        className="w-full max-w-md rounded-3xl border border-slate-200/80 dark:border-white/15 bg-white/95 dark:bg-slate-900/95 backdrop-blur-2xl shadow-2xl overflow-hidden text-slate-900 dark:text-slate-100"
+      >
+        <div className="flex items-center justify-between px-5 py-4 border-b border-slate-200/80 dark:border-white/10">
+          <div className="flex items-center gap-2.5">
+            <div className="w-9 h-9 rounded-xl bg-blue-600/12 text-blue-600 dark:text-blue-400 flex items-center justify-center">
+              <Pencil className="w-4 h-4" />
+            </div>
+            <div>
+              <h2 className="text-sm font-semibold tracking-tight">编辑网页</h2>
+              <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5">
+                修改网站名称、地址或存放位置
+              </p>
+            </div>
+          </div>
+          <button
+            type="button"
+            onClick={onClose}
+            className="p-1.5 rounded-lg text-slate-500 dark:text-slate-400 hover:bg-slate-200/70 dark:hover:bg-white/10 transition-colors"
+            aria-label="关闭弹窗"
+          >
+            <X className="w-4 h-4" />
+          </button>
+        </div>
+
+        <form onSubmit={handleSubmit}>
+          <div className="p-5 space-y-4">
+            <div>
+              <label className="block text-[11px] font-medium text-slate-500 dark:text-slate-400 mb-1.5">
+                网站名称
+              </label>
+              <input
+                type="text"
+                autoFocus
+                required
+                value={title}
+                onChange={(e) => setTitle(e.target.value)}
+                placeholder="例如：GitHub"
+                className="w-full h-10 px-3 rounded-xl border border-slate-200 dark:border-white/15 bg-slate-50 dark:bg-white/5 text-xs outline-none focus:border-blue-500"
+              />
+            </div>
+
+            <div>
+              <label className="block text-[11px] font-medium text-slate-500 dark:text-slate-400 mb-1.5">
+                网页地址
+              </label>
+              <input
+                type="text"
+                required
+                value={url}
+                onChange={(e) => setUrl(e.target.value)}
+                placeholder="https://github.com"
+                className="w-full h-10 px-3 rounded-xl border border-slate-200 dark:border-white/15 bg-slate-50 dark:bg-white/5 text-xs outline-none focus:border-blue-500"
+              />
+            </div>
+
+            {folderOptions.length > 0 && (
+              <div>
+                <label className="block text-[11px] font-medium text-slate-500 dark:text-slate-400 mb-1.5">
+                  存放位置
+                </label>
+                <select
+                  value={targetFolderId}
+                  onChange={(e) => setTargetFolderId(e.target.value)}
+                  className="w-full h-10 px-3 rounded-xl border border-slate-200 dark:border-white/15 bg-slate-50 dark:bg-white/5 text-xs outline-none focus:border-blue-500"
+                >
+                  <option value="">桌面根目录</option>
+                  {folderOptions.map(({ folder, pathLabel }) => (
+                    <option key={folder.id} value={folder.id}>
+                      文件夹：{pathLabel}
+                    </option>
+                  ))}
+                </select>
+              </div>
+            )}
+          </div>
+
+          <div className="flex items-center justify-end gap-2 px-5 py-3.5 border-t border-slate-200/80 dark:border-white/10 bg-slate-50/60 dark:bg-black/20">
+            <button
+              type="button"
+              onClick={onClose}
+              className="px-4 py-2 rounded-xl text-xs font-medium text-slate-600 dark:text-slate-300 hover:bg-slate-200/70 dark:hover:bg-white/10 transition-colors"
+            >
+              取消
+            </button>
+            <button
+              type="submit"
+              className="px-4 py-2 rounded-xl text-xs font-medium bg-blue-600 text-white hover:bg-blue-700 transition-colors"
+            >
+              保存
+            </button>
+          </div>
+        </form>
+      </motion.div>
+    </motion.div>
+  );
+};
