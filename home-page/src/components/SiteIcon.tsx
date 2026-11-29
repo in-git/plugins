@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { extractDomain, getDeterministicColor, getInitialLabel } from '../utils/url';
 
 interface SiteIconProps {
@@ -32,13 +32,33 @@ export const SiteIcon: React.FC<SiteIconProps> = ({
 }) => {
   const [imgFailed, setImgFailed] = useState(false);
   const [imgLoaded, setImgLoaded] = useState(false);
+  const [faviconIndex, setFaviconIndex] = useState(0);
 
   const domain = extractDomain(url);
   const bg = accentColor || getDeterministicColor(domain || title);
   const initial = getInitialLabel(title, url);
-  const faviconUrl = domain
-    ? `https://www.google.com/s2/favicons?domain=${encodeURIComponent(domain)}&sz=64`
-    : '';
+  const faviconSources = domain
+    ? [
+        `https://favicon.im/${encodeURIComponent(domain)}`,
+        `https://api.xinac.net/icon/?url=${encodeURIComponent(domain)}`,
+      ]
+    : [];
+  const faviconUrl = faviconSources[faviconIndex] ?? '';
+
+  useEffect(() => {
+    setFaviconIndex(0);
+    setImgFailed(false);
+    setImgLoaded(false);
+  }, [domain]);
+
+  const tryNextFavicon = () => {
+    setImgLoaded(false);
+    if (faviconIndex + 1 < faviconSources.length) {
+      setFaviconIndex((prev) => prev + 1);
+      return;
+    }
+    setImgFailed(true);
+  };
 
   return (
     <div
@@ -51,6 +71,7 @@ export const SiteIcon: React.FC<SiteIconProps> = ({
 
       {faviconUrl && !imgFailed && (
         <img
+          key={faviconUrl}
           src={faviconUrl}
           alt={title}
           referrerPolicy="no-referrer"
@@ -59,12 +80,12 @@ export const SiteIcon: React.FC<SiteIconProps> = ({
           onLoad={(e) => {
             const img = e.currentTarget;
             if (img.naturalWidth <= 1) {
-              setImgFailed(true);
+              tryNextFavicon();
             } else {
               setImgLoaded(true);
             }
           }}
-          onError={() => setImgFailed(true)}
+          onError={tryNextFavicon}
           className={`${IMG_SIZE_CLASSES[size]} object-contain transition-opacity duration-150 ${
             imgLoaded ? 'opacity-100' : 'opacity-0 absolute'
           }`}

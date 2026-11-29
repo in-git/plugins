@@ -1,7 +1,7 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { ArrowUpRight, Check, ChevronDown, FolderOpen, Search, X } from 'lucide-react';
 import { SEARCH_ENGINES } from '../../../data/mockData';
-import { DesktopItem, SearchEngineId, WebSiteItem } from '../../../types';
+import { BookmarkEntry, DesktopItem, SearchEngineId, WebSiteItem } from '../../../types';
 import { extractDomain, looksLikeUrl, normalizeUrl } from '../../../utils/url';
 import { SiteIcon } from '../../../components/SiteIcon';
 
@@ -12,6 +12,7 @@ interface ClockAndSearchProps {
   openInNewTab: boolean;
   isLightSurface: boolean;
   desktopItems: DesktopItem[];
+  bookmarks: BookmarkEntry[];
   onChangeSearchEngine: (engine: SearchEngineId) => void;
   onOpenFolder: (folderId: string) => void;
 }
@@ -25,6 +26,7 @@ export const ClockAndSearch: React.FC<ClockAndSearchProps> = ({
   openInNewTab,
   isLightSurface,
   desktopItems,
+  bookmarks,
   onChangeSearchEngine,
   onOpenFolder,
 }) => {
@@ -35,6 +37,8 @@ export const ClockAndSearch: React.FC<ClockAndSearchProps> = ({
   const inputRef = useRef<HTMLInputElement>(null);
   const containerRef = useRef<HTMLDivElement>(null);
   const engineMenuRef = useRef<HTMLDivElement>(null);
+  const searchBarRef = useRef<HTMLDivElement>(null);
+  const [dropdownPosition, setDropdownPosition] = useState({ top: 0, left: 0, width: 0 });
 
   useEffect(() => {
     const timer = window.setInterval(() => setNow(new Date()), 1000);
@@ -104,12 +108,15 @@ export const ClockAndSearch: React.FC<ClockAndSearchProps> = ({
     setFocused(false);
   };
 
-  // Recursive quick match search across desktop & nested folders
-  const trimmedQuery = query.trim().toLowerCase();
-  const quickMatches: Array<
+  // Recursive quick match search across desktop, nested folders and browser bookmarks
+  type DesktopMatch =
     | { kind: 'site'; site: WebSiteItem; folderName?: string }
-    | { kind: 'folder'; id: string; name: string; count: number }
-  > = [];
+    | { kind: 'folder'; id: string; name: string; count: number };
+  type BookmarkMatch = { kind: 'bookmark'; bookmark: BookmarkEntry };
+
+  const trimmedQuery = query.trim().toLowerCase();
+  const desktopMatches: DesktopMatch[] = [];
+  const bookmarkMatches: BookmarkMatch[] = [];
 
   if (trimmedQuery) {
     const walk = (items: DesktopItem[], parentFolderName?: string) => {
@@ -119,11 +126,11 @@ export const ClockAndSearch: React.FC<ClockAndSearchProps> = ({
             item.title.toLowerCase().includes(trimmedQuery) ||
             item.url.toLowerCase().includes(trimmedQuery)
           ) {
-            quickMatches.push({ kind: 'site', site: item, folderName: parentFolderName });
+            desktopMatches.push({ kind: 'site', site: item, folderName: parentFolderName });
           }
         } else if (item.type === 'folder') {
           if (item.name.toLowerCase().includes(trimmedQuery)) {
-            quickMatches.push({
+            desktopMatches.push({
               kind: 'folder',
               id: item.id,
               name: item.name,
@@ -135,10 +142,51 @@ export const ClockAndSearch: React.FC<ClockAndSearchProps> = ({
       }
     };
     walk(desktopItems);
+
+    for (const bookmark of bookmarks) {
+      const searchable = [
+        bookmark.title,
+        bookmark.url,
+        bookmark.description,
+        bookmark.category,
+        ...(bookmark.path ?? []),
+      ]
+        .join(' ')
+        .toLowerCase();
+      if (searchable.includes(trimmedQuery)) {
+        bookmarkMatches.push({ kind: 'bookmark', bookmark });
+      }
+    }
   }
+
+  const hasQuickMatches = desktopMatches.length > 0 || bookmarkMatches.length > 0;
+
+  useLayoutEffect(() => {
+    if (!focused || !hasQuickMatches) return;
+
+    const updatePosition = () => {
+      const rect = searchBarRef.current?.getBoundingClientRect();
+      if (!rect) return;
+      setDropdownPosition({ top: rect.bottom + 8, left: rect.left, width: rect.width });
+    };
+
+    updatePosition();
+    window.addEventListener('resize', updatePosition);
+    window.addEventListener('scroll', updatePosition, true);
+    return () => {
+      window.removeEventListener('resize', updatePosition);
+      window.removeEventListener('scroll', updatePosition, true);
+    };
+  }, [focused, hasQuickMatches]);
 
   const textColor = isLightSurface ? 'text-slate-900' : 'text-white';
   const subTextColor = isLightSurface ? 'text-slate-600' : 'text-white/75';
+  const matchSectionHeaderClass = `px-4 py-2 text-[11px] font-medium border-b ${
+    isLightSurface ? 'text-slate-500 border-slate-100' : 'text-slate-400 border-white/10'
+  }`;
+  const matchItemClass = `w-full flex items-center justify-between px-4 py-2.5 text-left transition-colors ${
+    isLightSurface ? 'hover:bg-slate-100' : 'hover:bg-white/10'
+  }`;
   const shadowStyle = isLightSurface
     ? undefined
     : { textShadow: '0 2px 18px rgba(0, 0, 0, 0.35)' };
@@ -165,7 +213,7 @@ export const ClockAndSearch: React.FC<ClockAndSearchProps> = ({
       )}
 
       {showSearchBar && (
-        <div className="relative w-full">
+        <div ref={searchBarRef} className="relative w-full">
           <form
             onSubmit={handleSubmit}
             className={`relative flex items-center w-full h-12 rounded-2xl border backdrop-blur-xl transition-all duration-150 ${
@@ -304,88 +352,120 @@ export const ClockAndSearch: React.FC<ClockAndSearchProps> = ({
             </button>
           </form>
 
-          {/* Desktop Quick Matches Dropdown */}
-          {focused && quickMatches.length > 0 && (
+          {/* Desktop & bookmarks quick matches dropdown */}
+          {focused && hasQuickMatches && (
             <div
-              className={`absolute left-0 right-0 top-14 rounded-2xl border backdrop-blur-2xl shadow-2xl overflow-hidden z-30 ${
+              style={{
+                top: dropdownPosition.top,
+                left: dropdownPosition.left,
+                width: dropdownPosition.width,
+              }}
+              className={`fixed rounded-2xl border backdrop-blur-2xl shadow-2xl overflow-hidden z-[35] ${
                 isLightSurface
                   ? 'bg-white/95 border-slate-200 text-slate-800'
                   : 'bg-slate-900/95 border-white/15 text-slate-100'
               }`}
             >
-              <div
-                className={`px-4 py-2 text-[11px] font-medium border-b ${
-                  isLightSurface
-                    ? 'text-slate-500 border-slate-100'
-                    : 'text-slate-400 border-white/10'
-                }`}
-              >
-                桌面直达
-              </div>
-              <div className="max-h-56 overflow-y-auto desk-scroll py-1">
-                {quickMatches.slice(0, 6).map((match) =>
-                  match.kind === 'folder' ? (
-                    <button
-                      key={`match-folder-${match.id}`}
-                      type="button"
-                      onClick={() => {
-                        onOpenFolder(match.id);
-                        setFocused(false);
-                        setQuery('');
-                      }}
-                      className={`w-full flex items-center justify-between px-4 py-2.5 text-left transition-colors ${
-                        isLightSurface ? 'hover:bg-slate-100' : 'hover:bg-white/10'
-                      }`}
-                    >
-                      <div className="flex items-center gap-3 min-w-0">
-                        <div
-                          className={`w-8 h-8 rounded-lg flex items-center justify-center ${
-                            isLightSurface
-                              ? 'bg-blue-50 text-blue-600'
-                              : 'bg-blue-500/20 text-blue-300'
-                          }`}
+              <div className="max-h-80 overflow-y-auto desk-scroll py-1">
+                {desktopMatches.length > 0 && (
+                  <>
+                    <div className={matchSectionHeaderClass}>桌面直达</div>
+                    {desktopMatches.slice(0, 6).map((match) =>
+                      match.kind === 'folder' ? (
+                        <button
+                          key={`match-folder-${match.id}`}
+                          type="button"
+                          onClick={() => {
+                            onOpenFolder(match.id);
+                            setFocused(false);
+                            setQuery('');
+                          }}
+                          className={matchItemClass}
                         >
-                          <FolderOpen className="w-4 h-4" />
-                        </div>
-                        <div className="min-w-0">
-                          <div className="text-sm font-medium truncate">{match.name}</div>
-                          <div className="text-xs opacity-60 tabular-nums">
-                            文件夹 · {match.count} 项
+                          <div className="flex items-center gap-3 min-w-0">
+                            <div
+                              className={`w-8 h-8 rounded-lg flex items-center justify-center ${
+                                isLightSurface
+                                  ? 'bg-blue-50 text-blue-600'
+                                  : 'bg-blue-500/20 text-blue-300'
+                              }`}
+                            >
+                              <FolderOpen className="w-4 h-4" />
+                            </div>
+                            <div className="min-w-0">
+                              <div className="text-sm font-medium truncate">{match.name}</div>
+                              <div className="text-xs opacity-60 tabular-nums">
+                                文件夹 · {match.count} 项
+                              </div>
+                            </div>
                           </div>
-                        </div>
-                      </div>
-                      <span className="text-xs opacity-60 shrink-0">打开文件夹</span>
-                    </button>
-                  ) : (
-                    <button
-                      key={`match-site-${match.site.id}`}
-                      type="button"
-                      onClick={() => {
-                        openUrl(normalizeUrl(match.site.url));
-                        setFocused(false);
-                      }}
-                      className={`w-full flex items-center justify-between px-4 py-2.5 text-left transition-colors ${
-                        isLightSurface ? 'hover:bg-slate-100' : 'hover:bg-white/10'
+                          <span className="text-xs opacity-60 shrink-0">打开文件夹</span>
+                        </button>
+                      ) : (
+                        <button
+                          key={`match-site-${match.site.id}`}
+                          type="button"
+                          onClick={() => {
+                            openUrl(normalizeUrl(match.site.url));
+                            setFocused(false);
+                          }}
+                          className={matchItemClass}
+                        >
+                          <div className="flex items-center gap-3 min-w-0">
+                            <SiteIcon
+                              title={match.site.title}
+                              url={match.site.url}
+                              accentColor={match.site.accentColor}
+                              size="sm"
+                            />
+                            <div className="min-w-0">
+                              <div className="text-sm font-medium truncate">{match.site.title}</div>
+                              <div className="text-xs opacity-60 truncate">
+                                {extractDomain(match.site.url)}
+                                {match.folderName ? ` · 位于 ${match.folderName}` : ''}
+                              </div>
+                            </div>
+                          </div>
+                          <ArrowUpRight className="w-4 h-4 opacity-50 shrink-0" />
+                        </button>
+                      )
+                    )}
+                  </>
+                )}
+
+                {bookmarkMatches.length > 0 && (
+                  <>
+                    <div
+                      className={`${matchSectionHeaderClass} ${
+                        desktopMatches.length > 0 ? 'border-t mt-1' : ''
                       }`}
                     >
-                      <div className="flex items-center gap-3 min-w-0">
-                        <SiteIcon
-                          title={match.site.title}
-                          url={match.site.url}
-                          accentColor={match.site.accentColor}
-                          size="sm"
-                        />
-                        <div className="min-w-0">
-                          <div className="text-sm font-medium truncate">{match.site.title}</div>
-                          <div className="text-xs opacity-60 truncate">
-                            {extractDomain(match.site.url)}
-                            {match.folderName ? ` · 位于 ${match.folderName}` : ''}
+                      收藏夹
+                    </div>
+                    {bookmarkMatches.slice(0, 6).map(({ bookmark }) => (
+                      <button
+                        key={`match-bookmark-${bookmark.id}`}
+                        type="button"
+                        onClick={() => {
+                          openUrl(normalizeUrl(bookmark.url));
+                          setFocused(false);
+                        }}
+                        className={matchItemClass}
+                      >
+                        <div className="flex items-center gap-3 min-w-0">
+                          <SiteIcon title={bookmark.title} url={bookmark.url} size="sm" />
+                          <div className="min-w-0">
+                            <div className="text-sm font-medium truncate">{bookmark.title}</div>
+                            <div className="text-xs opacity-60 truncate">
+                              {extractDomain(bookmark.url)}
+                              {bookmark.category ? ` · ${bookmark.category}` : ''}
+                            </div>
                           </div>
                         </div>
-                      </div>
-                      <ArrowUpRight className="w-4 h-4 opacity-50 shrink-0" />
-                    </button>
-                  )
+                        <ArrowUpRight className="w-4 h-4 opacity-50 shrink-0" />
+                      </button>
+                    ))}
+                  </>
                 )}
               </div>
             </div>

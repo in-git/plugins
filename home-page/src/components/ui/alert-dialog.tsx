@@ -1,0 +1,69 @@
+import * as React from 'react';
+import * as AlertDialogPrimitive from '@radix-ui/react-alert-dialog';
+import { X } from 'lucide-react';
+import { cn } from '@/lib/utils';
+import { Button } from './button';
+
+export interface ConfirmDialogProps {
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
+  title: string;
+  description: React.ReactNode;
+  confirmLabel?: string;
+  onConfirm: () => void;
+  closeLabel?: string;
+}
+
+export const ConfirmDialog: React.FC<ConfirmDialogProps> = ({
+  open,
+  onOpenChange,
+  title,
+  description,
+  confirmLabel = '确认',
+  onConfirm,
+  closeLabel = '关闭',
+}) => {
+  return (
+    <AlertDialogPrimitive.Root open={open} onOpenChange={onOpenChange}>
+      <AlertDialogPrimitive.Portal>
+        <AlertDialogPrimitive.Overlay className="fixed inset-0 z-50 bg-black/45 backdrop-blur-sm" />
+        <AlertDialogPrimitive.Content
+          className={cn(
+            'fixed left-1/2 top-1/2 z-50 w-[min(440px,92vw)] -translate-x-1/2 -translate-y-1/2',
+            'rounded-3xl border border-slate-200/80 dark:border-white/15 bg-white/95 dark:bg-slate-900/95',
+            'backdrop-blur-2xl shadow-2xl text-slate-900 dark:text-slate-100 outline-none'
+          )}
+        >
+          <div className="flex items-center justify-between gap-3 px-6 py-4 border-b border-slate-200/80 dark:border-white/10">
+            <AlertDialogPrimitive.Title className="text-base font-semibold tracking-tight">
+              {title}
+            </AlertDialogPrimitive.Title>
+            <AlertDialogPrimitive.Cancel asChild>
+              <Button
+                type="button"
+                size="icon-sm"
+                variant="ghost"
+                aria-label={closeLabel}
+                className="shrink-0 text-slate-500 dark:text-slate-400"
+              >
+                <X className="w-4 h-4" />
+              </Button>
+            </AlertDialogPrimitive.Cancel>
+          </div>
+
+          <AlertDialogPrimitive.Description className="px-6 py-6 text-sm text-slate-600 dark:text-slate-300">
+            {description}
+          </AlertDialogPrimitive.Description>
+
+          <div className="flex items-center justify-end px-6 py-4 border-t border-slate-200/80 dark:border-white/10 bg-slate-50/60 dark:bg-black/20">
+            <AlertDialogPrimitive.Action asChild>
+              <Button type="button" variant="destructive" onClick={onConfirm}>
+                {confirmLabel}
+              </Button>
+            </AlertDialogPrimitive.Action>
+          </div>
+        </AlertDialogPrimitive.Content>
+      </AlertDialogPrimitive.Portal>
+    </AlertDialogPrimitive.Root>
+  );
+};

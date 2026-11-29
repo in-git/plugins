@@ -105,11 +105,11 @@ export const DEFAULT_SYSTEM_ACTIONS: SystemActionItem[] = [
     createdAt: 1700000000100,
   },
   {
-    id: 'action-wallpaper',
+    id: 'action-toolbox',
     type: 'action',
-    action: 'wallpaper',
-    title: '壁纸切换',
-    createdAt: 1700000000400,
+    action: 'toolbox',
+    title: '文龙工具箱',
+    createdAt: 1700000000250,
   },
   {
     id: 'action-settings',

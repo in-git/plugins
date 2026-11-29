@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { AlertDialog, Button, Tooltip } from '@heroui/react';
+import { Button, ConfirmDialog, HintTooltip } from '../../../components/ui';
 import { motion } from 'motion/react';
 import {
   ArrowUpRight,
@@ -8,32 +8,93 @@ import {
   ChevronRight,
   Folder,
   FolderInput,
+  LayoutGrid,
+  List,
+  Plus,
   RefreshCw,
+  RotateCcw,
   Search,
   Trash2,
   X,
 } from 'lucide-react';
-import { BookmarkEntry, DesktopItem } from '../../../types';
-import { extractDomain, normalizeUrl } from '../../../utils/url';
+import { BookmarkEntry, FolderItem, WebSiteItem } from '../../../types';
+import { TrashBookmarkEntry } from '../../../services/browserBookmarks';
+import { createId, extractDomain, getDeterministicColor, normalizeUrl } from '../../../utils/url';
 import { SiteIcon } from '../../../components/SiteIcon';
 
 interface FavoritesModalProps {
   bookmarks: BookmarkEntry[];
-  desktopItems: DesktopItem[];
-  defaultTargetFolderId?: string | null;
+  trashEntries: TrashBookmarkEntry[];
   openInNewTab: boolean;
   bookmarksLoading: boolean;
   bookmarksError: string | null;
   onClose: () => void;
   onReloadBookmarks: () => void;
   onAddToDesktop: (bookmark: BookmarkEntry, targetFolderId: string | null) => void;
+  onAddFolderToDesktop: (folder: FolderItem) => void;
   onDeleteBookmark: (id: string) => void | Promise<void>;
+  onRestoreTrashEntry: (id: string) => void | Promise<void>;
+  onDeleteTrashEntryPermanently: (id: string) => void;
 }
 
 const TREE_SEP = '\u0001';
 const ALL_KEY = '__all__';
-const MIN_SIDEBAR_WIDTH = 160;
-const MAX_SIDEBAR_WIDTH = 420;
+const TRASH_KEY = '__trash__';
+const SIDEBAR_WIDTH_KEY = 'wenlong_home_favorites_sidebar_width_v1';
+const VIEW_MODE_KEY = 'wenlong_home_favorites_view_mode_v1';
+const BOOKMARK_DND_MIME = 'application/x-wenlong-bookmark';
+const MIN_SIDEBAR_WIDTH = 200;
+const MAX_SIDEBAR_WIDTH = 480;
+const DEFAULT_SIDEBAR_WIDTH = 264;
+
+type FavoritesViewMode = 'list' | 'grid';
+
+function loadViewMode(): FavoritesViewMode {
+  try {
+    return window.localStorage.getItem(VIEW_MODE_KEY) === 'grid' ? 'grid' : 'list';
+  } catch {
+    return 'list';
+  }
+}
+
+function saveViewMode(mode: FavoritesViewMode): void {
+  try {
+    window.localStorage.setItem(VIEW_MODE_KEY, mode);
+  } catch {
+    // Ignore storage errors
+  }
+}
+
+function readDraggedBookmark(dataTransfer: DataTransfer): BookmarkEntry | null {
+  try {
+    const raw = dataTransfer.getData(BOOKMARK_DND_MIME);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw) as BookmarkEntry;
+    if (!parsed || typeof parsed.title !== 'string' || typeof parsed.url !== 'string') return null;
+    return parsed;
+  } catch {
+    return null;
+  }
+}
+
+function loadSidebarWidth(): number {
+  try {
+    const raw = window.localStorage.getItem(SIDEBAR_WIDTH_KEY);
+    const value = Number(raw);
+    if (!Number.isFinite(value)) return DEFAULT_SIDEBAR_WIDTH;
+    return Math.min(MAX_SIDEBAR_WIDTH, Math.max(MIN_SIDEBAR_WIDTH, value));
+  } catch {
+    return DEFAULT_SIDEBAR_WIDTH;
+  }
+}
+
+function saveSidebarWidth(width: number): void {
+  try {
+    window.localStorage.setItem(SIDEBAR_WIDTH_KEY, String(width));
+  } catch {
+    // Ignore storage errors
+  }
+}
 
 interface BookmarkTreeNode {
   key: string;
@@ -82,29 +143,37 @@ function buildBookmarkTree(bookmarks: BookmarkEntry[]): BookmarkTreeNode[] {
   return toNodes(rootMap);
 }
 
+function countTreeNodes(nodes: BookmarkTreeNode[]): number {
+  return nodes.reduce((total, node) => total + 1 + countTreeNodes(node.children), 0);
+}
+
 export const FavoritesModal: React.FC<FavoritesModalProps> = ({
   bookmarks,
-  desktopItems,
-  defaultTargetFolderId = null,
+  trashEntries,
   openInNewTab,
   bookmarksLoading,
   bookmarksError,
   onClose,
   onReloadBookmarks,
   onAddToDesktop,
+  onAddFolderToDesktop,
   onDeleteBookmark,
+  onRestoreTrashEntry,
+  onDeleteTrashEntryPermanently,
 }) => {
   const [selectedKey, setSelectedKey] = useState<string>(ALL_KEY);
   const [expandedKeys, setExpandedKeys] = useState<Set<string>>(() => new Set());
   const [searchQuery, setSearchQuery] = useState('');
-  const [sidebarWidth, setSidebarWidth] = useState(208);
-  const [targetFolderId, setTargetFolderId] = useState(defaultTargetFolderId || '');
+  const [sidebarWidth, setSidebarWidth] = useState(loadSidebarWidth);
+  const [viewMode, setViewMode] = useState<FavoritesViewMode>(loadViewMode);
   const [bookmarkToDelete, setBookmarkToDelete] = useState<BookmarkEntry | null>(null);
+  const [entryToDelete, setEntryToDelete] = useState<TrashBookmarkEntry | null>(null);
+  const [draggingBookmark, setDraggingBookmark] = useState(false);
   const resizingRef = useRef(false);
+  const sidebarWidthRef = useRef(sidebarWidth);
+  const dragEndAtRef = useRef(0);
 
-  useEffect(() => {
-    setTargetFolderId(defaultTargetFolderId || '');
-  }, [defaultTargetFolderId]);
+  useEffect(() => saveViewMode(viewMode), [viewMode]);
 
   useEffect(() => {
     const handleEsc = (e: KeyboardEvent) => {
@@ -114,37 +183,8 @@ export const FavoritesModal: React.FC<FavoritesModalProps> = ({
     return () => window.removeEventListener('keydown', handleEsc);
   }, [onClose]);
 
-  const folderOptions = useMemo(() => {
-    const options: Array<{ id: string; pathLabel: string }> = [];
-    const walk = (items: DesktopItem[], prefix: string) => {
-      items.forEach((item) => {
-        if (item.type === 'folder') {
-          const pathLabel = prefix ? `${prefix} / ${item.name}` : item.name;
-          options.push({ id: item.id, pathLabel });
-          walk(item.items as DesktopItem[], pathLabel);
-        }
-      });
-    };
-    walk(desktopItems, '');
-    return options;
-  }, [desktopItems]);
-
-  const desktopUrls = useMemo(() => {
-    const urls = new Set<string>();
-    const walk = (items: DesktopItem[]) => {
-      items.forEach((item) => {
-        if (item.type === 'site') {
-          urls.add(normalizeUrl(item.url));
-        } else if (item.type === 'folder') {
-          walk(item.items as DesktopItem[]);
-        }
-      });
-    };
-    walk(desktopItems);
-    return urls;
-  }, [desktopItems]);
-
   const bookmarkTree = useMemo(() => buildBookmarkTree(bookmarks), [bookmarks]);
+  const folderCount = useMemo(() => countTreeNodes(bookmarkTree), [bookmarkTree]);
 
   useEffect(() => {
     setExpandedKeys((prev) =>
@@ -155,6 +195,7 @@ export const FavoritesModal: React.FC<FavoritesModalProps> = ({
   const filteredBookmarks = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
     return bookmarks.filter((bm) => {
+      if (selectedKey === TRASH_KEY) return false;
       if (selectedKey !== ALL_KEY) {
         const key = bookmarkPathKey(bm);
         if (key !== selectedKey && !key.startsWith(`${selectedKey}${TREE_SEP}`)) return false;
@@ -168,10 +209,6 @@ export const FavoritesModal: React.FC<FavoritesModalProps> = ({
     });
   }, [bookmarks, selectedKey, searchQuery]);
 
-  const targetFolderName = targetFolderId
-    ? folderOptions.find((folder) => folder.id === targetFolderId)?.pathLabel || '文件夹'
-    : '';
-
   const handleOpenBookmark = (url: string) => {
     const target = normalizeUrl(url);
     if (openInNewTab) {
@@ -179,6 +216,11 @@ export const FavoritesModal: React.FC<FavoritesModalProps> = ({
     } else {
       window.location.href = target;
     }
+  };
+
+  const handleBookmarkClick = (url: string) => {
+    if (Date.now() - dragEndAtRef.current < 250) return;
+    handleOpenBookmark(url);
   };
 
   const toggleNode = (key: string) => {
@@ -199,16 +241,72 @@ export const FavoritesModal: React.FC<FavoritesModalProps> = ({
   const handleResizeMove = (e: React.PointerEvent<HTMLDivElement>) => {
     if (!resizingRef.current) return;
     const rect = (e.currentTarget.parentElement as HTMLElement).getBoundingClientRect();
-    setSidebarWidth(
-      Math.min(MAX_SIDEBAR_WIDTH, Math.max(MIN_SIDEBAR_WIDTH, e.clientX - rect.left))
+    const nextWidth = Math.min(
+      MAX_SIDEBAR_WIDTH,
+      Math.max(MIN_SIDEBAR_WIDTH, e.clientX - rect.left)
     );
+    sidebarWidthRef.current = nextWidth;
+    setSidebarWidth(nextWidth);
   };
 
   const handleResizeEnd = (e: React.PointerEvent<HTMLDivElement>) => {
     resizingRef.current = false;
+    saveSidebarWidth(sidebarWidthRef.current);
     if (e.currentTarget.hasPointerCapture(e.pointerId)) {
       e.currentTarget.releasePointerCapture(e.pointerId);
     }
+  };
+
+  const buildDesktopFolder = (node: BookmarkTreeNode): FolderItem => {
+    const prefixSegments = node.key.split(TREE_SEP);
+    const root: FolderItem = {
+      id: createId('folder'),
+      type: 'folder',
+      name: node.name,
+      items: [],
+      createdAt: Date.now(),
+    };
+    const folderMap = new Map<string, FolderItem>([['', root]]);
+    const relatedBookmarks = bookmarks.filter((bm) => {
+      const key = bookmarkPathKey(bm);
+      return key === node.key || key.startsWith(`${node.key}${TREE_SEP}`);
+    });
+
+    for (const bm of relatedBookmarks) {
+      const segments = bm.path?.length ? bm.path : ['未分类'];
+      let parentKey = '';
+
+      for (let i = prefixSegments.length; i < segments.length; i += 1) {
+        const relativeKey = segments
+          .slice(prefixSegments.length, i + 1)
+          .join(TREE_SEP);
+        let folder = folderMap.get(relativeKey);
+        if (!folder) {
+          folder = {
+            id: createId('folder'),
+            type: 'folder',
+            name: segments[i],
+            items: [],
+            createdAt: Date.now(),
+          };
+          folderMap.set(relativeKey, folder);
+          folderMap.get(parentKey)?.items.push(folder);
+        }
+        parentKey = relativeKey;
+      }
+
+      const site: WebSiteItem = {
+        id: createId('site'),
+        type: 'site',
+        title: bm.title,
+        url: normalizeUrl(bm.url),
+        accentColor: getDeterministicColor(bm.url),
+        createdAt: Date.now(),
+      };
+      folderMap.get(parentKey)?.items.push(site);
+    }
+
+    return root;
   };
 
   const renderTreeNodes = (nodes: BookmarkTreeNode[], depth: number): React.ReactNode =>
@@ -219,42 +317,204 @@ export const FavoritesModal: React.FC<FavoritesModalProps> = ({
 
       return (
         <div key={node.key}>
-          <button
-            type="button"
-            onClick={() => {
-              setSelectedKey(node.key);
-              if (hasChildren) toggleNode(node.key);
-            }}
+          <div
             style={{ paddingLeft: 8 + depth * 14 }}
-            className={`w-full flex items-center gap-1 pr-2 py-2 rounded-xl text-xs font-medium transition-colors ${
+            className={`group flex items-center rounded-xl text-xs font-medium transition-colors ${
               active
                 ? 'bg-blue-600 text-white'
                 : 'text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-white/10'
             }`}
           >
-            <span className="w-3.5 h-3.5 flex items-center justify-center shrink-0">
-              {hasChildren ? (
-                expanded ? (
-                  <ChevronDown className="w-3.5 h-3.5 opacity-70" />
-                ) : (
-                  <ChevronRight className="w-3.5 h-3.5 opacity-70" />
-                )
-              ) : null}
-            </span>
-            <Folder className="w-3.5 h-3.5 shrink-0 opacity-75" />
-            <span className="truncate flex-1 text-left">{node.name}</span>
-            <span
-              className={`tabular-nums text-[11px] ${
-                active ? 'text-white/85' : 'text-slate-400 dark:text-slate-500'
-              }`}
+            <button
+              type="button"
+              onClick={() => {
+                setSelectedKey(node.key);
+                if (hasChildren) toggleNode(node.key);
+              }}
+              className="flex-1 min-w-0 flex items-center gap-1 py-2 pr-1 text-left"
             >
-              {node.count}
-            </span>
-          </button>
+              <span className="w-3.5 h-3.5 flex items-center justify-center shrink-0">
+                {hasChildren ? (
+                  expanded ? (
+                    <ChevronDown className="w-3.5 h-3.5 opacity-70" />
+                  ) : (
+                    <ChevronRight className="w-3.5 h-3.5 opacity-70" />
+                  )
+                ) : null}
+              </span>
+              <Folder className="w-3.5 h-3.5 shrink-0 opacity-75" />
+              <span className="truncate flex-1 text-left">
+                {node.name} ({node.count})
+              </span>
+            </button>
+            <HintTooltip label="添加到桌面" side="top">
+              <button
+                type="button"
+                aria-label="添加到桌面"
+                title="添加到桌面"
+                onClick={(e) => {
+                  e.stopPropagation();
+                  onAddFolderToDesktop(buildDesktopFolder(node));
+                }}
+                className={`mr-1.5 p-1 rounded-md opacity-0 transition-all group-hover:opacity-100 focus-visible:opacity-100 ${
+                  active
+                    ? 'text-white/90 hover:bg-white/15'
+                    : 'text-slate-400 hover:bg-slate-200 dark:hover:bg-white/10 hover:text-blue-600 dark:hover:text-blue-400'
+                }`}
+              >
+                <Plus className="w-3.5 h-3.5" />
+              </button>
+            </HintTooltip>
+          </div>
           {hasChildren && expanded && renderTreeNodes(node.children, depth + 1)}
         </div>
       );
     });
+
+  const handleBookmarkDragStart = (e: React.DragEvent, bm: BookmarkEntry) => {
+    e.dataTransfer.setData(BOOKMARK_DND_MIME, JSON.stringify(bm));
+    e.dataTransfer.setData('text/plain', bm.title);
+    e.dataTransfer.effectAllowed = 'copy';
+    setDraggingBookmark(true);
+  };
+
+  const handleOverlayDrop = (e: React.DragEvent) => {
+    const bm = readDraggedBookmark(e.dataTransfer);
+    setDraggingBookmark(false);
+    if (!bm) {
+      onClose();
+      return;
+    }
+    e.preventDefault();
+    e.stopPropagation();
+    onAddToDesktop(bm, null);
+  };
+
+  const renderBookmarkActions = (bm: BookmarkEntry) => {
+    return (
+      <>
+        <HintTooltip label="添加到桌面" side="top">
+          <Button
+            size="icon-sm"
+            variant="ghost"
+            aria-label="添加到桌面"
+            onClick={() => onAddToDesktop(bm, null)}
+            className="text-blue-600 dark:text-blue-400"
+          >
+            <FolderInput className="w-3.5 h-3.5" />
+          </Button>
+        </HintTooltip>
+        <HintTooltip label="移入回收站" side="top">
+          <Button
+            size="sm"
+            variant="ghost"
+            onClick={() => setBookmarkToDelete(bm)}
+            className="text-slate-400 hover:text-red-600 dark:hover:text-red-400"
+          >
+            删除
+          </Button>
+        </HintTooltip>
+      </>
+    );
+  };
+
+  const renderBookmarkList = () =>
+    filteredBookmarks.map((bm) => (
+      <div
+        key={bm.id}
+        draggable
+        title="点击打开链接，拖拽到弹窗外即可添加到桌面"
+        onClick={() => handleBookmarkClick(bm.url)}
+        onDragStart={(e) => handleBookmarkDragStart(e, bm)}
+        onDragEnd={() => {
+          dragEndAtRef.current = Date.now();
+          setDraggingBookmark(false);
+        }}
+        className="group flex items-center justify-between gap-3 py-3.5 px-1 cursor-pointer active:cursor-grabbing"
+      >
+        <div className="flex items-center gap-3 min-w-0">
+          <SiteIcon title={bm.title} url={bm.url} size="sm" />
+          <div className="min-w-0">
+            <div className="flex items-center gap-1.5">
+              <button
+                type="button"
+                onClick={(e) => {
+                  e.stopPropagation();
+                  handleBookmarkClick(bm.url);
+                }}
+                className="cursor-pointer text-sm font-medium hover:text-blue-600 transition-colors truncate text-left"
+              >
+                {bm.title}
+              </button>
+              <ArrowUpRight className="w-3.5 h-3.5 opacity-0 group-hover:opacity-60 transition-opacity shrink-0" />
+            </div>
+            <div className="flex items-center gap-1.5 text-xs text-slate-500 dark:text-slate-400 mt-1 truncate">
+              <span className="truncate">{extractDomain(bm.url)}</span>
+              <span aria-hidden="true">·</span>
+              <span className="shrink-0">{bm.category}</span>
+              <span aria-hidden="true">·</span>
+              <span className="truncate">{bm.description}</span>
+            </div>
+          </div>
+        </div>
+        <div
+          className="flex items-center gap-1.5 shrink-0"
+          onClick={(e) => e.stopPropagation()}
+        >
+          {renderBookmarkActions(bm)}
+        </div>
+      </div>
+    ));
+
+  const renderBookmarkGrid = () => (
+    <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-3 py-4">
+      {filteredBookmarks.map((bm) => (
+        <div
+          key={bm.id}
+          draggable
+          title="点击打开链接，拖拽到弹窗外即可添加到桌面"
+          onClick={() => handleBookmarkClick(bm.url)}
+          onDragStart={(e) => handleBookmarkDragStart(e, bm)}
+          onDragEnd={() => {
+            dragEndAtRef.current = Date.now();
+            setDraggingBookmark(false);
+          }}
+          className="group flex min-w-0 flex-col rounded-2xl border border-slate-200/80 dark:border-white/10 bg-white/70 dark:bg-white/5 p-3.5 transition-colors hover:border-blue-500/60 cursor-pointer active:cursor-grabbing"
+        >
+          <div className="flex items-start gap-2.5 min-w-0">
+            <SiteIcon title={bm.title} url={bm.url} size="sm" />
+            <div className="min-w-0 flex-1">
+              <button
+                type="button"
+                onClick={(e) => {
+                  e.stopPropagation();
+                  handleBookmarkClick(bm.url);
+                }}
+                className="w-full cursor-pointer text-sm font-medium hover:text-blue-600 transition-colors truncate text-left"
+              >
+                {bm.title}
+              </button>
+              <div className="text-xs text-slate-500 dark:text-slate-400 truncate mt-0.5">
+                {extractDomain(bm.url)}
+              </div>
+            </div>
+          </div>
+          <p className="mt-2 text-xs text-slate-500 dark:text-slate-400 line-clamp-2 min-h-[2rem]">
+            {bm.description || bm.category}
+          </p>
+          <div className="mt-3 flex items-center justify-between gap-2 pt-2 border-t border-slate-200/70 dark:border-white/10">
+            <span className="text-[11px] text-slate-400 truncate">{bm.category}</span>
+            <div
+              className="flex items-center gap-1 shrink-0"
+              onClick={(e) => e.stopPropagation()}
+            >
+              {renderBookmarkActions(bm)}
+            </div>
+          </div>
+        </div>
+      ))}
+    </div>
+  );
 
   return (
     <>
@@ -264,15 +524,31 @@ export const FavoritesModal: React.FC<FavoritesModalProps> = ({
         exit={{ opacity: 0 }}
         transition={{ duration: 0.16 }}
       onClick={onClose}
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/45 backdrop-blur-sm p-6"
+      onDragOver={(e) => {
+        if (Array.from(e.dataTransfer.types).includes(BOOKMARK_DND_MIME)) {
+          e.preventDefault();
+          e.dataTransfer.dropEffect = 'copy';
+        }
+      }}
+      onDrop={handleOverlayDrop}
+      className={`fixed inset-0 z-50 flex items-center justify-center bg-black/45 p-6 ${
+        draggingBookmark ? 'backdrop-blur-none' : 'backdrop-blur-sm'
+      }`}
     >
+      {draggingBookmark && (
+        <div className="pointer-events-none absolute bottom-10 left-1/2 -translate-x-1/2 z-[60] px-4 py-2 rounded-xl bg-blue-600 text-white text-xs font-medium shadow-xl">
+          松开鼠标即可添加到桌面
+        </div>
+      )}
       <motion.div
         initial={{ opacity: 0, scale: 0.96, y: 10 }}
         animate={{ opacity: 1, scale: 1, y: 0 }}
         exit={{ opacity: 0, scale: 0.96, y: 6 }}
         transition={{ duration: 0.18, ease: [0.16, 1, 0.3, 1] }}
         onClick={(e) => e.stopPropagation()}
-        className="w-full max-w-[78vh] h-[896px] max-h-[90vh] flex flex-col rounded-3xl border border-slate-200/80 dark:border-white/15 bg-white/95 dark:bg-slate-900/95 backdrop-blur-2xl shadow-2xl overflow-hidden text-slate-900 dark:text-slate-100"
+        onDragOver={(e) => e.stopPropagation()}
+        onDrop={(e) => e.stopPropagation()}
+        className="w-full max-w-[1180px] h-[896px] max-h-[90vh] flex flex-col rounded-3xl border border-slate-200/80 dark:border-white/15 bg-white/95 dark:bg-slate-900/95 backdrop-blur-2xl shadow-2xl overflow-hidden text-slate-900 dark:text-slate-100"
       >
         <div className="flex items-center justify-between px-6 py-4 border-b border-slate-200/80 dark:border-white/10 shrink-0">
           <div className="flex items-center gap-3">
@@ -284,21 +560,17 @@ export const FavoritesModal: React.FC<FavoritesModalProps> = ({
            
             </div>
           </div>
-          <Tooltip delay={0}>
+          <HintTooltip label="关闭收藏夹" side="bottom">
             <Button
-              isIconOnly
-              size="sm"
+              size="icon-sm"
               variant="ghost"
               aria-label="关闭收藏夹"
-              onPress={onClose}
+              onClick={onClose}
               className="text-slate-500 dark:text-slate-400"
             >
               <X className="w-4 h-4" />
             </Button>
-            <Tooltip.Content placement="bottom">
-              <p>关闭收藏夹</p>
-            </Tooltip.Content>
-          </Tooltip>
+          </HintTooltip>
         </div>
 
         <div className="flex-1 flex min-h-0">
@@ -306,32 +578,37 @@ export const FavoritesModal: React.FC<FavoritesModalProps> = ({
             style={{ width: sidebarWidth }}
             className="shrink-0 border-r border-slate-200/80 dark:border-white/10 p-4 overflow-y-auto desk-scroll"
           >
-            <div className="text-[11px] font-medium text-slate-500 dark:text-slate-400 mb-2">
-              收藏目录
+            <div className="mb-2 text-[11px] font-medium text-slate-500 dark:text-slate-400">
+              收藏目录 ({folderCount})
             </div>
+
             <div className="space-y-1">
               <button
                 type="button"
                 onClick={() => setSelectedKey(ALL_KEY)}
-                className={`w-full flex items-center justify-between px-3 py-2 rounded-xl text-xs font-medium transition-colors ${
+                className={`w-full flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-medium transition-colors ${
                   selectedKey === ALL_KEY
                     ? 'bg-blue-600 text-white'
                     : 'text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-white/10'
                 }`}
               >
-                <span className="flex items-center gap-1.5 truncate">
-                  <Bookmark className="w-3.5 h-3.5 shrink-0 opacity-75" />
-                  全部收藏
-                </span>
-                <span
-                  className={`tabular-nums text-[11px] ${
-                    selectedKey === ALL_KEY ? 'text-white/85' : 'text-slate-400 dark:text-slate-500'
-                  }`}
-                >
-                  {bookmarks.length}
-                </span>
+                <Bookmark className="w-3.5 h-3.5 shrink-0 opacity-75" />
+                <span className="truncate text-left">全部收藏 ({bookmarks.length})</span>
               </button>
               {renderTreeNodes(bookmarkTree, 0)}
+              <div className="my-1 border-t border-slate-200/70 dark:border-white/10" />
+              <button
+                type="button"
+                onClick={() => setSelectedKey(TRASH_KEY)}
+                className={`w-full flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-medium transition-colors ${
+                  selectedKey === TRASH_KEY
+                    ? 'bg-blue-600 text-white'
+                    : 'text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-white/10'
+                }`}
+              >
+                <Trash2 className="w-3.5 h-3.5 shrink-0 opacity-75" />
+                <span className="truncate text-left">回收站 ({trashEntries.length})</span>
+              </button>
             </div>
           </aside>
 
@@ -346,72 +623,123 @@ export const FavoritesModal: React.FC<FavoritesModalProps> = ({
           />
 
           <div className="flex-1 flex flex-col min-w-0">
-            <div className="p-4 border-b border-slate-200/80 dark:border-white/10 shrink-0 space-y-3">
+            <div className="p-4 border-b border-slate-200/80 dark:border-white/10 shrink-0">
               <div className="flex items-center gap-2">
-                <span className="text-xs text-slate-500 dark:text-slate-400 shrink-0">添加到</span>
-                <div className="relative min-w-0 flex-1 max-w-xs">
-                  <select
-                    value={targetFolderId}
-                    onChange={(e) => setTargetFolderId(e.target.value)}
-                    className="w-full h-9 pl-3 pr-8 rounded-xl border border-slate-200 dark:border-white/15 bg-slate-50 dark:bg-white/5 text-xs outline-none focus:border-blue-500 appearance-none"
-                  >
-                    <option value="">桌面根目录</option>
-                    {folderOptions.map((folder) => (
-                      <option key={folder.id} value={folder.id}>
-                        {folder.pathLabel}
-                      </option>
-                    ))}
-                  </select>
-                  <ChevronDown className="w-3.5 h-3.5 absolute right-2.5 top-2.5 text-slate-400 pointer-events-none" />
+                <div className="relative flex-1 min-w-0 flex items-center">
+                  <Search className="w-3.5 h-3.5 text-slate-400 absolute left-3.5 pointer-events-none" />
+                  <input
+                    type="text"
+                    value={searchQuery}
+                    onChange={(e) => setSearchQuery(e.target.value)}
+                    placeholder="搜索收藏的网站标题、域名或备注..."
+                    className="w-full h-10 pl-10 pr-9 rounded-xl border border-slate-200 dark:border-white/15 bg-slate-50 dark:bg-white/5 text-xs outline-none focus:border-blue-500 placeholder:text-slate-400 dark:placeholder:text-slate-500"
+                  />
+                  {searchQuery && (
+                    <HintTooltip label="清空搜索" side="bottom">
+                      <Button
+                        size="icon-sm"
+                        variant="ghost"
+                        aria-label="清空搜索"
+                        onClick={() => setSearchQuery('')}
+                        className="absolute right-2 text-slate-400"
+                      >
+                        <X className="w-3.5 h-3.5" />
+                      </Button>
+                    </HintTooltip>
+                  )}
                 </div>
-                <Tooltip delay={0}>
+                <HintTooltip
+                  label={viewMode === 'grid' ? '切换为列表视图' : '切换为网格视图'}
+                  side="bottom"
+                >
                   <Button
-                    isIconOnly
-                    size="sm"
+                    size="icon-sm"
+                    variant="ghost"
+                    aria-label={viewMode === 'grid' ? '切换为列表视图' : '切换为网格视图'}
+                    onClick={() => setViewMode((prev) => (prev === 'grid' ? 'list' : 'grid'))}
+                    className="text-slate-500 dark:text-slate-400"
+                  >
+                    {viewMode === 'grid' ? (
+                      <List className="w-3.5 h-3.5" />
+                    ) : (
+                      <LayoutGrid className="w-3.5 h-3.5" />
+                    )}
+                  </Button>
+                </HintTooltip>
+                <HintTooltip label="重新读取浏览器收藏夹" side="bottom">
+                  <Button
+                    size="icon-sm"
                     variant="ghost"
                     aria-label="重新读取浏览器收藏夹"
-                    onPress={onReloadBookmarks}
-                    className="text-slate-500 dark:text-slate-400 ml-auto"
+                    onClick={onReloadBookmarks}
+                    className="text-slate-500 dark:text-slate-400"
                   >
                     <RefreshCw className={`w-3.5 h-3.5 ${bookmarksLoading ? 'animate-spin' : ''}`} />
                   </Button>
-                  <Tooltip.Content placement="bottom">
-                    <p>重新读取浏览器收藏夹</p>
-                  </Tooltip.Content>
-                </Tooltip>
-              </div>
-
-              <div className="relative flex items-center">
-                <Search className="w-3.5 h-3.5 text-slate-400 absolute left-3.5 pointer-events-none" />
-                <input
-                  type="text"
-                  value={searchQuery}
-                  onChange={(e) => setSearchQuery(e.target.value)}
-                  placeholder="搜索收藏的网站标题、域名或备注..."
-                  className="w-full h-10 pl-10 pr-9 rounded-xl border border-slate-200 dark:border-white/15 bg-slate-50 dark:bg-white/5 text-xs outline-none focus:border-blue-500 placeholder:text-slate-400 dark:placeholder:text-slate-500"
-                />
-                {searchQuery && (
-                  <Tooltip delay={0}>
-                    <Button
-                      isIconOnly
-                      size="sm"
-                      variant="ghost"
-                      aria-label="清空搜索"
-                      onPress={() => setSearchQuery('')}
-                      className="absolute right-2 text-slate-400"
-                    >
-                      <X className="w-3.5 h-3.5" />
-                    </Button>
-                    <Tooltip.Content placement="bottom">
-                      <p>清空搜索</p>
-                    </Tooltip.Content>
-                  </Tooltip>
-                )}
+                </HintTooltip>
               </div>
             </div>
 
-            <div className="flex-1 overflow-y-auto desk-scroll divide-y divide-slate-200/70 dark:divide-white/10 px-5">
-              {bookmarksLoading ? (
+            <div
+              className={`flex-1 overflow-y-auto desk-scroll px-5 ${
+                viewMode === 'list' || selectedKey === TRASH_KEY
+                  ? 'divide-y divide-slate-200/70 dark:divide-white/10'
+                  : ''
+              }`}
+            >
+              {selectedKey === TRASH_KEY ? (
+                trashEntries.length === 0 ? (
+                  <div className="py-16 text-center text-xs text-slate-500 dark:text-slate-400">
+                    回收站为空
+                  </div>
+                ) : (
+                  trashEntries.map((entry) => (
+                    <div
+                      key={entry.id}
+                      className="flex items-center justify-between gap-3 py-3.5 px-1"
+                    >
+                      <div className="flex items-center gap-3 min-w-0">
+                        <SiteIcon title={entry.title} url={entry.url} size="sm" />
+                        <div className="min-w-0">
+                          <div className="text-sm font-medium truncate">{entry.title}</div>
+                          <div className="text-xs text-slate-500 dark:text-slate-400 truncate mt-0.5">
+                            {entry.path?.length ? entry.path.join(' / ') : '根目录'}
+                            {' · '}
+                            {new Date(entry.deletedAt).toLocaleString('zh-CN')}
+                          </div>
+                          <div className="text-[11px] text-slate-400 dark:text-slate-500 truncate mt-0.5">
+                            {extractDomain(entry.url)}
+                          </div>
+                        </div>
+                      </div>
+                      <div className="flex items-center gap-1.5 shrink-0">
+                        <HintTooltip label="还原到收藏夹" side="top">
+                          <Button
+                            size="icon-sm"
+                            variant="ghost"
+                            aria-label="还原到收藏夹"
+                            onClick={() => void onRestoreTrashEntry(entry.id)}
+                            className="text-blue-600 dark:text-blue-400"
+                          >
+                            <RotateCcw className="w-3.5 h-3.5" />
+                          </Button>
+                        </HintTooltip>
+                        <HintTooltip label="彻底删除" side="top">
+                          <Button
+                            size="icon-sm"
+                            variant="ghost"
+                            aria-label="彻底删除"
+                            onClick={() => setEntryToDelete(entry)}
+                            className="text-slate-400 hover:text-red-600 dark:hover:text-red-400"
+                          >
+                            <Trash2 className="w-3.5 h-3.5" />
+                          </Button>
+                        </HintTooltip>
+                      </div>
+                    </div>
+                  ))
+                )
+              ) : bookmarksLoading ? (
                 <div className="py-16 text-center text-xs text-slate-500 dark:text-slate-400">
                   正在读取浏览器收藏夹...
                 </div>
@@ -430,79 +758,10 @@ export const FavoritesModal: React.FC<FavoritesModalProps> = ({
                 <div className="py-16 text-center text-xs text-slate-500 dark:text-slate-400">
                   没有找到符合条件的收藏网页
                 </div>
+              ) : viewMode === 'grid' ? (
+                renderBookmarkGrid()
               ) : (
-                filteredBookmarks.map((bm) => {
-                  const alreadyOnDesktop = desktopUrls.has(normalizeUrl(bm.url));
-                  const addTooltip = alreadyOnDesktop
-                    ? '该网页已在桌面或文件夹中'
-                    : targetFolderId
-                      ? `添加到「${targetFolderName}」`
-                      : '添加到桌面';
-
-                  return (
-                    <div
-                      key={bm.id}
-                      className="group flex items-center justify-between gap-3 py-3.5 px-1"
-                    >
-                      <div className="flex items-center gap-3 min-w-0">
-                        <SiteIcon title={bm.title} url={bm.url} size="sm" />
-                        <div className="min-w-0">
-                          <div className="flex items-center gap-1.5">
-                            <button
-                              type="button"
-                              onClick={() => handleOpenBookmark(bm.url)}
-                              className="text-sm font-medium hover:text-blue-600 transition-colors truncate text-left"
-                            >
-                              {bm.title}
-                            </button>
-                            <ArrowUpRight className="w-3.5 h-3.5 opacity-0 group-hover:opacity-60 transition-opacity shrink-0" />
-                          </div>
-                          <div className="flex items-center gap-1.5 text-xs text-slate-500 dark:text-slate-400 mt-1 truncate">
-                            <span className="truncate">{extractDomain(bm.url)}</span>
-                            <span aria-hidden="true">·</span>
-                            <span className="shrink-0">{bm.category}</span>
-                            <span aria-hidden="true">·</span>
-                            <span className="truncate">{bm.description}</span>
-                          </div>
-                        </div>
-                      </div>
-
-                      <div className="flex items-center gap-1.5 shrink-0">
-                        <Tooltip delay={0}>
-                          <Button
-                            isIconOnly
-                            size="sm"
-                            variant="ghost"
-                            aria-label={addTooltip}
-                            isDisabled={alreadyOnDesktop}
-                            onPress={() => onAddToDesktop(bm, targetFolderId || null)}
-                            className="text-blue-600 dark:text-blue-400"
-                          >
-                            <FolderInput className="w-3.5 h-3.5" />
-                          </Button>
-                          <Tooltip.Content placement="top">
-                            <p>{addTooltip}</p>
-                          </Tooltip.Content>
-                        </Tooltip>
-                        <Tooltip delay={0}>
-                          <Button
-                            isIconOnly
-                            size="sm"
-                            variant="ghost"
-                            aria-label="从浏览器收藏夹删除"
-                            onPress={() => setBookmarkToDelete(bm)}
-                            className="text-slate-400 hover:text-red-600 dark:hover:text-red-400"
-                          >
-                            <Trash2 className="w-3.5 h-3.5" />
-                          </Button>
-                          <Tooltip.Content placement="top">
-                            <p>从浏览器收藏夹删除</p>
-                          </Tooltip.Content>
-                        </Tooltip>
-                      </div>
-                    </div>
-                  );
-                })
+                renderBookmarkList()
               )}
             </div>
           </div>
@@ -510,62 +769,45 @@ export const FavoritesModal: React.FC<FavoritesModalProps> = ({
       </motion.div>
       </motion.div>
 
-      <AlertDialog.Backdrop
-        isOpen={bookmarkToDelete !== null}
+      <ConfirmDialog
+        open={bookmarkToDelete !== null}
         onOpenChange={(open) => {
           if (!open) setBookmarkToDelete(null);
         }}
-      >
-        <AlertDialog.Container>
-          <AlertDialog.Dialog className="sm:max-w-[440px]">
-            <AlertDialog.Header>
-              <AlertDialog.Icon status="danger" />
-              <AlertDialog.Heading>确认删除浏览器收藏？</AlertDialog.Heading>
-            </AlertDialog.Header>
-            <AlertDialog.Body>
-              <p>
-                这会真的删掉你收藏的网页「{bookmarkToDelete?.title || ''}
-                」。该操作会从 Edge 浏览器收藏夹中永久移除，且无法撤销。
-              </p>
-            </AlertDialog.Body>
-            <AlertDialog.Footer>
-              <Tooltip delay={0}>
-                <Button
-                  isIconOnly
-                  slot="close"
-                  variant="ghost"
-                  aria-label="取消删除"
-                >
-                  <X className="size-4" />
-                </Button>
-                <Tooltip.Content placement="top">
-                  <p>取消删除</p>
-                </Tooltip.Content>
-              </Tooltip>
+        title="将网页移入回收站？"
+        description={
+          <p>
+            「{bookmarkToDelete?.title || ''}」将从浏览器收藏夹移除，并保存到回收站，之后可还原到原目录。
+          </p>
+        }
+        confirmLabel="移入回收站"
+        onConfirm={() => {
+          if (bookmarkToDelete) {
+            void onDeleteBookmark(bookmarkToDelete.id);
+          }
+          setBookmarkToDelete(null);
+        }}
+      />
 
-              <Tooltip delay={0}>
-                <Button
-                  isIconOnly
-                  slot="close"
-                  variant="danger"
-                  aria-label="确认删除浏览器收藏"
-                  onPress={() => {
-                    if (bookmarkToDelete) {
-                      void onDeleteBookmark(bookmarkToDelete.id);
-                    }
-                    setBookmarkToDelete(null);
-                  }}
-                >
-                  <Trash2 className="size-4" />
-                </Button>
-                <Tooltip.Content placement="top">
-                  <p>确认删除</p>
-                </Tooltip.Content>
-              </Tooltip>
-            </AlertDialog.Footer>
-          </AlertDialog.Dialog>
-        </AlertDialog.Container>
-      </AlertDialog.Backdrop>
+      <ConfirmDialog
+        open={entryToDelete !== null}
+        onOpenChange={(open) => {
+          if (!open) setEntryToDelete(null);
+        }}
+        title="从回收站彻底删除？"
+        description={
+          <p>
+            「{entryToDelete?.title || ''}」将从回收站移除，无法再还原。
+          </p>
+        }
+        confirmLabel="彻底删除"
+        onConfirm={() => {
+          if (entryToDelete) {
+            onDeleteTrashEntryPermanently(entryToDelete.id);
+          }
+          setEntryToDelete(null);
+        }}
+      />
     </>
   );
 };

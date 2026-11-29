@@ -1,7 +1,4 @@
-export type SystemActionKind =
-  | 'favorites'
-  | 'wallpaper'
-  | 'settings';
+export type SystemActionKind = 'favorites' | 'toolbox' | 'settings';
 
 export interface WebSiteItem {
   id: string;

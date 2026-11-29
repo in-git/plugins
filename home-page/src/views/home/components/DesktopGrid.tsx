@@ -3,9 +3,9 @@ import { motion } from 'motion/react';
 import {
   Bookmark,
   Folder,
-  Image as ImageIcon,
   MoreHorizontal,
   SlidersHorizontal,
+  Wrench,
 } from 'lucide-react';
 import {
   DesktopItem,
@@ -50,9 +50,9 @@ const ACTION_VISUALS: Record<
     Icon: Bookmark,
     bgClass: 'bg-blue-600 text-white',
   },
-  wallpaper: {
-    Icon: ImageIcon,
-    bgClass: 'bg-indigo-600 text-white',
+  toolbox: {
+    Icon: Wrench,
+    bgClass: 'bg-teal-600 text-white',
   },
   settings: {
     Icon: SlidersHorizontal,
@@ -158,12 +158,12 @@ export const DesktopGrid: React.FC<DesktopGridProps> = ({
 
   const cardSurfaceClass = isLightSurface
     ? 'bg-white/75 border-slate-900/10 hover:bg-white/95 shadow-sm shadow-slate-900/5'
-    : 'bg-slate-900/45 border-white/15 hover:bg-slate-900/65 shadow-lg shadow-black/20';
+    : 'border-white/15  shadow-lg shadow-black/20';
 
   const renderFolderPreview = (folder: FolderItem) => {
     const previewItems = folder.items.slice(0, 4);
     return (
-      <div className="w-12 h-12 rounded-2xl p-1.5 grid grid-cols-2 gap-1 bg-white/12 border border-white/15 backdrop-blur-md">
+      <div className="w-12 h-12 rounded-2xl p-1.5 grid grid-cols-2 grid-rows-2 gap-1 bg-white/12 border border-white/15 backdrop-blur-md">
         {previewItems.length === 0 ? (
           <div className="col-span-2 row-span-2 flex items-center justify-center text-[11px] opacity-45">
             空
@@ -197,7 +197,7 @@ export const DesktopGrid: React.FC<DesktopGridProps> = ({
     const { Icon, bgClass } = ACTION_VISUALS[item.action];
     return (
       <div
-        className={`w-12 h-12 rounded-2xl flex items-center justify-center shadow-sm ${bgClass}`}
+        className={`w-[90%] h-[90%]  rounded-2xl flex items-center justify-center shadow-sm ${bgClass}`}
       >
         <Icon className="w-6 h-6 stroke-[1.9]" />
       </div>

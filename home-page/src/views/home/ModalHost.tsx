@@ -5,7 +5,7 @@ import { FolderCreateModal } from './components/FolderCreateModal';
 import { FolderModal } from './components/FolderModal';
 import { SettingsModal } from './components/SettingsModal';
 import { SiteEditModal } from './components/SiteEditModal';
-import { WallpaperModal } from './components/WallpaperModal';
+import { ToolboxModal } from './components/ToolboxModal';
 import { HomePageController } from './useHomePageController';
 
 interface ModalHostProps {
@@ -23,7 +23,8 @@ export const ModalHost: React.FC<ModalHostProps> = ({ controller }) => {
     activeFolder,
     activeBreadcrumbs,
     favoritesState,
-    wallpaperModalOpen,
+    trashEntries,
+    toolboxModalOpen,
     folderCreateOpen,
     settingsState,
     siteModalState,
@@ -54,28 +55,26 @@ export const ModalHost: React.FC<ModalHostProps> = ({ controller }) => {
 
       {favoritesState.open && (
         <FavoritesModal
-          key={`favorites-modal-${favoritesState.targetFolderId || 'desktop'}`}
+          key="favorites-modal"
           bookmarks={bookmarks}
-          desktopItems={desktopItems}
-          defaultTargetFolderId={favoritesState.targetFolderId}
+          trashEntries={trashEntries}
           openInNewTab={settings.openInNewTab}
           bookmarksLoading={bookmarksLoading}
           bookmarksError={bookmarksError}
           onClose={actions.closeFavorites}
           onReloadBookmarks={actions.reloadBookmarks}
           onAddToDesktop={actions.handleAddBookmarkToDesktop}
+          onAddFolderToDesktop={actions.handleAddBookmarkFolderToDesktop}
           onDeleteBookmark={actions.handleDeleteBookmark}
+          onRestoreTrashEntry={actions.handleRestoreBookmark}
+          onDeleteTrashEntryPermanently={actions.handleDeleteBookmarkPermanently}
         />
       )}
 
-      {wallpaperModalOpen && (
-        <WallpaperModal
-          key="wallpaper-modal"
-          settings={settings}
-          onUpdateSettings={actions.handleUpdateSettings}
-          onClose={actions.closeWallpaperModal}
-        />
-      )}
+      <ToolboxModal
+        isOpen={toolboxModalOpen}
+        onClose={actions.closeToolbox}
+      />
 
       <FolderCreateModal
         isOpen={folderCreateOpen}

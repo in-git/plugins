@@ -67,7 +67,7 @@ export const DesktopView: React.FC<DesktopViewProps> = ({ controller }) => {
         </span>
       </header>
 
-      <main className="relative z-10 flex-1 flex flex-col items-center justify-start pt-[4vh] min-h-0 px-6 pb-10 overflow-y-auto desk-scroll">
+      <main className="relative flex-1 flex flex-col items-center justify-start pt-[4vh] min-h-0 px-6 pb-10 overflow-y-auto desk-scroll">
         <div className="w-full max-w-5xl flex flex-col items-center gap-8">
           <ClockAndSearch
             showClock={settings.showClock}
@@ -76,6 +76,7 @@ export const DesktopView: React.FC<DesktopViewProps> = ({ controller }) => {
             openInNewTab={settings.openInNewTab}
             isLightSurface={isLightSurface}
             desktopItems={controller.desktopItems}
+            bookmarks={controller.bookmarks}
             onChangeSearchEngine={(engine) =>
               actions.handleUpdateSettings({ searchEngine: engine })
             }
@@ -123,7 +124,6 @@ export const DesktopView: React.FC<DesktopViewProps> = ({ controller }) => {
           onOpenFolder={actions.openFolder}
           onDissolveFolder={actions.handleDissolveFolder}
           onOpenFavorites={() => actions.openFavorites(null)}
-          onOpenWallpapers={actions.openWallpaperModal}
           onOpenSettings={() => actions.openSettings('behavior')}
           onCreateFolder={actions.openCreateFolder}
         />

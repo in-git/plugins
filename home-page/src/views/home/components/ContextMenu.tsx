@@ -1,5 +1,5 @@
 import React, { useEffect, useRef } from 'react';
-import { Button, Tooltip } from '@heroui/react';
+import { Button, HintTooltip } from '../../../components/ui';
 import {
   Bookmark,
   ExternalLink,
@@ -7,7 +7,6 @@ import {
   FolderMinus,
   FolderOpen,
   FolderPlus,
-  Image as ImageIcon,
   Pencil,
   SlidersHorizontal,
   Trash2,
@@ -29,7 +28,6 @@ interface ContextMenuProps {
   onOpenFolder: (folderId: string) => void;
   onDissolveFolder: (folderId: string) => void;
   onOpenFavorites: () => void;
-  onOpenWallpapers: () => void;
   onOpenSettings: () => void;
   onCreateFolder: () => void;
 }
@@ -45,7 +43,6 @@ export const ContextMenu: React.FC<ContextMenuProps> = ({
   onOpenFolder,
   onDissolveFolder,
   onOpenFavorites,
-  onOpenWallpapers,
   onOpenSettings,
   onCreateFolder,
 }) => {
@@ -79,11 +76,11 @@ export const ContextMenu: React.FC<ContextMenuProps> = ({
     >
       {target.kind === 'desktop' ? (
         <>
-          <Tooltip delay={0}>
+          <HintTooltip label="在桌面创建新文件夹" side="right">
             <Button
               variant="ghost"
               className="w-full h-auto justify-start gap-2.5 px-3.5 py-2 text-xs font-normal text-slate-800 dark:text-slate-100"
-              onPress={() => {
+              onClick={() => {
                 onCreateFolder();
                 onClose();
               }}
@@ -91,10 +88,7 @@ export const ContextMenu: React.FC<ContextMenuProps> = ({
               <FolderPlus className="w-3.5 h-3.5 opacity-70" />
               <span>新建文件夹</span>
             </Button>
-            <Tooltip.Content placement="right">
-              <p>在桌面创建新文件夹</p>
-            </Tooltip.Content>
-          </Tooltip>
+          </HintTooltip>
           <button
             type="button"
             onClick={() => {
@@ -107,17 +101,6 @@ export const ContextMenu: React.FC<ContextMenuProps> = ({
             <span>打开收藏夹</span>
           </button>
           <div className="my-1 border-t border-slate-200/70 dark:border-white/10" />
-          <button
-            type="button"
-            onClick={() => {
-              onOpenWallpapers();
-              onClose();
-            }}
-            className="w-full flex items-center gap-2.5 px-3.5 py-2 hover:bg-slate-100 dark:hover:bg-white/10 transition-colors text-left"
-          >
-            <ImageIcon className="w-3.5 h-3.5 opacity-70" />
-            <span>切换壁纸</span>
-          </button>
           <button
             type="button"
             onClick={() => {

@@ -5,7 +5,12 @@ type BookmarkNode = chrome.bookmarks.BookmarkTreeNode;
 type BookmarksApi = typeof chrome.bookmarks;
 
 const SEED_FLAG_KEY = 'wenlong_home_browser_bookmark_seed_v1';
+const TRASH_STORAGE_KEY = 'wenlong_home_bookmark_trash_v2';
 const TEST_FOLDER_NAME = '文龙主页测试收藏';
+
+export interface TrashBookmarkEntry extends BookmarkEntry {
+  deletedAt: number;
+}
 const TEST_BOOKMARKS = [
   { title: 'GitHub', url: 'https://github.com' },
   { title: 'MDN Web Docs', url: 'https://developer.mozilla.org' },
@@ -57,10 +62,6 @@ function removeNode(api: BookmarksApi, id: string): Promise<void> {
   return promisifyVoid((callback) => api.remove(id, callback));
 }
 
-function removeTree(api: BookmarksApi, id: string): Promise<void> {
-  return promisifyVoid((callback) => api.removeTree(id, callback));
-}
-
 function formatDate(timestamp?: number): string {
   if (!timestamp) return '';
   return new Date(timestamp).toISOString().slice(0, 10);
@@ -104,6 +105,24 @@ function findFolderByTitle(nodes: BookmarkNode[], title: string): BookmarkNode |
   return null;
 }
 
+function findNodeById(nodes: BookmarkNode[], id: string): BookmarkNode | null {
+  for (const node of nodes) {
+    if (node.id === id) return node;
+    const found = findNodeById(node.children || [], id);
+    if (found) return found;
+  }
+  return null;
+}
+
+function findFolderByPath(nodes: BookmarkNode[], path: string[]): BookmarkNode | null {
+  if (path.length === 0) return null;
+  const [head, ...rest] = path;
+  const node = nodes.find((item) => !item.url && item.title === head);
+  if (!node) return null;
+  if (rest.length === 0) return node;
+  return findFolderByPath(node.children || [], rest);
+}
+
 function getDefaultRootId(nodes: BookmarkNode[]): string {
   const preferred =
     nodes.find((node) => /bookmarks bar|书签栏/i.test(node.title)) ||
@@ -132,7 +151,8 @@ export async function readBrowserBookmarks(): Promise<BookmarkEntry[]> {
   const api = getBookmarksApi();
   if (!api) return [];
   const tree = await getTree(api);
-  const entries = flattenBookmarks(tree, []);
+  const userRoots = tree.flatMap((node) => node.children || []);
+  const entries = flattenBookmarks(userRoots, []);
   console.log('[WenlongHome] 浏览器收藏夹数据:', entries);
   return entries;
 }
@@ -194,13 +214,110 @@ export async function clearTestBookmarks(): Promise<void> {
   const tree = await getTree(api);
   const folder = findFolderByTitle(tree, TEST_FOLDER_NAME);
   if (folder) {
-    await removeTree(api, folder.id);
+    for (const child of folder.children || []) {
+      await removeNode(api, child.id);
+    }
+    await removeNode(api, folder.id);
   }
 
   try {
     window.localStorage.removeItem(SEED_FLAG_KEY);
   } catch {
     // Ignore storage errors
+  }
+}
+
+function readTrashRecords(): TrashBookmarkEntry[] {
+  try {
+    const raw = window.localStorage.getItem(TRASH_STORAGE_KEY);
+    if (!raw) return [];
+    const parsed = JSON.parse(raw) as TrashBookmarkEntry[];
+    return Array.isArray(parsed) ? parsed : [];
+  } catch {
+    return [];
+  }
+}
+
+function writeTrashRecords(records: TrashBookmarkEntry[]): void {
+  try {
+    window.localStorage.setItem(TRASH_STORAGE_KEY, JSON.stringify(records));
+  } catch {
+    // Ignore storage errors
+  }
+}
+
+export function getBookmarkTrashEntries(): TrashBookmarkEntry[] {
+  return readTrashRecords();
+}
+
+export function addBookmarkToTrash(entry: BookmarkEntry): TrashBookmarkEntry {
+  const record: TrashBookmarkEntry = {
+    ...entry,
+    path: entry.path ? [...entry.path] : [],
+    deletedAt: Date.now(),
+  };
+  writeTrashRecords([record, ...readTrashRecords().filter((item) => item.id !== record.id)]);
+  return record;
+}
+
+export function removeBookmarkFromTrash(id: string): void {
+  writeTrashRecords(readTrashRecords().filter((item) => item.id !== id));
+}
+
+function ensureFolderPath(
+  api: BookmarksApi,
+  tree: BookmarkNode[],
+  path: string[]
+): Promise<string> {
+  const userRoots = tree.flatMap((node) => node.children || []);
+  let parentId = getDefaultRootId(tree);
+  let segments = path.filter(Boolean);
+
+  const firstRoot = userRoots.find((node) => !node.url && node.title === segments[0]);
+  if (firstRoot) {
+    parentId = firstRoot.id;
+    segments = segments.slice(1);
+  }
+
+  const walk = async (currentParentId: string, remaining: string[]): Promise<string> => {
+    if (remaining.length === 0) return currentParentId;
+    const [head, ...rest] = remaining;
+    const parentNode = findNodeById(tree, currentParentId);
+    const existing = (parentNode?.children || []).find(
+      (node) => !node.url && node.title === head
+    );
+    const folder =
+      existing ||
+      (await createNode(api, {
+        parentId: currentParentId,
+        title: head,
+      }));
+    return walk(folder.id, rest);
+  };
+
+  return walk(parentId, segments);
+}
+
+export async function restoreBookmarkFromTrash(id: string): Promise<boolean> {
+  const api = getBookmarksApi();
+  if (!api) return false;
+
+  const records = readTrashRecords();
+  const record = records.find((item) => item.id === id);
+  if (!record) return false;
+
+  try {
+    const tree = await getTree(api);
+    const parentId = await ensureFolderPath(api, tree, record.path || []);
+    await createNode(api, {
+      parentId,
+      title: record.title,
+      url: normalizeUrl(record.url),
+    });
+    writeTrashRecords(records.filter((item) => item.id !== id));
+    return true;
+  } catch {
+    return false;
   }
 }
 

@@ -7,11 +7,16 @@ import {
   INITIAL_DESKTOP_ITEMS,
 } from '../../data/mockData';
 import {
+  addBookmarkToTrash,
   ensureBrowserBookmarksReady,
+  getBookmarkTrashEntries,
   isBrowserBookmarksSupported,
   readBrowserBookmarks,
+  removeBookmarkFromTrash,
   removeBrowserBookmark,
+  restoreBookmarkFromTrash,
   subscribeBrowserBookmarks,
+  TrashBookmarkEntry,
 } from '../../services/browserBookmarks';
 import {
   AppSettings,
@@ -42,7 +47,7 @@ const STORAGE_KEYS = {
 
 const LEGACY_STORAGE_KEYS = ['wenlong_home_items_v1', 'wenlong_home_bookmarks_v1'];
 
-const REMOVED_ACTION_KINDS = new Set<string>(['new-site', 'new-folder']);
+const REMOVED_ACTION_KINDS = new Set<string>(['new-site', 'new-folder', 'wallpaper']);
 
 function filterRemovedActions(items: DesktopItem[]): DesktopItem[] {
   return items.filter(
@@ -60,17 +65,21 @@ function loadStored<T>(key: string, fallback: T): T {
   }
 }
 
-function loadDesktopItemsWithActions(): DesktopItem[] {
-  const stored = filterRemovedActions(
-    loadStored<DesktopItem[]>(STORAGE_KEYS.items, INITIAL_DESKTOP_ITEMS)
-  );
+function withRequiredSystemActions(items: DesktopItem[]): DesktopItem[] {
   const existingActions = new Set(
-    stored
+    items
       .filter((it): it is Extract<DesktopItem, { type: 'action' }> => it.type === 'action')
       .map((it) => it.action)
   );
   const missingActions = DEFAULT_SYSTEM_ACTIONS.filter((a) => !existingActions.has(a.action));
-  return missingActions.length > 0 ? [...stored, ...missingActions] : stored;
+  return missingActions.length > 0 ? [...items, ...missingActions] : items;
+}
+
+function loadDesktopItemsWithActions(): DesktopItem[] {
+  const stored = filterRemovedActions(
+    loadStored<DesktopItem[]>(STORAGE_KEYS.items, INITIAL_DESKTOP_ITEMS)
+  );
+  return withRequiredSystemActions(stored);
 }
 
 export function useHomePageController() {
@@ -82,13 +91,17 @@ export function useHomePageController() {
   const [bookmarks, setBookmarks] = useState<BookmarkEntry[]>([]);
   const [bookmarksLoading, setBookmarksLoading] = useState(true);
   const [bookmarksError, setBookmarksError] = useState<string | null>(null);
+  const [customWallpaperBroken, setCustomWallpaperBroken] = useState(false);
+  const [trashEntries, setTrashEntries] = useState<TrashBookmarkEntry[]>(() =>
+    getBookmarkTrashEntries()
+  );
 
   const [openFolderId, setOpenFolderId] = useState<string | null>(null);
   const [favoritesState, setFavoritesState] = useState<{
     open: boolean;
     targetFolderId: string | null;
   }>({ open: false, targetFolderId: null });
-  const [wallpaperModalOpen, setWallpaperModalOpen] = useState(false);
+  const [toolboxModalOpen, setToolboxModalOpen] = useState(false);
   const [folderCreateOpen, setFolderCreateOpen] = useState(false);
   const [settingsState, setSettingsState] = useState<{
     open: boolean;
@@ -101,7 +114,6 @@ export function useHomePageController() {
   }>({ open: false });
   const [contextMenu, setContextMenu] = useState<ContextMenuTarget | null>(null);
   const [toastMessage, setToastMessage] = useState<string | null>(null);
-  const [customWallpaperBroken, setCustomWallpaperBroken] = useState(false);
 
   useEffect(() => {
     try {
@@ -142,6 +154,7 @@ export function useHomePageController() {
     try {
       const data = await ensureBrowserBookmarksReady();
       setBookmarks(data);
+      setTrashEntries(getBookmarkTrashEntries());
       setBookmarksError(null);
     } catch {
       setBookmarksError('读取浏览器收藏夹失败，请重新加载扩展后再试。');
@@ -154,7 +167,10 @@ export function useHomePageController() {
     void reloadBookmarks();
     const unsubscribe = subscribeBrowserBookmarks(() => {
       void readBrowserBookmarks()
-        .then(setBookmarks)
+        .then((data) => {
+          setBookmarks(data);
+          setTrashEntries(getBookmarkTrashEntries());
+        })
         .catch(() => setBookmarksError('同步浏览器收藏夹失败。'));
     });
     return unsubscribe;
@@ -212,8 +228,8 @@ export function useHomePageController() {
       case 'favorites':
         setFavoritesState({ open: true, targetFolderId: null });
         break;
-      case 'wallpaper':
-        setWallpaperModalOpen(true);
+      case 'toolbox':
+        setToolboxModalOpen(true);
         break;
       case 'settings':
         setSettingsState({ open: true, tab: 'behavior' });
@@ -347,11 +363,16 @@ export function useHomePageController() {
 
   const handleDeleteDesktopItem = useCallback(
     (id: string) => {
+      const target = desktopItems.find((item) => item.id === id);
+      if (target?.type === 'action') {
+        showToast('系统应用无法删除');
+        return;
+      }
       setDesktopItems((prev) => removeItemById(prev, id).nextItems);
       if (openFolderId === id) setOpenFolderId(null);
       showToast('已从桌面移除');
     },
-    [openFolderId, showToast]
+    [desktopItems, openFolderId, showToast]
   );
 
   const handleSaveSite = useCallback(
@@ -431,15 +452,48 @@ export function useHomePageController() {
     [allFolderOptions, showToast]
   );
 
+  const handleAddBookmarkFolderToDesktop = useCallback(
+    (folder: FolderItem) => {
+      setDesktopItems((prev) => [...prev, folder]);
+      showToast(`已将文件夹「${folder.name}」添加到桌面`);
+    },
+    [showToast]
+  );
+
   const handleDeleteBookmark = useCallback(
     async (id: string) => {
+      const target = bookmarks.find((bookmark) => bookmark.id === id);
       try {
         await removeBrowserBookmark(id);
+        if (target) addBookmarkToTrash(target);
+        setTrashEntries(getBookmarkTrashEntries());
         setBookmarks((prev) => prev.filter((bookmark) => bookmark.id !== id));
-        showToast('已从浏览器收藏夹移除');
+        showToast('已将网页移入回收站');
       } catch {
         showToast('删除收藏失败，请检查浏览器收藏夹权限。');
       }
+    },
+    [bookmarks, showToast]
+  );
+
+  const handleRestoreBookmark = useCallback(
+    async (id: string) => {
+      try {
+        const ok = await restoreBookmarkFromTrash(id);
+        setTrashEntries(getBookmarkTrashEntries());
+        showToast(ok ? '已还原网页到收藏夹' : '还原失败');
+      } catch {
+        showToast('还原失败');
+      }
+    },
+    [showToast]
+  );
+
+  const handleDeleteBookmarkPermanently = useCallback(
+    (id: string) => {
+      removeBookmarkFromTrash(id);
+      setTrashEntries(getBookmarkTrashEntries());
+      showToast('已从回收站彻底删除');
     },
     [showToast]
   );
@@ -471,9 +525,14 @@ export function useHomePageController() {
       try {
         const parsed = JSON.parse(jsonText);
         if (!parsed || !Array.isArray(parsed.desktopItems)) return false;
-        setDesktopItems(filterRemovedActions(parsed.desktopItems as DesktopItem[]));
+        setDesktopItems(
+          withRequiredSystemActions(filterRemovedActions(parsed.desktopItems as DesktopItem[]))
+        );
         if (parsed.settings) {
-          setSettings((prev) => ({ ...prev, ...parsed.settings }));
+          setSettings((prev) => ({
+            ...prev,
+            ...parsed.settings,
+          }));
         }
         showToast('配置已成功导入，浏览器收藏夹保持不变');
         return true;
@@ -530,8 +589,8 @@ export function useHomePageController() {
     []
   );
 
-  const openWallpaperModal = useCallback(() => setWallpaperModalOpen(true), []);
-  const closeWallpaperModal = useCallback(() => setWallpaperModalOpen(false), []);
+  const openToolbox = useCallback(() => setToolboxModalOpen(true), []);
+  const closeToolbox = useCallback(() => setToolboxModalOpen(false), []);
 
   const openCreateFolder = useCallback(() => setFolderCreateOpen(true), []);
   const closeCreateFolder = useCallback(() => setFolderCreateOpen(false), []);
@@ -552,11 +611,6 @@ export function useHomePageController() {
     []
   );
 
-  const isCustomImage =
-    settings.wallpaperId === 'custom' &&
-    Boolean(settings.customWallpaperUrl) &&
-    !customWallpaperBroken;
-
   return {
     desktopItems,
     settings,
@@ -567,15 +621,18 @@ export function useHomePageController() {
     toastMessage,
     isLightSurface,
     activeBuiltInWallpaper,
-    isCustomImage,
-    customWallpaperBroken,
+    isCustomImage:
+      settings.wallpaperId === 'custom' &&
+      Boolean(settings.customWallpaperUrl) &&
+      !customWallpaperBroken,
     setCustomWallpaperBroken,
     rootFolders,
     allFolderOptions,
     activeFolder,
     activeBreadcrumbs,
     favoritesState,
-    wallpaperModalOpen,
+    trashEntries,
+    toolboxModalOpen,
     folderCreateOpen,
     settingsState,
     siteModalState,
@@ -596,7 +653,10 @@ export function useHomePageController() {
       handleDeleteDesktopItem,
       handleSaveSite,
       handleAddBookmarkToDesktop,
+      handleAddBookmarkFolderToDesktop,
       handleDeleteBookmark,
+      handleRestoreBookmark,
+      handleDeleteBookmarkPermanently,
       reloadBookmarks,
       handleUpdateSettings,
       handleExportData,
@@ -607,8 +667,8 @@ export function useHomePageController() {
       closeFolder,
       openFavorites,
       closeFavorites,
-      openWallpaperModal,
-      closeWallpaperModal,
+      openToolbox,
+      closeToolbox,
       openCreateFolder,
       closeCreateFolder,
       openSettings,

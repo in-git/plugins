@@ -15,7 +15,7 @@ const root = dirname(dirname(fileURLToPath(import.meta.url)));
 const source = join(root, 'dist');
 const target =
   process.env.EDGE_EXTENSION_DIR ||
-  'C:\\Users\\44489\\AppData\\Local\\Microsoft\\Edge\\User Data\\Profile 3\\UnpackedExtensions\\wenlong-home-page_26280_783356848';
+  'C:\\Users\\44489\\AppData\\Local\\Microsoft\\Edge\\User Data\\Profile 3\\UnpackedExtensions\\wenlong-home-page_26280_225921441';
 
 if (!existsSync(join(source, 'manifest.json'))) {
   console.error('[sync] dist/manifest.json 不存在，请先执行 npm run build');
