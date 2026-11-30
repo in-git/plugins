@@ -1,6 +1,12 @@
 /** @type {import('tailwindcss').Config} */
+const { heroui } = require('@heroui/react');
+
 module.exports = {
-  content: ['./src/**/*.{html,js,jsx}'],
+  content: [
+    './src/**/*.{html,js,jsx}',
+    './node_modules/@heroui/theme/dist/**/*.{js,ts,jsx,tsx}'
+  ],
+  darkMode: 'media',
   theme: {
     extend: {
       colors: {
@@ -21,5 +27,5 @@ module.exports = {
       }
     }
   },
-  plugins: []
+  plugins: [heroui()]
 };

@@ -1,14 +1,16 @@
 {
   "name": "qr-code-extension",
-  "version": "1.0.15",
+  "version": "1.0.23",
   "private": true,
   "type": "module",
-  "description": "Edge/Chrome 扩展：右键菜单生成二维码（React 面板）",
+  "description": "Edge/Chrome 扩展：右键菜单生成二维码（React 悬浮窗 + 面板内抽屉）",
   "scripts": {
     "build": "node build.mjs",
     "pack": "node scripts/bump-version.mjs && node build.mjs && node pack.mjs"
   },
   "dependencies": {
+    "@heroui/react": "^2.8.10",
+    "framer-motion": "^11.18.2",
     "qrcode": "^1.5.4",
     "react": "18.3.1",
     "react-dom": "18.3.1"

@@ -19,9 +19,20 @@
 
   const UI = () => globalThis.__QR_CODE_UI__;
 
-  function showQr(text) {
+  // 记录最近一次右键的视口坐标：菜单点击时面板就出现在这里
+  let lastContextPosition = null;
+  const onContextMenu = (event) => {
+    lastContextPosition = { x: event.clientX, y: event.clientY };
+  };
+  document.addEventListener('contextmenu', onContextMenu, true);
+
+  function showQr(text, position, ignoreContext) {
     try {
-      if (UI()) UI().open(text || '');
+      // 页面内捕获的坐标优先，避免 background 的 pageX/pageY 受滚动影响
+      const captured = ignoreContext ? null : lastContextPosition;
+      const resolved = captured || (typeof position?.x === 'number' && typeof position?.y === 'number' ? position : null);
+      lastContextPosition = null;
+      if (UI()) UI().open(text || '', resolved);
     } catch (e) {
       console.error('[二维码助手] 打开失败', e);
     }
@@ -29,7 +40,7 @@
 
   const handler = (msg, _sender, sendResponse) => {
     if (msg && msg.type === 'SHOW_QR' && typeof msg.text === 'string') {
-      showQr(msg.text);
+      showQr(msg.text, { x: msg.x, y: msg.y }, msg.fromAction === true);
       sendResponse({ ok: true });
     }
     return false;
@@ -49,6 +60,7 @@
     version: VERSION,
     dispose() {
       try { chrome.runtime.onMessage.removeListener(handler); } catch (e) { /* 忽略 */ }
+      try { document.removeEventListener('contextmenu', onContextMenu, true); } catch (e) { /* 忽略 */ }
       try { if (UI()) UI().dispose(); } catch (e) { /* 忽略 */ }
     }
   };
