@@ -47,9 +47,6 @@ export const ModalHost: React.FC<ModalHostProps> = ({ controller }) => {
           onMoveItemOutToDesktop={actions.handleMoveItemOutToDesktop}
           onEditSite={actions.openSiteEditor}
           onDeleteItemInFolder={actions.handleDeleteItemInFolder}
-          onOpenFavoritesForFolder={actions.openFavorites}
-          onDissolveFolder={actions.handleDissolveFolder}
-          onDeleteFolder={actions.handleDeleteDesktopItem}
         />
       )}
 
