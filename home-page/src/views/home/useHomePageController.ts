@@ -38,7 +38,7 @@ import {
 } from '../../utils/desktopTree';
 import { createId, getDeterministicColor, normalizeUrl } from '../../utils/url';
 
-export type SettingsTab = 'wallpaper' | 'behavior' | 'data';
+export type SettingsTab = 'wallpaper' | 'behavior' | 'about' | 'data';
 
 const STORAGE_KEYS = {
   items: 'wenlong_home_items_v2',
@@ -53,6 +53,25 @@ function filterRemovedActions(items: DesktopItem[]): DesktopItem[] {
   return items.filter(
     (item) => !(item.type === 'action' && REMOVED_ACTION_KINDS.has(item.action as string))
   );
+}
+
+function normalizeItemIds(items: DesktopItem[]): DesktopItem[] {
+  const used = new Set<string>();
+  return items.map((item) => {
+    const originalId = typeof item.id === 'string' ? item.id.trim() : '';
+    const id = originalId && !used.has(originalId) ? originalId : createId(item.type);
+    used.add(id);
+    const normalized = { ...item, id } as DesktopItem;
+
+    if (normalized.type === 'folder') {
+      return {
+        ...normalized,
+        items: normalizeItemIds(normalized.items as DesktopItem[]),
+      } as FolderItem;
+    }
+
+    return normalized;
+  });
 }
 
 function loadStored<T>(key: string, fallback: T): T {
@@ -79,7 +98,7 @@ function loadDesktopItemsWithActions(): DesktopItem[] {
   const stored = filterRemovedActions(
     loadStored<DesktopItem[]>(STORAGE_KEYS.items, INITIAL_DESKTOP_ITEMS)
   );
-  return withRequiredSystemActions(stored);
+  return withRequiredSystemActions(normalizeItemIds(stored));
 }
 
 export function useHomePageController() {

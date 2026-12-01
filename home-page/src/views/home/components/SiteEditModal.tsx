@@ -3,6 +3,15 @@ import { motion } from 'motion/react';
 import { Pencil, X } from 'lucide-react';
 import { FolderItem, WebSiteItem } from '../../../types';
 import { normalizeUrl } from '../../../utils/url';
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '@/components/ui';
+
+const ROOT_FOLDER_VALUE = '__root__';
 
 interface SiteEditModalProps {
   site: WebSiteItem;
@@ -128,18 +137,24 @@ export const SiteEditModal: React.FC<SiteEditModalProps> = ({
                 <label className="block text-[11px] font-medium text-slate-500 dark:text-[var(--app-dark-muted)] mb-1.5">
                   存放位置
                 </label>
-                <select
-                  value={targetFolderId}
-                  onChange={(e) => setTargetFolderId(e.target.value)}
-                  className="w-full h-10 px-3 rounded-xl border border-slate-200 dark:border-[var(--app-dark-border)] bg-slate-50 dark:bg-[var(--app-dark-surface-soft)] text-xs outline-none focus:border-blue-500"
+                <Select
+                  value={targetFolderId || ROOT_FOLDER_VALUE}
+                  onValueChange={(value) =>
+                    setTargetFolderId(value === ROOT_FOLDER_VALUE ? '' : value)
+                  }
                 >
-                  <option value="">桌面根目录</option>
-                  {folderOptions.map(({ folder, pathLabel }) => (
-                    <option key={folder.id} value={folder.id}>
-                      文件夹：{pathLabel}
-                    </option>
-                  ))}
-                </select>
+                  <SelectTrigger className="h-10 text-xs">
+                    <SelectValue placeholder="选择存放位置" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value={ROOT_FOLDER_VALUE}>桌面根目录</SelectItem>
+                    {folderOptions.map(({ folder, pathLabel }) => (
+                      <SelectItem key={folder.id} value={folder.id}>
+                        文件夹：{pathLabel}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
               </div>
             )}
           </div>

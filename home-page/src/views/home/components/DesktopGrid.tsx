@@ -15,8 +15,8 @@ import {
   SystemActionKind,
   WebSiteItem,
 } from '../../../types';
-import { normalizeUrl } from '../../../utils/url';
 import { SiteIcon } from '../../../components/SiteIcon';
+import { normalizeUrl } from '../../../utils/url';
 
 interface DesktopGridProps {
   items: DesktopItem[];
@@ -37,7 +37,6 @@ type DropTarget = {
 } | null;
 
 const LONG_PRESS_MS = 450;
-const LONG_PRESS_MOVE_TOLERANCE = 6;
 
 const DENSITY_GRID: Record<GridDensity, string> = {
   compact: 'grid-cols-6 xl:grid-cols-8 gap-x-4 gap-y-5',
@@ -77,24 +76,17 @@ export const DesktopGrid: React.FC<DesktopGridProps> = ({
 }) => {
   const [draggedId, setDraggedId] = useState<string | null>(null);
   const [dropTarget, setDropTarget] = useState<DropTarget>(null);
+  const draggedIdRef = useRef<string | null>(null);
+  const suppressClickRef = useRef(false);
 
   const pressTimerRef = useRef<number | null>(null);
   const suppressTimerRef = useRef<number | null>(null);
-  const pressStartRef = useRef<{ x: number; y: number } | null>(null);
-  const longPressArmedRef = useRef(false);
-  const suppressClickRef = useRef(false);
+  const dropTargetRef = useRef<DropTarget>(null);
 
   const clearPressTimer = () => {
     if (pressTimerRef.current !== null) {
       window.clearTimeout(pressTimerRef.current);
       pressTimerRef.current = null;
-    }
-  };
-
-  const clearSuppressTimer = () => {
-    if (suppressTimerRef.current !== null) {
-      window.clearTimeout(suppressTimerRef.current);
-      suppressTimerRef.current = null;
     }
   };
 
@@ -106,49 +98,107 @@ export const DesktopGrid: React.FC<DesktopGridProps> = ({
     [],
   );
 
-  const handlePointerDown = (e: React.PointerEvent) => {
+  const finishPointerDrag = (commit: boolean) => {
+    const sourceId = draggedIdRef.current;
+    const target = dropTargetRef.current;
+
+    if (commit && sourceId && target?.id && sourceId !== target.id) {
+      const targetItem = items.find((it) => it.id === target.id) || null;
+      if (target.mode === 'inside' && targetItem?.type === 'folder') {
+        onMoveItemToFolder(sourceId, target.id);
+      } else {
+        onReorderItems(sourceId, target.id, target.mode === 'after' ? 'after' : 'before');
+      }
+    }
+
+    clearPressTimer();
+    draggedIdRef.current = null;
+    dropTargetRef.current = null;
+    setDraggedId(null);
+    setDropTarget(null);
+
+    if (suppressTimerRef.current !== null) window.clearTimeout(suppressTimerRef.current);
+    suppressTimerRef.current = window.setTimeout(() => {
+      suppressClickRef.current = false;
+      suppressTimerRef.current = null;
+    }, 200);
+  };
+
+  const handlePointerDown = (e: React.PointerEvent, item: DesktopItem) => {
     if (e.button !== 0) return;
     if ((e.target as HTMLElement).closest('[data-no-drag]')) return;
     clearPressTimer();
-    clearSuppressTimer();
+    if (suppressTimerRef.current !== null) {
+      window.clearTimeout(suppressTimerRef.current);
+      suppressTimerRef.current = null;
+    }
     suppressClickRef.current = false;
-    longPressArmedRef.current = false;
-    pressStartRef.current = { x: e.clientX, y: e.clientY };
+    dropTargetRef.current = null;
+
+    const target = e.currentTarget as HTMLElement;
+    const pointerId = e.pointerId;
     pressTimerRef.current = window.setTimeout(() => {
-      longPressArmedRef.current = true;
+      if (!target.isConnected) return;
       suppressClickRef.current = true;
+      draggedIdRef.current = item.id;
+      dropTargetRef.current = null;
+      setDraggedId(item.id);
+      setDropTarget(null);
+      target.setPointerCapture?.(pointerId);
       pressTimerRef.current = null;
     }, LONG_PRESS_MS);
   };
 
   const handlePointerMove = (e: React.PointerEvent) => {
-    if (!pressStartRef.current || longPressArmedRef.current) return;
-    const dx = e.clientX - pressStartRef.current.x;
-    const dy = e.clientY - pressStartRef.current.y;
-    if (Math.sqrt(dx * dx + dy * dy) > LONG_PRESS_MOVE_TOLERANCE) {
-      clearPressTimer();
-      suppressClickRef.current = true;
+    const sourceId = draggedIdRef.current;
+    if (!sourceId) return;
+    e.preventDefault();
+
+    const element = document.elementFromPoint(e.clientX, e.clientY);
+    const tile = element?.closest('[data-tile-id]') as HTMLElement | null;
+    const targetId = tile?.dataset.tileId;
+    if (!targetId || targetId === sourceId) {
+      dropTargetRef.current = null;
+      setDropTarget(null);
+      return;
     }
+
+    const targetItem = items.find((it) => it.id === targetId) || null;
+    if (!targetItem) {
+      dropTargetRef.current = null;
+      setDropTarget(null);
+      return;
+    }
+
+    const rect = tile!.getBoundingClientRect();
+    const relX = (e.clientX - rect.left) / rect.width;
+    const sourceItem = items.find((it) => it.id === sourceId) || null;
+    const canDropIntoFolder =
+      (sourceItem?.type === 'site' || sourceItem?.type === 'folder') &&
+      targetItem.type === 'folder' &&
+      relX > 0.15 &&
+      relX < 0.85;
+    const next: DropTarget = canDropIntoFolder
+      ? { id: targetId, mode: 'inside' }
+      : { id: targetId, mode: relX < 0.5 ? 'before' : 'after' };
+
+    dropTargetRef.current = next;
+    setDropTarget(next);
   };
 
-  const handlePointerUp = () => {
-    clearPressTimer();
-    pressStartRef.current = null;
-    longPressArmedRef.current = false;
+  const handlePointerUp = (e: React.PointerEvent) => {
+    if (e.currentTarget.hasPointerCapture?.(e.pointerId)) {
+      e.currentTarget.releasePointerCapture(e.pointerId);
+    }
+    finishPointerDrag(true);
   };
 
-  const handlePointerLeave = () => {
-    clearPressTimer();
-    pressStartRef.current = null;
-    if (!draggedId) longPressArmedRef.current = false;
+  const handlePointerCancel = (e: React.PointerEvent) => {
+    if (e.currentTarget.hasPointerCapture?.(e.pointerId)) {
+      e.currentTarget.releasePointerCapture(e.pointerId);
+    }
+    finishPointerDrag(false);
   };
-
-  const handlePointerCancel = () => {
-    clearPressTimer();
-    pressStartRef.current = null;
-  };
-
-  const draggedItem = items.find((it) => it.id === draggedId) || null;
 
   const handleOpenSite = (site: WebSiteItem) => {
     const url = normalizeUrl(site.url);
@@ -159,81 +209,18 @@ export const DesktopGrid: React.FC<DesktopGridProps> = ({
     }
   };
 
-  const handleDragStart = (e: React.DragEvent, item: DesktopItem) => {
-    if (!longPressArmedRef.current) {
-      e.preventDefault();
-      return;
-    }
-    clearPressTimer();
-    setDraggedId(item.id);
-    e.dataTransfer.effectAllowed = 'move';
-    e.dataTransfer.setData('text/plain', item.id);
-  };
-
-  const handleDragOver = (e: React.DragEvent, targetItem: DesktopItem) => {
-    e.preventDefault();
-    if (!draggedId || draggedId === targetItem.id) {
-      setDropTarget(null);
-      return;
-    }
-
-    const rect = e.currentTarget.getBoundingClientRect();
-    const relX = (e.clientX - rect.left) / rect.width;
-
-    // Both files (sites) and folders dragged onto a folder card drop inside that folder
-    const canDropIntoFolder =
-      (draggedItem?.type === 'site' || draggedItem?.type === 'folder') &&
-      targetItem.type === 'folder' &&
-      relX > 0.15 &&
-      relX < 0.85;
-
-    if (canDropIntoFolder) {
-      setDropTarget({ id: targetItem.id, mode: 'inside' });
-      e.dataTransfer.dropEffect = 'move';
-      return;
-    }
-
-    const mode: 'before' | 'after' = relX < 0.5 ? 'before' : 'after';
-    setDropTarget({ id: targetItem.id, mode });
-    e.dataTransfer.dropEffect = 'move';
-  };
-
-  const handleDrop = (e: React.DragEvent, targetItem: DesktopItem) => {
-    e.preventDefault();
-    e.stopPropagation();
-
-    const sourceId = draggedId || e.dataTransfer.getData('text/plain');
-    if (!sourceId || sourceId === targetItem.id) {
-      setDraggedId(null);
-      setDropTarget(null);
-      return;
-    }
-
-    if (
-      dropTarget?.id === targetItem.id &&
-      dropTarget.mode === 'inside' &&
-      targetItem.type === 'folder'
-    ) {
-      onMoveItemToFolder(sourceId, targetItem.id);
-    } else {
-      const pos =
-        dropTarget?.id === targetItem.id && dropTarget.mode === 'after' ? 'after' : 'before';
-      onReorderItems(sourceId, targetItem.id, pos);
-    }
-
-    setDraggedId(null);
-    setDropTarget(null);
-  };
-
-  const handleDragEnd = () => {
-    setDraggedId(null);
-    setDropTarget(null);
-    longPressArmedRef.current = false;
-    clearSuppressTimer();
-    suppressTimerRef.current = window.setTimeout(() => {
+  const handleItemClick = (item: DesktopItem) => {
+    if (suppressClickRef.current) {
       suppressClickRef.current = false;
-      suppressTimerRef.current = null;
-    }, 250);
+      return;
+    }
+    if (item.type === 'folder') {
+      onOpenFolder(item.id);
+    } else if (item.type === 'site') {
+      handleOpenSite(item);
+    } else {
+      onTriggerAction(item.action);
+    }
   };
 
   const labelTextClass = isLightSurface
@@ -247,7 +234,7 @@ export const DesktopGrid: React.FC<DesktopGridProps> = ({
   const renderFolderPreview = (folder: FolderItem) => {
     const previewItems = folder.items.slice(0, 4);
     return (
-      <div className="w-12 h-12 rounded-2xl p-1.5 grid grid-cols-2 grid-rows-2 gap-1 bg-white/12 border border-white/15 backdrop-blur-md">
+      <div className="w-[90%] h-[90%] rounded-2xl p-1.5 grid grid-cols-2 grid-rows-2 gap-1 bg-white/12 border border-white/15 backdrop-blur-md">
         {previewItems.length === 0 ? (
           <div className="col-span-2 row-span-2 flex items-center justify-center text-[11px] opacity-45">
             空
@@ -288,25 +275,10 @@ export const DesktopGrid: React.FC<DesktopGridProps> = ({
     );
   };
 
-  const handleItemClick = (item: DesktopItem) => {
-    if (suppressClickRef.current) {
-      suppressClickRef.current = false;
-      clearSuppressTimer();
-      return;
-    }
-    if (item.type === 'folder') {
-      onOpenFolder(item.id);
-    } else if (item.type === 'site') {
-      handleOpenSite(item);
-    } else {
-      onTriggerAction(item.action);
-    }
-  };
-
   return (
     <div className="w-full max-w-5xl mx-auto px-6">
       <div className={`grid ${DENSITY_GRID[density]} items-start justify-items-center`}>
-        {items.map((item) => {
+        {items.map((item, index) => {
           const isDragging = draggedId === item.id;
           const isTarget = dropTarget?.id === item.id;
           const isInsideTarget = isTarget && dropTarget?.mode === 'inside';
@@ -314,28 +286,22 @@ export const DesktopGrid: React.FC<DesktopGridProps> = ({
 
           return (
             <motion.div
-              key={item.id}
+              key={item.id || `desktop-item-${index}`}
               layout
               transition={{ type: 'spring', stiffness: 460, damping: 34 }}
-              draggable
-              onPointerDown={handlePointerDown}
+              data-tile-id={item.id}
+              onPointerDown={(e) => handlePointerDown(e, item)}
               onPointerMove={handlePointerMove}
               onPointerUp={handlePointerUp}
-              onPointerLeave={handlePointerLeave}
               onPointerCancel={handlePointerCancel}
-              onDragStart={(e) => handleDragStart(e as unknown as React.DragEvent, item)}
-              onDragOver={(e) => handleDragOver(e as unknown as React.DragEvent, item)}
-              onDrop={(e) => handleDrop(e as unknown as React.DragEvent, item)}
-              onDragEnd={handleDragEnd}
               onContextMenu={(e) => {
+                if (item.type === 'action') return;
                 e.preventDefault();
                 e.stopPropagation();
-                if (item.type !== 'action') {
-                  onContextMenuItem(e, item);
-                }
+                onContextMenuItem(e, item);
               }}
-              className={`group relative flex flex-col items-center w-24 cursor-pointer select-none active:cursor-grabbing transition-opacity duration-150 ${
-                isDragging ? 'opacity-35 scale-95' : 'opacity-100'
+              className={`group relative flex flex-col items-center w-24 select-none transition-opacity duration-150 ${
+                isDragging ? 'cursor-grabbing opacity-35 scale-95' : 'cursor-pointer opacity-100'
               }`}
             >
               {/* Reorder insertion indicator */}
@@ -421,6 +387,7 @@ export const DesktopGrid: React.FC<DesktopGridProps> = ({
           );
         })}
       </div>
+
     </div>
   );
 };

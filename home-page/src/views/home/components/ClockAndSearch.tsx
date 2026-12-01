@@ -1,9 +1,16 @@
 import React, { useEffect, useLayoutEffect, useRef, useState } from 'react';
-import { ArrowUpRight, Check, ChevronDown, FolderOpen, Search, X } from 'lucide-react';
+import { ArrowUpRight, FolderOpen, Search, X } from 'lucide-react';
 import { SEARCH_ENGINES } from '../../../data/mockData';
 import { BookmarkEntry, DesktopItem, SearchEngineId, WebSiteItem } from '../../../types';
 import { extractDomain, looksLikeUrl, normalizeUrl } from '../../../utils/url';
 import { SiteIcon } from '../../../components/SiteIcon';
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '@/components/ui';
 
 interface ClockAndSearchProps {
   showClock: boolean;
@@ -33,10 +40,8 @@ export const ClockAndSearch: React.FC<ClockAndSearchProps> = ({
   const [now, setNow] = useState(() => new Date());
   const [query, setQuery] = useState('');
   const [focused, setFocused] = useState(false);
-  const [engineMenuOpen, setEngineMenuOpen] = useState(false);
   const inputRef = useRef<HTMLInputElement>(null);
   const containerRef = useRef<HTMLDivElement>(null);
-  const engineMenuRef = useRef<HTMLDivElement>(null);
   const searchBarRef = useRef<HTMLDivElement>(null);
   const [dropdownPosition, setDropdownPosition] = useState({ top: 0, left: 0, width: 0 });
 
@@ -69,16 +74,6 @@ export const ClockAndSearch: React.FC<ClockAndSearchProps> = ({
     };
     document.addEventListener('mousedown', handleClickOutside);
     return () => document.removeEventListener('mousedown', handleClickOutside);
-  }, []);
-
-  useEffect(() => {
-    const handleEngineMenuOutside = (e: MouseEvent) => {
-      if (engineMenuRef.current && !engineMenuRef.current.contains(e.target as Node)) {
-        setEngineMenuOpen(false);
-      }
-    };
-    document.addEventListener('mousedown', handleEngineMenuOutside);
-    return () => document.removeEventListener('mousedown', handleEngineMenuOutside);
   }, []);
 
   const hours = String(now.getHours()).padStart(2, '0');
@@ -222,74 +217,36 @@ export const ClockAndSearch: React.FC<ClockAndSearchProps> = ({
                 : 'bg-slate-900/55 border-white/15 text-white shadow-xl shadow-black/20 focus-within:bg-slate-900/75 focus-within:border-white/30'
             }`}
           >
-            {/* Custom Search Engine Dropdown */}
-            <div ref={engineMenuRef} className="relative shrink-0 flex items-center">
-              <button
-                type="button"
+            <Select
+              value={searchEngine}
+              onValueChange={(value) => onChangeSearchEngine(value as SearchEngineId)}
+            >
+              <SelectTrigger
                 aria-label="选择搜索引擎"
-                aria-haspopup="listbox"
-                aria-expanded={engineMenuOpen}
-                onClick={() => setEngineMenuOpen((prev) => !prev)}
-                className={`flex items-center gap-1.5 h-12 pl-4 pr-3 text-xs font-medium outline-none rounded-l-2xl transition-colors ${
-                  isLightSurface
-                    ? 'text-slate-700 hover:text-slate-950'
-                    : 'text-white/90 hover:text-white'
+                className={`h-12 w-auto min-w-[92px] shrink-0 rounded-none border-0 bg-transparent pl-4 pr-2 text-xs font-medium shadow-none focus:border-0 dark:bg-transparent ${
+                  isLightSurface ? 'text-slate-700' : 'text-white/90'
                 }`}
               >
-                <span>{SEARCH_ENGINES[searchEngine].name}</span>
-                <ChevronDown
-                  className={`w-3.5 h-3.5 opacity-70 transition-transform duration-150 ${
-                    engineMenuOpen ? 'rotate-180' : ''
-                  }`}
-                />
-              </button>
-
-              {engineMenuOpen && (
-                <div
-                  role="listbox"
-                  aria-label="搜索引擎"
-                  className={`absolute left-2 top-14 z-40 w-40 overflow-hidden rounded-2xl border shadow-xl backdrop-blur-xl ${
-                    isLightSurface
-                      ? 'border-slate-200 bg-white/95 text-slate-800'
-                      : 'border-white/15 bg-slate-900/95 text-slate-100'
-                  }`}
-                >
-                  <div
-                    className={`px-3.5 py-2 text-[11px] font-medium border-b ${
-                      isLightSurface
-                        ? 'text-slate-500 border-slate-100'
-                        : 'text-slate-400 border-white/10'
-                    }`}
-                  >
-                    搜索引擎
-                  </div>
-                  <div className="py-1">
-                    {(Object.keys(SEARCH_ENGINES) as SearchEngineId[]).map((engineId) => {
-                      const active = engineId === searchEngine;
-                      return (
-                        <button
-                          key={engineId}
-                          type="button"
-                          role="option"
-                          aria-selected={active}
-                          onClick={() => {
-                            onChangeSearchEngine(engineId);
-                            setEngineMenuOpen(false);
-                            inputRef.current?.focus();
-                          }}
-                          className={`w-full flex items-center justify-between px-3.5 py-2 text-xs text-left transition-colors ${
-                            isLightSurface ? 'hover:bg-slate-100' : 'hover:bg-white/10'
-                          }`}
-                        >
-                          <span className="font-medium">{SEARCH_ENGINES[engineId].name}</span>
-                          {active && <Check className="w-3.5 h-3.5 text-blue-600" />}
-                        </button>
-                      );
-                    })}
-                  </div>
-                </div>
-              )}
-            </div>
+                <SelectValue placeholder="搜索引擎" />
+              </SelectTrigger>
+              <SelectContent
+                onCloseAutoFocus={(event) => {
+                  event.preventDefault();
+                  inputRef.current?.focus();
+                }}
+                className={
+                  isLightSurface
+                    ? 'border-slate-200 bg-white/95 text-slate-800'
+                    : 'border-white/15 bg-slate-900/95 text-slate-100'
+                }
+              >
+                {(Object.keys(SEARCH_ENGINES) as SearchEngineId[]).map((engineId) => (
+                  <SelectItem key={engineId} value={engineId}>
+                    {SEARCH_ENGINES[engineId].name}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
 
             <div
               className={`w-px h-5 shrink-0 ${

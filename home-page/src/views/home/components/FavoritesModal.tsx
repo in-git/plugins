@@ -44,6 +44,7 @@ const TRASH_KEY = '__trash__';
 const SIDEBAR_WIDTH_KEY = 'wenlong_home_favorites_sidebar_width_v1';
 const VIEW_MODE_KEY = 'wenlong_home_favorites_view_mode_v1';
 const BOOKMARK_DND_MIME = 'application/x-wenlong-bookmark';
+const BOOKMARK_FOLDER_DND_MIME = 'application/x-wenlong-bookmark-folder';
 const MIN_SIDEBAR_WIDTH = 200;
 const MAX_SIDEBAR_WIDTH = 480;
 const DEFAULT_SIDEBAR_WIDTH = 264;
@@ -72,6 +73,18 @@ function readDraggedBookmark(dataTransfer: DataTransfer): BookmarkEntry | null {
     if (!raw) return null;
     const parsed = JSON.parse(raw) as BookmarkEntry;
     if (!parsed || typeof parsed.title !== 'string' || typeof parsed.url !== 'string') return null;
+    return parsed;
+  } catch {
+    return null;
+  }
+}
+
+function readDraggedBookmarkFolder(dataTransfer: DataTransfer): BookmarkTreeNode | null {
+  try {
+    const raw = dataTransfer.getData(BOOKMARK_FOLDER_DND_MIME);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw) as BookmarkTreeNode;
+    if (!parsed || typeof parsed.key !== 'string' || typeof parsed.name !== 'string') return null;
     return parsed;
   } catch {
     return null;
@@ -319,8 +332,20 @@ export const FavoritesModal: React.FC<FavoritesModalProps> = ({
       return (
         <div key={node.key}>
           <div
+            draggable
             style={{ paddingLeft: 8 + depth * 14 }}
-            className={`group flex items-center rounded-xl text-xs font-medium transition-colors ${
+            onDragStart={(e) => {
+              e.dataTransfer.setData(BOOKMARK_FOLDER_DND_MIME, JSON.stringify(node));
+              e.dataTransfer.setData('text/plain', node.name);
+              e.dataTransfer.effectAllowed = 'copy';
+              setDraggingBookmark(true);
+            }}
+            onDragEnd={() => {
+              dragEndAtRef.current = Date.now();
+              setDraggingBookmark(false);
+            }}
+            title="拖拽到弹窗外即可添加到桌面"
+            className={`group flex items-center rounded-xl text-xs font-medium transition-colors cursor-grab active:cursor-grabbing ${
               active
                 ? 'bg-blue-600 text-white'
                 : 'text-slate-600 dark:text-[var(--app-dark-muted)] hover:bg-slate-100 dark:hover:bg-[var(--app-dark-surface-soft)]'
@@ -329,6 +354,7 @@ export const FavoritesModal: React.FC<FavoritesModalProps> = ({
             <button
               type="button"
               onClick={() => {
+                if (Date.now() - dragEndAtRef.current < 250) return;
                 setSelectedKey(node.key);
                 if (hasChildren) toggleNode(node.key);
               }}
@@ -381,14 +407,16 @@ export const FavoritesModal: React.FC<FavoritesModalProps> = ({
 
   const handleOverlayDrop = (e: React.DragEvent) => {
     const bm = readDraggedBookmark(e.dataTransfer);
+    const folder = readDraggedBookmarkFolder(e.dataTransfer);
     setDraggingBookmark(false);
-    if (!bm) {
+    if (!bm && !folder) {
       onClose();
       return;
     }
     e.preventDefault();
     e.stopPropagation();
-    onAddToDesktop(bm, null);
+    if (folder) onAddFolderToDesktop(buildDesktopFolder(folder));
+    else if (bm) onAddToDesktop(bm, null);
   };
 
   const renderBookmarkActions = (bm: BookmarkEntry) => {
@@ -515,7 +543,8 @@ export const FavoritesModal: React.FC<FavoritesModalProps> = ({
         transition={{ duration: 0.16 }}
       onClick={onClose}
       onDragOver={(e) => {
-        if (Array.from(e.dataTransfer.types).includes(BOOKMARK_DND_MIME)) {
+        const types = Array.from(e.dataTransfer.types);
+        if (types.includes(BOOKMARK_DND_MIME) || types.includes(BOOKMARK_FOLDER_DND_MIME)) {
           e.preventDefault();
           e.dataTransfer.dropEffect = 'copy';
         }

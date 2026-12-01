@@ -14,6 +14,8 @@ import { extractDomain, normalizeUrl } from '../../../utils/url';
 import { SiteIcon } from '../../../components/SiteIcon';
 import { ItemTileActionButton, ItemTileCard } from '../../../components/ItemTileCard';
 
+const FOLDER_ITEM_DND_MIME = 'application/x-wenlong-folder-item';
+
 interface FolderModalProps {
   folder: FolderItem;
   breadcrumbs: FolderItem[];
@@ -107,6 +109,21 @@ export const FolderModal: React.FC<FolderModalProps> = ({
       exit={{ opacity: 0 }}
       transition={{ duration: 0.16 }}
       onClick={onClose}
+      onDragOver={(e) => {
+        if (Array.from(e.dataTransfer.types).includes(FOLDER_ITEM_DND_MIME)) {
+          e.preventDefault();
+          e.dataTransfer.dropEffect = 'move';
+        }
+      }}
+      onDrop={(e) => {
+        const itemId = e.dataTransfer.getData(FOLDER_ITEM_DND_MIME);
+        if (!itemId) return;
+        e.preventDefault();
+        e.stopPropagation();
+        onMoveItemOutToDesktop(itemId);
+        setDraggedId(null);
+        setDropTarget(null);
+      }}
       className="fixed inset-0 z-50 flex items-center justify-center bg-black/45 backdrop-blur-sm p-6"
     >
       <motion.div
@@ -115,7 +132,9 @@ export const FolderModal: React.FC<FolderModalProps> = ({
         exit={{ opacity: 0, scale: 0.96, y: 6 }}
         transition={{ duration: 0.18, ease: [0.16, 1, 0.3, 1] }}
         onClick={(e) => e.stopPropagation()}
-        className="w-full max-w-5xl rounded-3xl border border-slate-200/80 dark:border-[var(--app-dark-border)] bg-white/95 dark:bg-[var(--app-dark-surface-strong)] backdrop-blur-2xl shadow-2xl overflow-hidden text-slate-900 dark:text-[var(--app-dark-text)] flex flex-col max-h-[86vh]"
+        onDragOver={(e) => e.stopPropagation()}
+        onDrop={(e) => e.stopPropagation()}
+        className="w-full max-w-5xl h-[640px] max-h-[90vh] rounded-3xl border border-slate-200/80 dark:border-[var(--app-dark-border)] bg-white/95 dark:bg-[var(--app-dark-surface-strong)] backdrop-blur-2xl shadow-2xl overflow-hidden text-slate-900 dark:text-[var(--app-dark-text)] flex flex-col"
       >
         <div className="px-6 py-4 border-b border-slate-200/70 dark:border-[var(--app-dark-border)] shrink-0">
           {breadcrumbs.length > 1 && (
@@ -207,27 +226,28 @@ export const FolderModal: React.FC<FolderModalProps> = ({
             </div>
           ) : (
             <div className="grid grid-cols-4 gap-10 sm:grid-cols-5 xl:grid-cols-6">
-              {folder.items.map((entry) => {
+              {folder.items.map((entry, index) => {
                 const isDragging = draggedId === entry.id;
                 const isTarget = dropTarget?.id === entry.id;
                 const isInsideTarget = isTarget && dropTarget?.mode === 'inside';
 
                 return (
                   <motion.div
-                    key={entry.id}
+                    key={entry.id || `folder-item-${index}`}
                     layout
                     transition={{ type: 'spring', stiffness: 460, damping: 34 }}
                     draggable
-                    onDragStart={(e) => {
+                    onDragStartCapture={(e) => {
                       setDraggedId(entry.id);
-                      (e as unknown as React.DragEvent).dataTransfer.effectAllowed = 'move';
+                      e.dataTransfer.effectAllowed = 'move';
+                      e.dataTransfer.setData('text/plain', entry.id);
+                      e.dataTransfer.setData(FOLDER_ITEM_DND_MIME, entry.id);
                     }}
-                    onDragOver={(e) => {
-                      const ev = e as unknown as React.DragEvent;
-                      ev.preventDefault();
+                    onDragOverCapture={(e) => {
+                      e.preventDefault();
                       if (!draggedId || draggedId === entry.id) return;
-                      const rect = (ev.currentTarget as HTMLElement).getBoundingClientRect();
-                      const relX = (ev.clientX - rect.left) / rect.width;
+                      const rect = e.currentTarget.getBoundingClientRect();
+                      const relX = (e.clientX - rect.left) / rect.width;
                       if (entry.type === 'folder' && relX > 0.18 && relX < 0.82) {
                         setDropTarget({ id: entry.id, mode: 'inside' });
                       } else {
@@ -237,9 +257,8 @@ export const FolderModal: React.FC<FolderModalProps> = ({
                         });
                       }
                     }}
-                    onDrop={(e) => {
-                      const ev = e as unknown as React.DragEvent;
-                      ev.preventDefault();
+                    onDropCapture={(e) => {
+                      e.preventDefault();
                       if (draggedId && draggedId !== entry.id && dropTarget) {
                         if (dropTarget.mode === 'inside' && entry.type === 'folder') {
                           onMoveItemIntoFolder(draggedId, entry.id);
@@ -251,7 +270,7 @@ export const FolderModal: React.FC<FolderModalProps> = ({
                       setDraggedId(null);
                       setDropTarget(null);
                     }}
-                    onDragEnd={() => {
+                    onDragEndCapture={() => {
                       setDraggedId(null);
                       setDropTarget(null);
                     }}

@@ -35,7 +35,7 @@ export const ModalHost: React.FC<ModalHostProps> = ({ controller }) => {
     <AnimatePresence>
       {activeFolder && (
         <FolderModal
-          key={`folder-modal-${activeFolder.id}`}
+          key={`folder-modal-${activeFolder.id || 'unknown'}`}
           folder={activeFolder}
           breadcrumbs={activeBreadcrumbs}
           openInNewTab={settings.openInNewTab}
@@ -69,11 +69,13 @@ export const ModalHost: React.FC<ModalHostProps> = ({ controller }) => {
       )}
 
       <ToolboxModal
+        key="toolbox-modal"
         isOpen={toolboxModalOpen}
         onClose={actions.closeToolbox}
       />
 
       <FolderCreateModal
+        key="folder-create-modal"
         isOpen={folderCreateOpen}
         onClose={actions.closeCreateFolder}
         onCreate={actions.handleCreateFolder}
@@ -94,7 +96,7 @@ export const ModalHost: React.FC<ModalHostProps> = ({ controller }) => {
 
       {siteModalState.open && siteModalState.site && (
         <SiteEditModal
-          key={`site-edit-modal-${siteModalState.site.id}`}
+          key={`site-edit-modal-${siteModalState.site.id || 'unknown'}`}
           site={siteModalState.site}
           initialFolderId={siteModalState.folderId}
           folderOptions={allFolderOptions}

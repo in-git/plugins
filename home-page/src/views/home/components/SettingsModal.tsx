@@ -2,7 +2,9 @@ import React, { useEffect, useRef, useState } from 'react';
 import {
   Check,
   Download,
+  ExternalLink,
   Image as ImageIcon,
+  Info,
   LayoutGrid,
   RotateCcw,
   SlidersHorizontal,
@@ -11,10 +13,17 @@ import {
 import { AppModal } from '../../../components';
 import { BUILT_IN_WALLPAPERS, SEARCH_ENGINES } from '../../../data/mockData';
 import { AppSettings, GridDensity, SearchEngineId } from '../../../types';
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '@/components/ui';
 
 interface SettingsModalProps {
   settings: AppSettings;
-  initialTab?: 'wallpaper' | 'behavior' | 'data';
+  initialTab?: 'wallpaper' | 'behavior' | 'about' | 'data';
   onUpdateSettings: (patch: Partial<AppSettings>) => void;
   onExportData: () => void;
   onImportData: (jsonText: string) => boolean;
@@ -31,7 +40,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
   onResetAll,
   onClose,
 }) => {
-  const [activeTab, setActiveTab] = useState<'wallpaper' | 'behavior' | 'data'>(initialTab);
+  const [activeTab, setActiveTab] = useState<'wallpaper' | 'behavior' | 'about' | 'data'>(initialTab);
   const [customUrlInput, setCustomUrlInput] = useState(settings.customWallpaperUrl);
   const [confirmReset, setConfirmReset] = useState(false);
   const [importStatus, setImportStatus] = useState<'idle' | 'success' | 'error'>('idle');
@@ -119,6 +128,19 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
           >
             <LayoutGrid className="w-4 h-4 shrink-0" />
             <span>桌面与搜索</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => setActiveTab('about')}
+            className={`w-full flex items-center gap-2.5 px-3 py-2.5 rounded-xl text-xs font-medium transition-colors ${
+              activeTab === 'about'
+                ? 'bg-blue-600 text-white'
+                : 'text-slate-600 dark:text-[var(--app-dark-muted)] hover:bg-slate-200/60 dark:hover:bg-[var(--app-dark-surface-soft)]'
+            }`}
+          >
+            <Info className="w-4 h-4 shrink-0" />
+            <span>关于</span>
           </button>
 
           <button
@@ -342,19 +364,23 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                       输入非网址关键词时调用该引擎搜索
                     </div>
                   </div>
-                  <select
+                  <Select
                     value={settings.searchEngine}
-                    onChange={(e) =>
-                      onUpdateSettings({ searchEngine: e.target.value as SearchEngineId })
+                    onValueChange={(value) =>
+                      onUpdateSettings({ searchEngine: value as SearchEngineId })
                     }
-                    className="px-3 py-1.5 rounded-xl border border-slate-200 dark:border-[var(--app-dark-border)] bg-slate-50 dark:bg-slate-800 text-xs font-medium outline-none focus:border-blue-500"
                   >
-                    {(Object.keys(SEARCH_ENGINES) as SearchEngineId[]).map((id) => (
-                      <option key={id} value={id}>
-                        {SEARCH_ENGINES[id].name}
-                      </option>
-                    ))}
-                  </select>
+                    <SelectTrigger className="h-8 w-32 text-xs">
+                      <SelectValue placeholder="选择搜索引擎" />
+                    </SelectTrigger>
+                    <SelectContent>
+                      {(Object.keys(SEARCH_ENGINES) as SearchEngineId[]).map((id) => (
+                        <SelectItem key={id} value={id}>
+                          {SEARCH_ENGINES[id].name}
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
                 </div>
 
                 {/* Toggle Switches */}
@@ -428,6 +454,35 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                       }`}
                     />
                   </button>
+                </div>
+              </div>
+            )}
+
+            {activeTab === 'about' && (
+              <div className="space-y-5">
+                <div className="p-4 rounded-2xl border border-slate-200 dark:border-[var(--app-dark-border)] bg-slate-50/70 dark:bg-[var(--app-dark-surface-soft)] space-y-2">
+                  <div className="text-sm font-medium">文龙办公主页</div>
+                  <p className="text-xs leading-5 text-slate-500 dark:text-[var(--app-dark-muted)]">
+                    简洁高效的 Edge 新标签页，支持桌面文件夹、收藏夹与壁纸管理。
+                  </p>
+                </div>
+
+                <div className="p-4 rounded-2xl border border-slate-200 dark:border-[var(--app-dark-border)] bg-slate-50/70 dark:bg-[var(--app-dark-surface-soft)] flex items-center justify-between">
+                  <div>
+                    <div className="text-sm font-medium">联系作者</div>
+                    <div className="text-xs text-slate-500 dark:text-[var(--app-dark-muted)] mt-0.5">
+                      吴文龙 · B站主页
+                    </div>
+                  </div>
+                  <a
+                    href="https://space.bilibili.com/3706965849016893"
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="flex items-center gap-1.5 px-4 py-2 rounded-xl text-xs font-medium bg-blue-600 text-white hover:bg-blue-700 transition-colors whitespace-nowrap"
+                  >
+                    <ExternalLink className="w-3.5 h-3.5" />
+                    <span>访问 B站</span>
+                  </a>
                 </div>
               </div>
             )}
