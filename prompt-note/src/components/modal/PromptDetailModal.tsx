@@ -3,6 +3,7 @@ import { AnimatePresence, motion } from 'motion/react';
 import { Check, ChevronDown, ChevronUp, Copy, Heart, Pencil, Trash2, X } from 'lucide-react';
 import { toast } from 'sonner';
 import { PROMPT_CATEGORIES } from '../../constants/cardStyles';
+import { useCategories } from '../../context/CategoryContext';
 import { CreatePromptPayload, PromptCard, PromptCategory } from '../../types/prompt';
 import { extractPromptVariables, interpolatePromptTemplate } from '../../utils/promptVariables';
 import { QuoteCover } from '../cards/QuoteCover';
@@ -52,6 +53,7 @@ export function PromptDetailModal({
   onUpdateLocal,
   isLocal,
 }: PromptDetailModalProps) {
+  const { categories } = useCategories();
   const [variableValues, setVariableValues] = useState<Record<string, string>>({});
   const [editing, setEditing] = useState(false);
   const [draft, setDraft] = useState<EditDraft | null>(null);
@@ -80,16 +82,17 @@ export function PromptDetailModal({
     return () => window.removeEventListener('keydown', handleKeyDown);
   }, [prompt, onClose]);
 
-  // 标签分类与创建页保持一致：后端读取，失败回退内置
+  // 分类变化时更新选项；保留卡片上已有的旧标签，避免编辑时丢失
   useEffect(() => {
-    fetch('/api/categories')
-      .then((res) => (res.ok ? (res.json() as Promise<{ name: string }[]>) : Promise.reject()))
-      .then((data) => {
-        const names = data.map((c) => c.name).filter(Boolean);
-        if (names.length) setAvailableCategories(names);
-      })
-      .catch(() => undefined);
-  }, []);
+    setAvailableCategories((prev) => {
+      const base = categories.length ? categories : PROMPT_CATEGORIES;
+      const merged = [...base];
+      prev.forEach((category) => {
+        if (category && !merged.includes(category)) merged.push(category);
+      });
+      return merged;
+    });
+  }, [categories]);
 
   const variables = useMemo(
     () => (prompt ? extractPromptVariables(prompt.promptContent) : []),
@@ -201,19 +204,17 @@ export function PromptDetailModal({
                   <div className="px-1 text-[12px] text-[#86868B]">
                     {(editing && draft ? draft.categories : prompt.categories).join(' · ')}
                   </div>
-                  {!editing && (canEdit || (prompt.isCustom && onDeleteCustom)) && (
+                  {!editing && canEdit && (
                     <div className="flex gap-2.5">
-                      {canEdit && (
-                        <button
-                          type="button"
-                          onClick={openEdit}
-                          className="flex-1 h-10 inline-flex items-center justify-center gap-1.5 rounded-xl bg-[#F5F5F7] hover:bg-[#EAEAEF] text-[#1D1D1F] text-[13px] font-medium transition-colors cursor-pointer"
-                        >
-                          <Pencil className="w-4 h-4" strokeWidth={2} />
-                          <span>编辑卡片</span>
-                        </button>
-                      )}
-                      {prompt.isCustom && onDeleteCustom && (
+                      <button
+                        type="button"
+                        onClick={openEdit}
+                        className="flex-1 h-10 inline-flex items-center justify-center gap-1.5 rounded-xl bg-[#F5F5F7] hover:bg-[#EAEAEF] text-[#1D1D1F] text-[13px] font-medium transition-colors cursor-pointer"
+                      >
+                        <Pencil className="w-4 h-4" strokeWidth={2} />
+                        <span>编辑卡片</span>
+                      </button>
+                      {onDeleteCustom && (
                         <button
                           type="button"
                           onClick={() => {

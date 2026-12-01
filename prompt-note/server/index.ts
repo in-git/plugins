@@ -79,6 +79,13 @@ if (!columnNames.has('variable_defaults')) {
 }
 db.exec('UPDATE prompts SET updated_at = created_at WHERE updated_at IS NULL');
 
+// 历史数据中云端发布卡片被误标为 is_custom=1，统一归零：
+// isCustom 只保留给浏览器本地卡片使用，数据库里的卡片一律不是“用户本地创建”
+const legacyCustomCards = db.prepare('UPDATE prompts SET is_custom = 0 WHERE is_custom = 1').run();
+if (legacyCustomCards.changes > 0) {
+  console.log(`[migrate] 已将 ${legacyCustomCards.changes} 张云端卡片标记为非用户创建`);
+}
+
 // 默认分类（与前端内置列表一致），首次启动时写入
 const DEFAULT_CATEGORIES = [
   '写作创作',
@@ -471,7 +478,7 @@ app.get('/api/prompts', (_req, res) => {
   const favoriteIds = new Set(favRows.map((r) => r.id));
 
   const rows = db
-    .prepare('SELECT * FROM prompts ORDER BY is_custom DESC, created_at DESC')
+    .prepare('SELECT * FROM prompts ORDER BY created_at DESC')
     .all() as unknown as PromptRow[];
 
   res.json(rows.map((row) => rowToCard(row, favoriteIds)));
@@ -492,8 +499,8 @@ function validatePromptBody(body: CreatePromptPayload): string | null {
   return null;
 }
 
-// 新建卡片
-app.post('/api/prompts', (req, res) => {
+// 新建卡片：仅管理员可发布到发现广场
+app.post('/api/prompts', requireAdmin, (req, res) => {
   const body = req.body as CreatePromptPayload;
   const invalid = validatePromptBody(body);
   if (invalid) {
@@ -509,7 +516,7 @@ app.post('/api/prompts', (req, res) => {
       (id, title, description, cover_quote, highlight_text, prompt_content,
        categories, style_id, height_preset, created_at, updated_at, is_visible, is_custom,
        style_config, variable_defaults)
-    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1, ?, ?)
+    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0, ?, ?)
   `).run(
     id,
     body.title.trim(),
@@ -579,19 +586,12 @@ app.put('/api/prompts/:id', requireAdmin, (req, res) => {
   res.json(rowToCard(row, favIds));
 });
 
-// 删除卡片（含其收藏记录）：内置卡片仅管理员可删，用户只能删除自己创建的卡片
-app.delete('/api/prompts/:id', (req, res) => {
+// 删除卡片（含其收藏记录）：数据库卡片一律仅管理员可删，本地卡片不经过此接口
+app.delete('/api/prompts/:id', requireAdmin, (req, res) => {
   const { id } = req.params;
-  const row = db.prepare('SELECT is_custom FROM prompts WHERE id = ?').get(id) as
-    | { is_custom: number }
-    | undefined;
+  const row = db.prepare('SELECT id FROM prompts WHERE id = ?').get(id);
   if (!row) {
     res.status(404).json({ error: '卡片不存在' });
-    return;
-  }
-  const isAdmin = isTokenValid(extractToken(req));
-  if (!row.is_custom && !isAdmin) {
-    res.status(403).json({ error: '仅管理员可删除内置卡片' });
     return;
   }
   db.prepare('DELETE FROM favorites WHERE id = ?').run(id);

@@ -1,6 +1,7 @@
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
 import { toast } from 'sonner';
 import { CreatePromptPayload, PromptCard } from '../types/prompt';
+import { CategoryProvider } from './CategoryContext';
 
 interface PromptContextValue {
   /** 我的提示词使用：本地卡片 + 后端允许显示的卡片 */
@@ -11,8 +12,11 @@ interface PromptContextValue {
   favoritePrompts: PromptCard[];
   isFavorite: (id: string) => boolean;
   toggleFavorite: (id: string) => void;
-  /** remote=true 时写入后端（后台内嵌创建）；默认写入浏览器本地存储 */
-  addPrompt: (payload: CreatePromptPayload, options?: { remote?: boolean }) => Promise<PromptCard>;
+  /** 前台创建：只写浏览器本地存储，绝不写入后端数据库 */
+  addPrompt: (payload: CreatePromptPayload) => Promise<PromptCard>;
+  /** 后台发布：写入后端数据库并进入发现广场，必须携带管理员 token */
+  publishPrompt: (payload: CreatePromptPayload, token: string) => Promise<PromptCard>;
+  /** 仅删除浏览器本地卡片；数据库卡片由后台管理 */
   deleteCustomPrompt: (id: string) => void;
   /** 判断是否为本地创建的卡片（仅此类卡片支持前台编辑） */
   isLocalCard: (id: string) => boolean;
@@ -142,23 +146,7 @@ export function PromptProvider({ children }: { children: React.ReactNode }) {
   );
 
   const addPrompt = useCallback(
-    async (payload: CreatePromptPayload, options?: { remote?: boolean }): Promise<PromptCard> => {
-      if (options?.remote) {
-        const res = await fetch('/api/prompts', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify(payload),
-        });
-        if (!res.ok) {
-          const detail = (await res.json().catch(() => null)) as { error?: string } | null;
-          throw new Error(detail?.error || '发布失败');
-        }
-        const card = (await res.json()) as PromptCard;
-        setRemoteCards((prev) => [card, ...prev]);
-        toast.success('新提示词卡片已发布');
-        return card;
-      }
-
+    async (payload: CreatePromptPayload): Promise<PromptCard> => {
       const now = Date.now();
       const card: PromptCard = {
         id: `local-${now}-${Math.random().toString(36).slice(2, 7)}`,
@@ -186,27 +174,42 @@ export function PromptProvider({ children }: { children: React.ReactNode }) {
     [localCards]
   );
 
+  const publishPrompt = useCallback(
+    async (payload: CreatePromptPayload, token: string): Promise<PromptCard> => {
+      const res = await fetch('/api/prompts', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${token}`,
+        },
+        body: JSON.stringify(payload),
+      });
+      if (!res.ok) {
+        const detail = (await res.json().catch(() => null)) as { error?: string } | null;
+        throw new Error(detail?.error || '发布失败');
+      }
+      const card = (await res.json()) as PromptCard;
+      setRemoteCards((prev) => [card, ...prev]);
+      toast.success('新提示词卡片已发布到发现广场');
+      return card;
+    },
+    []
+  );
+
   const deleteCustomPrompt = useCallback(
     (id: string) => {
-      if (localCardIds.has(id)) {
-        const nextCards = localCards.filter((card) => card.id !== id);
-        setLocalCards(nextCards);
-        writeLocalCards(nextCards);
-        const nextFavorites = localFavoriteIds.filter((favId) => favId !== id);
-        setLocalFavoriteIds(nextFavorites);
-        writeLocalFavorites(nextFavorites);
-        toast('已删除本地卡片');
+      if (!localCardIds.has(id)) {
+        toast.error('云端卡片请在管理后台删除');
         return;
       }
 
-      fetch(`/api/prompts/${encodeURIComponent(id)}`, { method: 'DELETE' })
-        .then((res) => {
-          if (!res.ok) throw new Error(`HTTP ${res.status}`);
-          setRemoteCards((prev) => prev.filter((p) => p.id !== id));
-          setRemoteFavoriteIds((prev) => prev.filter((favId) => favId !== id));
-          toast('已删除自定义卡片');
-        })
-        .catch(() => toast.error('删除失败，请稍后重试'));
+      const nextCards = localCards.filter((card) => card.id !== id);
+      setLocalCards(nextCards);
+      writeLocalCards(nextCards);
+      const nextFavorites = localFavoriteIds.filter((favId) => favId !== id);
+      setLocalFavoriteIds(nextFavorites);
+      writeLocalFavorites(nextFavorites);
+      toast('已删除本地卡片');
     },
     [localCardIds, localCards, localFavoriteIds]
   );
@@ -261,23 +264,26 @@ export function PromptProvider({ children }: { children: React.ReactNode }) {
       isFavorite,
       toggleFavorite,
       addPrompt,
+      publishPrompt,
       deleteCustomPrompt,
       isLocalCard,
       updateLocalPrompt,
     }),
-    [prompts, remoteCards, favoriteIds, favoritePrompts, isFavorite, toggleFavorite, addPrompt, deleteCustomPrompt, isLocalCard, updateLocalPrompt]
+    [prompts, remoteCards, favoriteIds, favoritePrompts, isFavorite, toggleFavorite, addPrompt, publishPrompt, deleteCustomPrompt, isLocalCard, updateLocalPrompt]
   );
 
   return (
-    <PromptContext.Provider value={value}>
-      {loading ? (
-        <div className="min-h-screen flex items-center justify-center bg-[#F5F5F7] text-[#86868B] text-[14px]">
-          正在加载提示词卡片…
-        </div>
-      ) : (
-        children
-      )}
-    </PromptContext.Provider>
+    <CategoryProvider>
+      <PromptContext.Provider value={value}>
+        {loading ? (
+          <div className="min-h-screen flex items-center justify-center bg-[#F5F5F7] text-[#86868B] text-[14px]">
+            正在加载提示词卡片…
+          </div>
+        ) : (
+          children
+        )}
+      </PromptContext.Provider>
+    </CategoryProvider>
   );
 }
 

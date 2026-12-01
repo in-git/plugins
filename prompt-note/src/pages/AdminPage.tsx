@@ -17,6 +17,7 @@ import { CategoryManager, CategoryItem } from '../components/admin/CategoryManag
 import { CategoryTagBar } from '../components/admin/CategoryTagBar';
 import { BulkEditBar } from '../components/admin/BulkEditBar';
 import { PromptContentPopover } from '../components/admin/PromptContentPopover';
+import { useCategories } from '../context/CategoryContext';
 import { CreatePromptPage } from './CreatePromptPage';
 import {
   CardHeightPreset,
@@ -42,6 +43,7 @@ const EMPTY_FORM: CreatePromptPayload = {
 };
 
 export function AdminPage({ token }: AdminPageProps) {
+  const { notifyCategoriesChanged } = useCategories();
   const [view, setView] = useState<'list' | 'create'>('list');
   const [prompts, setPrompts] = useState<(PromptCard & { isFavorite: boolean })[]>([]);
   const [loading, setLoading] = useState(true);
@@ -258,6 +260,7 @@ export function AdminPage({ token }: AdminPageProps) {
     return (
       <CreatePromptPage
         embedded
+        authToken={token}
         onCancel={() => setView('list')}
         onCreated={() => {
           setView('list');
@@ -310,6 +313,7 @@ export function AdminPage({ token }: AdminPageProps) {
         onChanged={() => {
           loadPrompts();
           loadCategories();
+          void notifyCategoriesChanged();
         }}
       />
 
@@ -397,7 +401,7 @@ export function AdminPage({ token }: AdminPageProps) {
                         <span className="mx-1 text-[#C7C7CC]">/</span>
                         {HEIGHT_PRESET_LABELS[p.heightPreset]?.label ?? p.heightPreset}
                         <span className="mx-1 text-[#C7C7CC]">·</span>
-                        {p.isCustom ? '自定义' : '内置'}
+                        {p.id.startsWith('custom-') ? '云端发布' : '内置'}
                       </div>
                     </td>
                     <td className="px-3 py-3">
@@ -628,6 +632,7 @@ export function AdminPage({ token }: AdminPageProps) {
           onChanged={() => {
             loadPrompts();
             loadCategories();
+            void notifyCategoriesChanged();
           }}
         />
       )}

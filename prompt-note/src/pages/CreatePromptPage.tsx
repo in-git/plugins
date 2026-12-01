@@ -6,6 +6,7 @@ import { toast } from 'sonner';
 import { QuoteCover } from '../components/cards/QuoteCover';
 import { StylePicker } from '../components/create/StylePicker';
 import { CARD_STYLE_LIST, HEIGHT_PRESET_LABELS, PROMPT_CATEGORIES } from '../constants/cardStyles';
+import { useCategories } from '../context/CategoryContext';
 import { usePromptStore } from '../context/PromptContext';
 import {
   CardHeightPreset,
@@ -19,21 +20,23 @@ import { extractPromptVariables } from '../utils/promptVariables';
 interface CreatePromptPageProps {
   /** 后台内嵌模式：不显示前台返回链接，提交成功后回调而非跳转首页 */
   embedded?: boolean;
+  /** 后台发布时必须传入管理员 token；前台创建不传，卡片只写 localStorage */
+  authToken?: string;
   onCancel?: () => void;
   onCreated?: (card: PromptCard) => void;
 }
 
-export function CreatePromptPage({ embedded = false, onCancel, onCreated }: CreatePromptPageProps) {
+export function CreatePromptPage({ embedded = false, authToken, onCancel, onCreated }: CreatePromptPageProps) {
   const navigate = useNavigate();
-  const { addPrompt } = usePromptStore();
+  const { addPrompt, publishPrompt } = usePromptStore();
+  const { categories } = useCategories();
 
   const [title, setTitle] = useState('');
   const [coverQuote, setCoverQuote] = useState('');
   const [promptContent, setPromptContent] = useState('');
   const [selectedCategories, setSelectedCategories] = useState<PromptCategory[]>([
-    PROMPT_CATEGORIES[0],
+    categories[0] ?? PROMPT_CATEGORIES[0],
   ]);
-  const [categories, setCategories] = useState<PromptCategory[]>(PROMPT_CATEGORIES);
 
   // 高级选项
   const [showAdvanced, setShowAdvanced] = useState(false);
@@ -48,22 +51,14 @@ export function CreatePromptPage({ embedded = false, onCancel, onCreated }: Crea
   const [variableDefaults, setVariableDefaults] = useState<Record<string, string>>({});
   const [isVisible, setIsVisible] = useState(true);
 
-  // 分类从后端读取，失败时回退内置列表
+  // 后台分类变更同步过来后，修正已失效的默认选中项
   useEffect(() => {
-    fetch('/api/categories')
-      .then((res) => (res.ok ? (res.json() as Promise<{ name: string }[]>) : Promise.reject()))
-      .then((data) => {
-        const names = data.map((c) => c.name).filter(Boolean);
-        if (names.length) {
-          setCategories(names);
-          setSelectedCategories((prev) => {
-            const valid = prev.filter((c) => names.includes(c));
-            return valid.length ? valid : [names[0]];
-          });
-        }
-      })
-      .catch(() => undefined);
-  }, []);
+    setSelectedCategories((prev) => {
+      const valid = prev.filter((c) => categories.includes(c));
+      if (valid.length) return valid;
+      return categories.length ? [categories[0]] : [];
+    });
+  }, [categories]);
 
   const variables = useMemo(
     () => extractPromptVariables(promptContent),
@@ -109,8 +104,13 @@ export function CreatePromptPage({ embedded = false, onCancel, onCreated }: Crea
       return;
     }
 
+    if (embedded && !authToken) {
+      toast.error('缺少管理员凭证，无法发布');
+      return;
+    }
+
     try {
-      const card = await addPrompt({
+      const payload = {
         title: cleanTitle,
         description: description.trim(),
         coverQuote: cleanQuote,
@@ -122,7 +122,10 @@ export function CreatePromptPage({ embedded = false, onCancel, onCreated }: Crea
         styleConfig,
         variableDefaults,
         isVisible,
-      }, { remote: embedded });
+      };
+      const card = embedded
+        ? await publishPrompt(payload, authToken!)
+        : await addPrompt(payload);
       if (embedded) {
         onCreated?.(card);
       } else {

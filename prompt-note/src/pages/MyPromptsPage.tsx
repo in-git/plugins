@@ -1,13 +1,15 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { motion } from 'motion/react';
 import { Heart, LayoutGrid, Plus, Sparkles } from 'lucide-react';
 import { Link, useLocation } from 'react-router-dom';
 import { CategoryFilterBar } from '../components/filters/CategoryFilterBar';
 import { getColumnCount, MasonryGrid } from '../components/masonry/MasonryGrid';
 import { PromptDetailModal } from '../components/modal/PromptDetailModal';
+import { useCategories } from '../context/CategoryContext';
 import { usePromptStore } from '../context/PromptContext';
 import { useCopyToClipboard } from '../hooks/useCopyToClipboard';
 import { CreatePromptPayload, PromptCard, PromptCategory } from '../types/prompt';
+import { collectFilterCategories, countCategories } from '../utils/categories';
 
 type TabKey = 'all' | 'favorites' | 'created';
 
@@ -27,6 +29,7 @@ export function MyPromptsPage() {
     isLocalCard,
     updateLocalPrompt,
   } = usePromptStore();
+  const { categories } = useCategories();
   const { copiedId, copyText } = useCopyToClipboard();
 
   const activeTab: TabKey = location.pathname.startsWith('/myprompts/favorites')
@@ -35,45 +38,58 @@ export function MyPromptsPage() {
       ? 'created'
       : 'all';
 
+  const createdPrompts = useMemo(
+    () => prompts.filter((p) => isLocalCard(p.id)),
+    [prompts, isLocalCard]
+  );
+
   const myPrompts = useMemo(
-    () => prompts.filter((p) => p.isCustom || isFavorite(p.id)),
-    [prompts, isFavorite]
+    () => prompts.filter((p) => isLocalCard(p.id) || isFavorite(p.id)),
+    [prompts, isFavorite, isLocalCard]
   );
 
   const counts = useMemo(
     () => ({
       all: myPrompts.length,
       favorites: prompts.filter((p) => isFavorite(p.id)).length,
-      created: prompts.filter((p) => p.isCustom).length,
+      created: createdPrompts.length,
     }),
-    [prompts, isFavorite, myPrompts]
+    [prompts, isFavorite, myPrompts, createdPrompts]
   );
 
-  const [selectedCategories, setSelectedCategories] = useState<PromptCategory[]>([]);
+  const [selectedCategory, setSelectedCategory] = useState<PromptCategory | null>(null);
   const [searchQuery, setSearchQuery] = useState('');
   const [activePrompt, setActivePrompt] = useState<PromptCard | null>(null);
   const [columnCount, setColumnCount] = useState<number>(() =>
     typeof window !== 'undefined' ? getColumnCount(window.innerWidth) : 4
   );
 
-  const handleToggleCategory = (category: PromptCategory) => {
-    setSelectedCategories((prev) =>
-      prev.includes(category) ? prev.filter((c) => c !== category) : [...prev, category]
-    );
-  };
-
   const sourcePrompts = useMemo(() => {
     if (activeTab === 'favorites') return prompts.filter((p) => isFavorite(p.id));
-    if (activeTab === 'created') return prompts.filter((p) => p.isCustom);
+    if (activeTab === 'created') return createdPrompts;
     return myPrompts;
-  }, [prompts, isFavorite, activeTab, myPrompts]);
+  }, [prompts, isFavorite, activeTab, myPrompts, createdPrompts]);
+
+  const allFilterCategories = useMemo(
+    () => collectFilterCategories(categories, sourcePrompts),
+    [categories, sourcePrompts]
+  );
+  const categoryCounts = useMemo(() => countCategories(sourcePrompts), [sourcePrompts]);
+
+  // 有数据时只展示当前标签页实际用到的标签；无数据时回退到完整分类表，保证标签始终可见
+  const filterCategories = useMemo(() => {
+    const categoriesWithData = allFilterCategories.filter((c) => (categoryCounts[c] ?? 0) > 0);
+    return categoriesWithData.length > 0 ? categoriesWithData : allFilterCategories;
+  }, [allFilterCategories, categoryCounts]);
+
+  useEffect(() => {
+    setSelectedCategory((prev) => (prev && filterCategories.includes(prev) ? prev : null));
+  }, [filterCategories]);
 
   const filteredPrompts = useMemo(() => {
     const query = searchQuery.trim().toLowerCase();
     return sourcePrompts.filter((item) => {
-      const matchesCategory =
-        selectedCategories.length === 0 ||
-        selectedCategories.some((cat) => item.categories.includes(cat));
+      const matchesCategory = !selectedCategory || item.categories.includes(selectedCategory);
       if (!matchesCategory) return false;
       if (!query) return true;
       return (
@@ -83,7 +99,7 @@ export function MyPromptsPage() {
         item.promptContent.toLowerCase().includes(query)
       );
     });
-  }, [sourcePrompts, selectedCategories, searchQuery]);
+  }, [sourcePrompts, selectedCategory, searchQuery]);
 
   const handleQuickCopy = (prompt: PromptCard, e: React.MouseEvent) => {
     e.stopPropagation();
@@ -102,7 +118,7 @@ export function MyPromptsPage() {
   };
 
   const resetFilters = () => {
-    setSelectedCategories([]);
+    setSelectedCategory(null);
     setSearchQuery('');
   };
 
@@ -158,6 +174,17 @@ export function MyPromptsPage() {
         })}
       </div>
 
+      <CategoryFilterBar
+        categories={filterCategories}
+        selectedCategory={selectedCategory}
+        onSelectCategory={setSelectedCategory}
+        searchQuery={searchQuery}
+        onSearchChange={setSearchQuery}
+        totalCount={filteredPrompts.length}
+        columnCount={columnCount}
+        onColumnCountChange={setColumnCount}
+      />
+
       {sourcePrompts.length === 0 ? (
         <div className="rounded-[24px] bg-white border border-black/[0.05] py-24 px-6 text-center shadow-[0_2px_12px_rgba(0,0,0,0.03)]">
           <div className="mx-auto mb-4 h-12 w-12 rounded-full bg-[#F5F5F7] flex items-center justify-center text-[#86868B]">
@@ -173,42 +200,27 @@ export function MyPromptsPage() {
             {activeTab === 'favorites' ? '前往发现广场' : '新建卡片'}
           </Link>
         </div>
+      ) : filteredPrompts.length > 0 ? (
+        <MasonryGrid
+          items={filteredPrompts}
+          columnsOverride={columnCount}
+          isFavorite={isFavorite}
+          copiedId={copiedId}
+          onSelect={setActivePrompt}
+          onCopy={handleQuickCopy}
+          onToggleFavorite={handleQuickFavorite}
+        />
       ) : (
-        <>
-          <CategoryFilterBar
-            selectedCategories={selectedCategories}
-            onToggleCategory={handleToggleCategory}
-            onClearCategories={() => setSelectedCategories([])}
-            searchQuery={searchQuery}
-            onSearchChange={setSearchQuery}
-            totalCount={filteredPrompts.length}
-            columnCount={columnCount}
-            onColumnCountChange={setColumnCount}
-          />
-
-          {filteredPrompts.length > 0 ? (
-            <MasonryGrid
-              items={filteredPrompts}
-              columnsOverride={columnCount}
-              isFavorite={isFavorite}
-              copiedId={copiedId}
-              onSelect={setActivePrompt}
-              onCopy={handleQuickCopy}
-              onToggleFavorite={handleQuickFavorite}
-            />
-          ) : (
-            <div className="rounded-[24px] bg-white border border-black/[0.05] py-16 px-6 text-center shadow-[0_2px_12px_rgba(0,0,0,0.03)]">
-              <p className="text-[15px] font-semibold text-[#1D1D1F]">当前筛选下暂无卡片</p>
-              <button
-                type="button"
-                onClick={resetFilters}
-                className="mt-4 px-4 py-2 rounded-full bg-[#1D1D1F] text-white text-[13px] font-medium cursor-pointer"
-              >
-                清除筛选条件
-              </button>
-            </div>
-          )}
-        </>
+        <div className="rounded-[24px] bg-white border border-black/[0.05] py-16 px-6 text-center shadow-[0_2px_12px_rgba(0,0,0,0.03)]">
+          <p className="text-[15px] font-semibold text-[#1D1D1F]">当前筛选下暂无卡片</p>
+          <button
+            type="button"
+            onClick={resetFilters}
+            className="mt-4 px-4 py-2 rounded-full bg-[#1D1D1F] text-white text-[13px] font-medium cursor-pointer"
+          >
+            清除筛选条件
+          </button>
+        </div>
       )}
 
       <PromptDetailModal

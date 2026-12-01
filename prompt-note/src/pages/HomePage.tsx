@@ -1,39 +1,40 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { motion } from 'motion/react';
 import { CategoryFilterBar } from '../components/filters/CategoryFilterBar';
 import { getColumnCount, MasonryGrid } from '../components/masonry/MasonryGrid';
 import { PromptDetailModal } from '../components/modal/PromptDetailModal';
+import { useCategories } from '../context/CategoryContext';
 import { usePromptStore } from '../context/PromptContext';
 import { useCopyToClipboard } from '../hooks/useCopyToClipboard';
 import { PromptCard, PromptCategory } from '../types/prompt';
+import { collectFilterCategories } from '../utils/categories';
 
 export function HomePage() {
   const { discoverPrompts, isFavorite, toggleFavorite, deleteCustomPrompt } = usePromptStore();
+  const { categories } = useCategories();
   const { copiedId, copyText } = useCopyToClipboard();
 
-  const [selectedCategories, setSelectedCategories] = useState<PromptCategory[]>([]);
+  const filterCategories = useMemo(
+    () => collectFilterCategories(categories, discoverPrompts),
+    [categories, discoverPrompts]
+  );
+
+  const [selectedCategory, setSelectedCategory] = useState<PromptCategory | null>(null);
   const [searchQuery, setSearchQuery] = useState('');
   const [activePrompt, setActivePrompt] = useState<PromptCard | null>(null);
   const [columnCount, setColumnCount] = useState<number>(() =>
     typeof window !== 'undefined' ? getColumnCount(window.innerWidth) : 4
   );
 
-  const handleToggleCategory = (category: PromptCategory) => {
-    setSelectedCategories((prev) =>
-      prev.includes(category) ? prev.filter((c) => c !== category) : [...prev, category]
-    );
-  };
-
-  const handleClearCategories = () => {
-    setSelectedCategories([]);
-  };
+  // 后台删除/改名分类后，清理已失效的选中项，避免筛选结果为空却仍显示旧标签
+  useEffect(() => {
+    setSelectedCategory((prev) => (prev && filterCategories.includes(prev) ? prev : null));
+  }, [filterCategories]);
 
   const filteredPrompts = useMemo(() => {
     const query = searchQuery.trim().toLowerCase();
     return discoverPrompts.filter((item) => {
-      const matchesCategory =
-        selectedCategories.length === 0 ||
-        selectedCategories.some((cat) => item.categories.includes(cat));
+      const matchesCategory = !selectedCategory || item.categories.includes(selectedCategory);
 
       if (!matchesCategory) return false;
       if (!query) return true;
@@ -45,7 +46,7 @@ export function HomePage() {
         item.promptContent.toLowerCase().includes(query)
       );
     });
-  }, [discoverPrompts, selectedCategories, searchQuery]);
+  }, [discoverPrompts, selectedCategory, searchQuery]);
 
   const handleQuickCopy = (prompt: PromptCard, e: React.MouseEvent) => {
     e.stopPropagation();
@@ -71,11 +72,11 @@ export function HomePage() {
         </h1>
       </div>
 
-      {/* Multi-category Filter & Search */}
+      {/* Single-category Filter & Search */}
       <CategoryFilterBar
-        selectedCategories={selectedCategories}
-        onToggleCategory={handleToggleCategory}
-        onClearCategories={handleClearCategories}
+        categories={filterCategories}
+        selectedCategory={selectedCategory}
+        onSelectCategory={setSelectedCategory}
         searchQuery={searchQuery}
         onSearchChange={setSearchQuery}
         totalCount={filteredPrompts.length}
@@ -100,7 +101,7 @@ export function HomePage() {
           <button
             type="button"
             onClick={() => {
-              setSelectedCategories([]);
+              setSelectedCategory(null);
               setSearchQuery('');
             }}
             className="mt-5 px-5 py-2.5 rounded-full bg-[#1D1D1F] text-white text-[13px] font-medium hover:bg-black/85 transition-colors cursor-pointer"
