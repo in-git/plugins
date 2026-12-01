@@ -19,19 +19,17 @@
 
   const UI = () => globalThis.__QR_CODE_UI__;
 
-  // 记录最近一次右键的视口坐标：菜单点击时面板就出现在这里
-  let lastContextPosition = null;
-  const onContextMenu = (event) => {
-    lastContextPosition = { x: event.clientX, y: event.clientY };
+  // 记录页面上最后一次鼠标点击的视口坐标，面板就出现在这里
+  let lastClickPosition = null;
+  const onPointerDown = (event) => {
+    lastClickPosition = { x: event.clientX, y: event.clientY };
   };
-  document.addEventListener('contextmenu', onContextMenu, true);
+  document.addEventListener('pointerdown', onPointerDown, true);
 
-  function showQr(text, position, ignoreContext) {
+  function showQr(text, position) {
     try {
-      // 页面内捕获的坐标优先，避免 background 的 pageX/pageY 受滚动影响
-      const captured = ignoreContext ? null : lastContextPosition;
-      const resolved = captured || (typeof position?.x === 'number' && typeof position?.y === 'number' ? position : null);
-      lastContextPosition = null;
+      // 优先使用最后一次页面点击坐标；background 的 pageX/pageY 作为兜底
+      const resolved = lastClickPosition || (typeof position?.x === 'number' && typeof position?.y === 'number' ? position : null);
       if (UI()) UI().open(text || '', resolved);
     } catch (e) {
       console.error('[二维码助手] 打开失败', e);
@@ -40,7 +38,7 @@
 
   const handler = (msg, _sender, sendResponse) => {
     if (msg && msg.type === 'SHOW_QR' && typeof msg.text === 'string') {
-      showQr(msg.text, { x: msg.x, y: msg.y }, msg.fromAction === true);
+      showQr(msg.text, { x: msg.x, y: msg.y });
       sendResponse({ ok: true });
     }
     return false;
@@ -60,7 +58,7 @@
     version: VERSION,
     dispose() {
       try { chrome.runtime.onMessage.removeListener(handler); } catch (e) { /* 忽略 */ }
-      try { document.removeEventListener('contextmenu', onContextMenu, true); } catch (e) { /* 忽略 */ }
+      try { document.removeEventListener('pointerdown', onPointerDown, true); } catch (e) { /* 忽略 */ }
       try { if (UI()) UI().dispose(); } catch (e) { /* 忽略 */ }
     }
   };

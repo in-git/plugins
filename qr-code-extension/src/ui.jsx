@@ -66,13 +66,20 @@ function defaultPosition() {
   return centerPosition();
 }
 
-// 每次打开都居中显示，忽略传入的右键坐标
-function positionFrom() {
-  return defaultPosition();
+// 面板出现在传入的鼠标坐标；没有坐标时居中
+function positionFrom(position, width = PANEL_WIDTH, height = PANEL_HEIGHT_ESTIMATE) {
+  if (typeof window === 'undefined') return { x: 24, y: 24 };
+  if (typeof position?.x !== 'number' || typeof position?.y !== 'number') {
+    return centerPosition(width, height);
+  }
+  return {
+    x: clamp(Math.round(position.x), 0, Math.max(0, window.innerWidth - width)),
+    y: clamp(Math.round(position.y), 0, Math.max(0, window.innerHeight - height))
+  };
 }
 
 // 悬浮窗拖拽：按住标题栏移动，自动限制在视口内
-function useDraggable(enabled) {
+function useDraggable(enabled, positionRef) {
   const [pos, setPos] = useState(defaultPosition);
   const panelRef = useRef(null);
   const dragRef = useRef(null);
@@ -123,17 +130,17 @@ function useDraggable(enabled) {
   const reset = useCallback(() => {
     dragRef.current = null;
     needsCenterRef.current = true;
-    setPos(positionFrom());
-  }, []);
+    setPos(positionFrom(positionRef?.current));
+  }, [positionRef]);
 
-  // 打开时按真实尺寸精确居中；拖动后只做视口边界校正，不再重新居中
+  // 打开时按真实尺寸放到鼠标坐标；拖动后只做视口边界校正
   useLayoutEffect(() => {
     if (!enabled) return;
     const panel = panelRef.current;
     if (!panel) return;
     if (needsCenterRef.current) {
       needsCenterRef.current = false;
-      setPos(centerPosition(panel.offsetWidth, panel.offsetHeight));
+      setPos(positionFrom(positionRef?.current, panel.offsetWidth, panel.offsetHeight));
       return;
     }
     const maxX = Math.max(0, window.innerWidth - panel.offsetWidth);
@@ -143,7 +150,7 @@ function useDraggable(enabled) {
       const y = clamp(prev.y, 0, maxY);
       return x === prev.x && y === prev.y ? prev : { x, y };
     });
-  }, [enabled, pos.x, pos.y]);
+  }, [enabled, pos.x, pos.y, positionRef]);
 
   useEffect(() => {
     if (!enabled) dragRef.current = null;
@@ -304,11 +311,13 @@ function App() {
   const canvasRef = useRef(null);
   const inputRef = useRef(null);
   const timerRef = useRef(0);
-  const { pos, panelRef, dragHandlers, reset: resetPosition } = useDraggable(visible);
+  const openPositionRef = useRef(null);
+  const { pos, panelRef, dragHandlers, reset: resetPosition } = useDraggable(visible, openPositionRef);
 
   // 注册打开 / 关闭入口，并处理挂载前就到达的打开请求
   useEffect(() => {
     bridge.open = (value, position) => {
+      openPositionRef.current = position || null;
       setText(value || '');
       setSettings(DEFAULT_SETTINGS);
       setCopyState('idle');
