@@ -1,0 +1,725 @@
+import express from 'express';
+import path from 'path';
+import fs from 'fs';
+import crypto from 'node:crypto';
+import { DatabaseSync } from 'node:sqlite';
+import { INITIAL_PROMPTS } from './seed';
+import type { PromptCard, CreatePromptPayload } from '../src/types/prompt';
+
+const PORT = Number(process.env.API_PORT) || 3031;
+const DATA_DIR = path.resolve(process.cwd(), 'data');
+const DB_PATH = path.join(DATA_DIR, 'promptnote.db');
+
+fs.mkdirSync(DATA_DIR, { recursive: true });
+
+const db = new DatabaseSync(DB_PATH);
+db.exec(`
+  PRAGMA journal_mode = WAL;
+
+  CREATE TABLE IF NOT EXISTS prompts (
+    id              TEXT PRIMARY KEY,
+    title           TEXT NOT NULL,
+    description     TEXT NOT NULL,
+    cover_quote     TEXT NOT NULL,
+    highlight_text  TEXT,
+    prompt_content  TEXT NOT NULL,
+    categories      TEXT NOT NULL,
+    style_id        TEXT NOT NULL,
+    height_preset   TEXT NOT NULL,
+    created_at      INTEGER NOT NULL,
+    updated_at      INTEGER,
+    is_visible      INTEGER NOT NULL DEFAULT 1,
+    is_custom       INTEGER NOT NULL DEFAULT 0,
+    style_config    TEXT,
+    variable_defaults TEXT
+  );
+
+  CREATE TABLE IF NOT EXISTS favorites (
+    id         TEXT PRIMARY KEY,
+    created_at INTEGER NOT NULL
+  );
+
+  CREATE TABLE IF NOT EXISTS admin_meta (
+    key   TEXT PRIMARY KEY,
+    value TEXT NOT NULL
+  );
+
+  CREATE TABLE IF NOT EXISTS admin_tokens (
+    token_hash TEXT PRIMARY KEY,
+    created_at INTEGER NOT NULL,
+    expires_at INTEGER NOT NULL
+  );
+
+  CREATE TABLE IF NOT EXISTS categories (
+    id          TEXT PRIMARY KEY,
+    name        TEXT NOT NULL UNIQUE,
+    sort_order  INTEGER NOT NULL DEFAULT 0,
+    created_at  INTEGER NOT NULL
+  );
+`);
+
+// 兼容已有数据库：补充 updated_at / is_visible 列并回填
+const promptColumns = db.prepare('PRAGMA table_info(prompts)').all() as unknown as { name: string }[];
+const columnNames = new Set(promptColumns.map((c) => c.name));
+if (!columnNames.has('updated_at')) {
+  db.exec('ALTER TABLE prompts ADD COLUMN updated_at INTEGER');
+  console.log('[migrate] 已添加 updated_at 列');
+}
+if (!columnNames.has('is_visible')) {
+  db.exec('ALTER TABLE prompts ADD COLUMN is_visible INTEGER NOT NULL DEFAULT 1');
+  console.log('[migrate] 已添加 is_visible 列');
+}
+if (!columnNames.has('style_config')) {
+  db.exec('ALTER TABLE prompts ADD COLUMN style_config TEXT');
+  console.log('[migrate] 已添加 style_config 列');
+}
+if (!columnNames.has('variable_defaults')) {
+  db.exec('ALTER TABLE prompts ADD COLUMN variable_defaults TEXT');
+  console.log('[migrate] 已添加 variable_defaults 列');
+}
+db.exec('UPDATE prompts SET updated_at = created_at WHERE updated_at IS NULL');
+
+// 默认分类（与前端内置列表一致），首次启动时写入
+const DEFAULT_CATEGORIES = [
+  '写作创作',
+  '编程开发',
+  '效率办公',
+  '产品设计',
+  '视觉绘画',
+  '学习研究',
+];
+const UNCATEGORIZED = '未分类';
+
+const categoryCount = db.prepare('SELECT COUNT(*) AS count FROM categories').get() as {
+  count: number;
+};
+if (categoryCount.count === 0) {
+  const insertCategory = db.prepare(
+    'INSERT INTO categories (id, name, sort_order, created_at) VALUES (?, ?, ?, ?)'
+  );
+  DEFAULT_CATEGORIES.forEach((name, index) => {
+    insertCategory.run(`cat-${index + 1}`, name, index, Date.now());
+  });
+  console.log(`[seed] 已写入 ${DEFAULT_CATEGORIES.length} 个默认分类`);
+}
+
+// 把卡片中某个分类名换成新名字（去重），供分类改名/删除时同步卡片数据
+function replaceCategoryInCards(oldName: string, newName: string): number {
+  const rows = db.prepare('SELECT id, categories FROM prompts').all() as {
+    id: string;
+    categories: string;
+  }[];
+  const update = db.prepare('UPDATE prompts SET categories = ? WHERE id = ?');
+  let affected = 0;
+  for (const row of rows) {
+    const cats = JSON.parse(row.categories) as string[];
+    if (!cats.includes(oldName)) continue;
+    const next = Array.from(new Set(cats.map((c) => (c === oldName ? newName : c))));
+    update.run(JSON.stringify(next), row.id);
+    affected += 1;
+  }
+  return affected;
+}
+
+// 首次启动：把内置 12 张卡片写入数据库（已存在则跳过，不覆盖用户数据）
+const countRow = db.prepare('SELECT COUNT(*) AS count FROM prompts').get() as { count: number };
+if (countRow.count === 0) {
+  const insert = db.prepare(`
+    INSERT INTO prompts
+      (id, title, description, cover_quote, highlight_text, prompt_content,
+       categories, style_id, height_preset, created_at, updated_at, is_visible, is_custom)
+    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1, 0)
+  `);
+  for (const p of INITIAL_PROMPTS) {
+    insert.run(
+      p.id,
+      p.title,
+      p.description,
+      p.coverQuote,
+      p.highlightText ?? null,
+      p.promptContent,
+      JSON.stringify(p.categories),
+      p.styleId,
+      p.heightPreset,
+      p.createdAt,
+      p.createdAt
+    );
+  }
+  console.log(`[seed] 已写入 ${INITIAL_PROMPTS.length} 张内置卡片`);
+}
+
+interface PromptRow {
+  id: string;
+  title: string;
+  description: string;
+  cover_quote: string;
+  highlight_text: string | null;
+  prompt_content: string;
+  categories: string;
+  style_id: string;
+  height_preset: string;
+  created_at: number;
+  updated_at: number | null;
+  is_visible: number;
+  is_custom: number;
+  style_config: string | null;
+  variable_defaults: string | null;
+}
+
+function parseJsonOrNull<T>(value: string | null): T | undefined {
+  if (!value) return undefined;
+  try {
+    return JSON.parse(value) as T;
+  } catch {
+    return undefined;
+  }
+}
+
+function rowToCard(row: PromptRow, favoriteIds: Set<string>): PromptCard & { isFavorite: boolean } {
+  return {
+    id: row.id,
+    title: row.title,
+    description: row.description,
+    coverQuote: row.cover_quote,
+    highlightText: row.highlight_text ?? undefined,
+    promptContent: row.prompt_content,
+    categories: JSON.parse(row.categories),
+    styleId: row.style_id as PromptCard['styleId'],
+    heightPreset: row.height_preset as PromptCard['heightPreset'],
+    createdAt: row.created_at,
+    updatedAt: row.updated_at ?? row.created_at,
+    isVisible: Boolean(row.is_visible),
+    isCustom: Boolean(row.is_custom),
+    styleConfig: parseJsonOrNull<PromptCard['styleConfig']>(row.style_config),
+    variableDefaults: parseJsonOrNull<Record<string, string>>(row.variable_defaults),
+    isFavorite: favoriteIds.has(row.id),
+  };
+}
+
+// ===== 管理员鉴权 =====
+const SESSION_SECRET =
+  process.env.SESSION_SECRET?.trim() || crypto.randomBytes(32).toString('hex');
+const TOKEN_TTL_MS = 12 * 60 * 60 * 1000; // 12 小时
+
+function hashToken(token: string): string {
+  return crypto.createHash('sha256').update(token).digest('hex');
+}
+
+function generateToken(): string {
+  return crypto.randomBytes(32).toString('base64url');
+}
+
+function hashPasscode(passcode: string): string {
+  const salt = crypto.randomBytes(16).toString('hex');
+  const hash = crypto.scryptSync(passcode, salt, 64).toString('hex');
+  return `${salt}:${hash}`;
+}
+
+function verifyPasscode(passcode: string, stored: string): boolean {
+  const [salt, expectedHash] = stored.split(':');
+  if (!salt || !expectedHash) return false;
+  const actualHash = crypto.scryptSync(passcode, salt, 64);
+  const expected = Buffer.from(expectedHash, 'hex');
+  if (actualHash.length !== expected.length) return false;
+  return crypto.timingSafeEqual(actualHash, expected);
+}
+
+interface AdminMeta {
+  isClaimed: boolean;
+  envOverride: boolean;
+}
+
+function getAdminMeta(): AdminMeta {
+  if (process.env.ADMIN_PASSCODE?.trim()) {
+    return { isClaimed: true, envOverride: true };
+  }
+  const row = db
+    .prepare("SELECT value FROM admin_meta WHERE key = 'passcode_hash'")
+    .get() as { value: string } | undefined;
+  return { isClaimed: Boolean(row?.value), envOverride: false };
+}
+
+function checkPasscode(passcode: string): boolean {
+  const envCode = process.env.ADMIN_PASSCODE?.trim();
+  if (envCode) {
+    const a = Buffer.from(passcode, 'utf8');
+    const b = Buffer.from(envCode, 'utf8');
+    return a.length === b.length && crypto.timingSafeEqual(a, b);
+  }
+  const row = db
+    .prepare("SELECT value FROM admin_meta WHERE key = 'passcode_hash'")
+    .get() as { value: string } | undefined;
+  return row ? verifyPasscode(passcode, row.value) : false;
+}
+
+function issueToken(): string {
+  const token = generateToken();
+  const now = Date.now();
+  db.prepare(
+    'INSERT INTO admin_tokens (token_hash, created_at, expires_at) VALUES (?, ?, ?)'
+  ).run(hashToken(token), now, now + TOKEN_TTL_MS);
+  return token;
+}
+
+function isTokenValid(token: string | null): boolean {
+  if (!token) return false;
+  const row = db
+    .prepare('SELECT expires_at FROM admin_tokens WHERE token_hash = ?')
+    .get(hashToken(token)) as { expires_at: number } | undefined;
+  if (!row) return false;
+  if (row.expires_at <= Date.now()) {
+    db.prepare('DELETE FROM admin_tokens WHERE token_hash = ?').run(hashToken(token));
+    return false;
+  }
+  return true;
+}
+
+function extractToken(req: express.Request): string | null {
+  const header = req.headers.authorization;
+  if (!header?.startsWith('Bearer ')) return null;
+  return header.slice(7).trim() || null;
+}
+
+function requireAdmin(
+  req: express.Request,
+  res: express.Response,
+  next: express.NextFunction
+): void {
+  if (!isTokenValid(extractToken(req))) {
+    res.status(401).json({ error: '需要管理员登录，请先登录后台。' });
+    return;
+  }
+  next();
+}
+
+const app = express();
+app.use(express.json({ limit: '2mb' }));
+
+// 清理过期会话（启动 + 每小时）
+db.prepare('DELETE FROM admin_tokens WHERE expires_at <= ?').run(Date.now());
+setInterval(() => {
+  db.prepare('DELETE FROM admin_tokens WHERE expires_at <= ?').run(Date.now());
+}, 60 * 60 * 1000).unref();
+
+// 后台鉴权状态
+app.get('/api/admin/status', (req, res) => {
+  res.json({
+    ...getAdminMeta(),
+    authenticated: isTokenValid(extractToken(req)),
+  });
+});
+
+// 首次设置管理员口令
+app.post('/api/admin/claim', (req, res) => {
+  const passcode = typeof req.body?.passcode === 'string' ? req.body.passcode.trim() : '';
+  if (passcode.length < 6 || passcode.length > 64) {
+    res.status(400).json({ error: '口令长度需在 6 到 64 个字符之间。' });
+    return;
+  }
+  const meta = getAdminMeta();
+  if (meta.isClaimed) {
+    res.status(409).json({ error: meta.envOverride ? '环境变量已配置口令，无需初始化。' : '口令已初始化，请直接登录。' });
+    return;
+  }
+  db.prepare("INSERT INTO admin_meta (key, value) VALUES ('passcode_hash', ?)").run(
+    hashPasscode(passcode)
+  );
+  res.json({ token: issueToken() });
+});
+
+// 管理员登录
+app.post('/api/admin/login', (req, res) => {
+  const passcode = typeof req.body?.passcode === 'string' ? req.body.passcode.trim() : '';
+  if (!passcode) {
+    res.status(400).json({ error: '请输入管理员口令。' });
+    return;
+  }
+  if (!getAdminMeta().isClaimed) {
+    res.status(409).json({ error: '后台尚未初始化，请先设置管理员口令。' });
+    return;
+  }
+  if (!checkPasscode(passcode)) {
+    res.status(401).json({ error: '管理员口令不正确。' });
+    return;
+  }
+  res.json({ token: issueToken() });
+});
+
+// 管理员登出
+app.post('/api/admin/logout', requireAdmin, (req, res) => {
+  const token = extractToken(req);
+  if (token) db.prepare('DELETE FROM admin_tokens WHERE token_hash = ?').run(hashToken(token));
+  res.json({ ok: true });
+});
+
+// 健康检查
+app.get('/api/health', (_req, res) => {
+  res.json({ ok: true });
+});
+
+// ===== 分类管理 =====
+
+interface CategoryRow {
+  id: string;
+  name: string;
+  sort_order: number;
+  created_at: number;
+}
+
+function categoryUsage(name: string): number {
+  const rows = db.prepare('SELECT categories FROM prompts').all() as { categories: string }[];
+  return rows.filter((row) => (JSON.parse(row.categories) as string[]).includes(name)).length;
+}
+
+function normalizeCategoryName(value: unknown): string {
+  return typeof value === 'string' ? value.trim() : '';
+}
+
+// 读取分类（含使用数量），公开可读
+app.get('/api/categories', (_req, res) => {
+  const rows = db
+    .prepare('SELECT id, name, sort_order, created_at FROM categories ORDER BY sort_order, created_at')
+    .all() as unknown as CategoryRow[];
+  res.json(
+    rows.map((row) => ({
+      id: row.id,
+      name: row.name,
+      sortOrder: row.sort_order,
+      createdAt: row.created_at,
+      usageCount: categoryUsage(row.name),
+    }))
+  );
+});
+
+// 新增分类
+app.post('/api/categories', requireAdmin, (req, res) => {
+  const name = normalizeCategoryName(req.body?.name);
+  if (!name) {
+    res.status(400).json({ error: '分类名称不能为空。' });
+    return;
+  }
+  if (name.length > 20) {
+    res.status(400).json({ error: '分类名称不能超过 20 个字符。' });
+    return;
+  }
+  if (db.prepare('SELECT id FROM categories WHERE name = ?').get(name)) {
+    res.status(409).json({ error: '该分类已存在。' });
+    return;
+  }
+  const maxOrder = (db.prepare('SELECT MAX(sort_order) AS max FROM categories').get() as {
+    max: number | null;
+  }).max ?? -1;
+  const id = `cat-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`;
+  db.prepare('INSERT INTO categories (id, name, sort_order, created_at) VALUES (?, ?, ?, ?)').run(
+    id,
+    name,
+    maxOrder + 1,
+    Date.now()
+  );
+  res.status(201).json({ id, name, sortOrder: maxOrder + 1, usageCount: 0 });
+});
+
+// 重命名分类：同步更新所有卡片上的标签
+app.put('/api/categories/:id', requireAdmin, (req, res) => {
+  const name = normalizeCategoryName(req.body?.name);
+  if (!name) {
+    res.status(400).json({ error: '分类名称不能为空。' });
+    return;
+  }
+  if (name.length > 20) {
+    res.status(400).json({ error: '分类名称不能超过 20 个字符。' });
+    return;
+  }
+  const row = db.prepare('SELECT * FROM categories WHERE id = ?').get(req.params.id) as
+    | CategoryRow
+    | undefined;
+  if (!row) {
+    res.status(404).json({ error: '分类不存在。' });
+    return;
+  }
+  const duplicate = db.prepare('SELECT id FROM categories WHERE name = ? AND id <> ?').get(name, row.id);
+  if (duplicate) {
+    res.status(409).json({ error: '该分类已存在。' });
+    return;
+  }
+  if (row.name === name) {
+    res.json({ ...row, usageCount: categoryUsage(name) });
+    return;
+  }
+  db.prepare('UPDATE categories SET name = ? WHERE id = ?').run(name, row.id);
+  const affected = replaceCategoryInCards(row.name, name);
+  res.json({ ...row, name, usageCount: affected });
+});
+
+// 删除分类：卡片上的该标签替换为「未分类」
+app.delete('/api/categories/:id', requireAdmin, (req, res) => {
+  const row = db.prepare('SELECT * FROM categories WHERE id = ?').get(req.params.id) as
+    | CategoryRow
+    | undefined;
+  if (!row) {
+    res.status(404).json({ error: '分类不存在。' });
+    return;
+  }
+  db.prepare('DELETE FROM categories WHERE id = ?').run(row.id);
+  const affected = replaceCategoryInCards(row.name, UNCATEGORIZED);
+  res.json({ ok: true, affectedCards: affected });
+});
+
+// 读取全部卡片（自定义在前）+ 每张卡的收藏状态
+app.get('/api/prompts', (_req, res) => {
+  const favRows = db.prepare('SELECT id FROM favorites').all() as { id: string }[];
+  const favoriteIds = new Set(favRows.map((r) => r.id));
+
+  const rows = db
+    .prepare('SELECT * FROM prompts ORDER BY is_custom DESC, created_at DESC')
+    .all() as unknown as PromptRow[];
+
+  res.json(rows.map((row) => rowToCard(row, favoriteIds)));
+});
+
+// 卡片字段校验（新建/编辑共用）
+function validatePromptBody(body: CreatePromptPayload): string | null {
+  const required: (keyof CreatePromptPayload)[] = [
+    'title',
+    'coverQuote',
+    'promptContent',
+  ];
+  for (const field of required) {
+    if (typeof body[field] !== 'string' || !(body[field] as string).trim()) {
+      return `字段 ${field} 不能为空`;
+    }
+  }
+  return null;
+}
+
+// 新建卡片
+app.post('/api/prompts', (req, res) => {
+  const body = req.body as CreatePromptPayload;
+  const invalid = validatePromptBody(body);
+  if (invalid) {
+    res.status(400).json({ error: invalid });
+    return;
+  }
+
+  const id = `custom-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
+  const createdAt = Date.now();
+
+  db.prepare(`
+    INSERT INTO prompts
+      (id, title, description, cover_quote, highlight_text, prompt_content,
+       categories, style_id, height_preset, created_at, updated_at, is_visible, is_custom,
+       style_config, variable_defaults)
+    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1, ?, ?)
+  `).run(
+    id,
+    body.title.trim(),
+    body.description?.trim() ?? '',
+    body.coverQuote.trim(),
+    body.highlightText?.trim() || null,
+    body.promptContent.trim(),
+    JSON.stringify(body.categories ?? []),
+    body.styleId ?? 'lemon-note',
+    body.heightPreset ?? 'standard',
+    createdAt,
+    createdAt,
+    body.isVisible === false ? 0 : 1,
+    body.styleConfig ? JSON.stringify(body.styleConfig) : null,
+    body.variableDefaults && Object.keys(body.variableDefaults).length
+      ? JSON.stringify(body.variableDefaults)
+      : null
+  );
+
+  const row = db.prepare('SELECT * FROM prompts WHERE id = ?').get(id) as unknown as PromptRow;
+  res.status(201).json(rowToCard(row, new Set()));
+});
+
+// 编辑卡片（管理后台用）
+app.put('/api/prompts/:id', requireAdmin, (req, res) => {
+  const { id } = req.params;
+  const body = req.body as CreatePromptPayload;
+  const invalid = validatePromptBody(body);
+  if (invalid) {
+    res.status(400).json({ error: invalid });
+    return;
+  }
+
+  const exists = db.prepare('SELECT id FROM prompts WHERE id = ?').get(id);
+  if (!exists) {
+    res.status(404).json({ error: '卡片不存在' });
+    return;
+  }
+
+  db.prepare(`
+    UPDATE prompts SET
+      title = ?, description = ?, cover_quote = ?, highlight_text = ?,
+      prompt_content = ?, categories = ?, style_id = ?, height_preset = ?,
+      style_config = ?, variable_defaults = ?, updated_at = ?
+    WHERE id = ?
+  `).run(
+    body.title.trim(),
+    body.description?.trim() ?? '',
+    body.coverQuote.trim(),
+    body.highlightText?.trim() || null,
+    body.promptContent.trim(),
+    JSON.stringify(body.categories ?? []),
+    body.styleId ?? 'lemon-note',
+    body.heightPreset ?? 'standard',
+    body.styleConfig ? JSON.stringify(body.styleConfig) : null,
+    body.variableDefaults && Object.keys(body.variableDefaults).length
+      ? JSON.stringify(body.variableDefaults)
+      : null,
+    Date.now(),
+    id
+  );
+
+  const row = db.prepare('SELECT * FROM prompts WHERE id = ?').get(id) as unknown as PromptRow;
+  const favIds = new Set(
+    (db.prepare('SELECT id FROM favorites').all() as { id: string }[]).map((r) => r.id)
+  );
+  res.json(rowToCard(row, favIds));
+});
+
+// 删除卡片（含其收藏记录）：内置卡片仅管理员可删，用户只能删除自己创建的卡片
+app.delete('/api/prompts/:id', (req, res) => {
+  const { id } = req.params;
+  const row = db.prepare('SELECT is_custom FROM prompts WHERE id = ?').get(id) as
+    | { is_custom: number }
+    | undefined;
+  if (!row) {
+    res.status(404).json({ error: '卡片不存在' });
+    return;
+  }
+  const isAdmin = isTokenValid(extractToken(req));
+  if (!row.is_custom && !isAdmin) {
+    res.status(403).json({ error: '仅管理员可删除内置卡片' });
+    return;
+  }
+  db.prepare('DELETE FROM favorites WHERE id = ?').run(id);
+  db.prepare('DELETE FROM prompts WHERE id = ?').run(id);
+  res.json({ ok: true });
+});
+
+// 切换单张卡片在前台的显示状态
+app.patch('/api/prompts/:id/visibility', requireAdmin, (req, res) => {
+  const { id } = req.params;
+  const visible = (req.body as { visible?: unknown })?.visible;
+  if (typeof visible !== 'boolean') {
+    res.status(400).json({ error: 'visible 必须为布尔值' });
+    return;
+  }
+  const exists = db.prepare('SELECT id FROM prompts WHERE id = ?').get(id);
+  if (!exists) {
+    res.status(404).json({ error: '卡片不存在' });
+    return;
+  }
+  db.prepare('UPDATE prompts SET is_visible = ?, updated_at = ? WHERE id = ?').run(
+    visible ? 1 : 0,
+    Date.now(),
+    id
+  );
+  const row = db.prepare('SELECT * FROM prompts WHERE id = ?').get(id) as unknown as PromptRow;
+  const favIds = new Set(
+    (db.prepare('SELECT id FROM favorites').all() as { id: string }[]).map((r) => r.id)
+  );
+  res.json(rowToCard(row, favIds));
+});
+
+// 批量编辑：标签增删 / 显隐 / 删除
+app.post('/api/prompts/bulk', requireAdmin, (req, res) => {
+  const { ids, action, value } = req.body as {
+    ids?: unknown;
+    action?: unknown;
+    value?: unknown;
+  };
+  if (!Array.isArray(ids) || ids.length === 0 || !ids.every((id) => typeof id === 'string')) {
+    res.status(400).json({ error: 'ids 必须为非空字符串数组' });
+    return;
+  }
+  const now = Date.now();
+  const idList = ids as string[];
+
+  if (action === 'addCategories' || action === 'removeCategories') {
+    if (!Array.isArray(value) || !value.every((v) => typeof v === 'string')) {
+      res.status(400).json({ error: 'value 必须为字符串数组' });
+      return;
+    }
+    const target = value as string[];
+    const select = db.prepare('SELECT id, categories FROM prompts WHERE id = ?');
+    const update = db.prepare('UPDATE prompts SET categories = ?, updated_at = ? WHERE id = ?');
+    let affected = 0;
+    for (const id of idList) {
+      const row = select.get(id) as { id: string; categories: string } | undefined;
+      if (!row) continue;
+      const cats = JSON.parse(row.categories) as string[];
+      const next =
+        action === 'addCategories'
+          ? Array.from(new Set([...cats, ...target]))
+          : cats.filter((c) => !target.includes(c));
+      update.run(JSON.stringify(next), now, id);
+      affected += 1;
+    }
+    res.json({ ok: true, affected });
+    return;
+  }
+
+  if (action === 'setVisible') {
+    if (typeof value !== 'boolean') {
+      res.status(400).json({ error: 'value 必须为布尔值' });
+      return;
+    }
+    const update = db.prepare('UPDATE prompts SET is_visible = ?, updated_at = ? WHERE id = ?');
+    let affected = 0;
+    for (const id of idList) {
+      const result = update.run(value ? 1 : 0, now, id);
+      affected += Number(result.changes);
+    }
+    res.json({ ok: true, affected });
+    return;
+  }
+
+  if (action === 'delete') {
+    const deleteFav = db.prepare('DELETE FROM favorites WHERE id = ?');
+    const deletePrompt = db.prepare('DELETE FROM prompts WHERE id = ?');
+    let affected = 0;
+    for (const id of idList) {
+      deleteFav.run(id);
+      affected += Number(deletePrompt.run(id).changes);
+    }
+    res.json({ ok: true, affected });
+    return;
+  }
+
+  res.status(400).json({ error: '不支持的 action' });
+});
+
+// 读取收藏 id 列表
+app.get('/api/favorites', (_req, res) => {
+  const rows = db
+    .prepare('SELECT id FROM favorites ORDER BY created_at DESC')
+    .all() as { id: string }[];
+  res.json(rows.map((r) => r.id));
+});
+
+// 添加收藏（幂等）
+app.post('/api/favorites/:id', (req, res) => {
+  const { id } = req.params;
+  const exists = db.prepare('SELECT id FROM prompts WHERE id = ?').get(id);
+  if (!exists) {
+    res.status(404).json({ error: '卡片不存在' });
+    return;
+  }
+  db.prepare(`
+    INSERT OR IGNORE INTO favorites (id, created_at) VALUES (?, ?)
+  `).run(id, Date.now());
+  res.json({ ok: true });
+});
+
+// 取消收藏
+app.delete('/api/favorites/:id', (req, res) => {
+  db.prepare('DELETE FROM favorites WHERE id = ?').run(req.params.id);
+  res.json({ ok: true });
+});
+
+app.listen(PORT, () => {
+  console.log(`[api] Prompt Note API running at http://localhost:${PORT}`);
+});
