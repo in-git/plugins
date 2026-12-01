@@ -47,7 +47,7 @@
   :focus-visible { outline: 2px solid var(--qr-blue); outline-offset: 2px; }
 
   .qr-panel {
-    position: absolute;
+    position: fixed;
     width: 264px;
     max-width: calc(100vw - 24px);
     display: flex;
