@@ -1,0 +1,1163 @@
+<!doctype html>
+<html lang="zh-CN" class="dark">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>文龙二维码助手 — 右键一键生成二维码</title>
+    <meta
+      name="description"
+      content="文龙二维码助手：在任意网页右键，把当前页面、选中文字、链接或图片一键生成二维码。面板出现在最后一次点击的位置，支持配色与纠错等级自定义，样式完全隔离，不修改网页。"
+    />
+    <meta
+      name="keywords"
+      content="二维码生成,右键二维码,网页二维码,链接转二维码,图片生成二维码,Edge扩展,Chrome扩展,二维码助手"
+    />
+    <meta name="author" content="吴文龙" />
+    <meta name="robots" content="index,follow" />
+    <meta name="theme-color" content="#06070A" />
+    <link rel="icon" type="image/png" href="assets/icon128.png" />
+    <link rel="apple-touch-icon" href="assets/icon128.png" />
+    <meta property="og:type" content="website" />
+    <meta property="og:locale" content="zh_CN" />
+    <meta property="og:site_name" content="文龙二维码助手" />
+    <meta property="og:title" content="文龙二维码助手 — 右键一键生成二维码" />
+    <meta
+      property="og:description"
+      content="在任意网页右键，把当前页面、选中文字、链接或图片一键生成二维码。面板出现在最后一次点击的位置，样式完全隔离。"
+    />
+    <meta property="og:image" content="assets/images/hero.jpg" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta name="twitter:title" content="文龙二维码助手 — 右键一键生成二维码" />
+    <meta
+      name="twitter:description"
+      content="在任意网页右键，把当前页面、选中文字、链接或图片一键生成二维码，无需打开第三方网站。"
+    />
+    <meta name="twitter:image" content="assets/images/hero.jpg" />
+    <script type="application/ld+json">
+      {
+        "@context": "https://schema.org",
+        "@type": "SoftwareApplication",
+        "name": "文龙二维码助手",
+        "description": "在任意网页右键，生成当前页面、选中文字、链接或图片的二维码，面板可拖拽且样式隔离。",
+        "applicationCategory": "BrowserApplication",
+        "operatingSystem": "Windows, macOS, Linux, ChromeOS",
+        "softwareVersion": "1.0.25",
+        "inLanguage": "zh-CN",
+        "offers": { "@type": "Offer", "price": "0", "priceCurrency": "CNY" },
+        "author": {
+          "@type": "Person",
+          "name": "吴文龙",
+          "url": "https://space.bilibili.com/3706965849016893"
+        },
+        "sameAs": [
+          "https://github.com/in-git/plugins/tree/master/qr-code-extension"
+        ]
+      }
+    </script>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&family=Noto+Sans+SC:wght@400;500;600;700&display=swap"
+      rel="stylesheet"
+    />
+    <script>
+      (function () {
+        try {
+          var stored = window.localStorage.getItem('gridline-theme-v2');
+          if (stored === 'light') {
+            document.documentElement.classList.remove('dark');
+          } else {
+            document.documentElement.classList.add('dark');
+          }
+        } catch (e) {}
+      })();
+    </script>
+    <style id="app-css">/*! tailwindcss v4.3.3 | MIT License | https://tailwindcss.com */
+@layer properties{@supports (((-webkit-hyphens:none)) and (not (margin-trim:inline))) or ((-moz-orient:inline) and (not (color:rgb(from red r g b)))){*,:before,:after,::backdrop{--tw-translate-x:0;--tw-translate-y:0;--tw-translate-z:0;--tw-rotate-x:initial;--tw-rotate-y:initial;--tw-rotate-z:initial;--tw-skew-x:initial;--tw-skew-y:initial;--tw-space-y-reverse:0;--tw-divide-y-reverse:0;--tw-border-style:solid;--tw-gradient-position:initial;--tw-gradient-from:#0000;--tw-gradient-via:#0000;--tw-gradient-to:#0000;--tw-gradient-stops:initial;--tw-gradient-via-stops:initial;--tw-gradient-from-position:0%;--tw-gradient-via-position:50%;--tw-gradient-to-position:100%;--tw-leading:initial;--tw-font-weight:initial;--tw-tracking:initial;--tw-ordinal:initial;--tw-slashed-zero:initial;--tw-numeric-figure:initial;--tw-numeric-spacing:initial;--tw-numeric-fraction:initial;--tw-shadow:0 0 #0000;--tw-shadow-color:initial;--tw-shadow-alpha:100%;--tw-inset-shadow:0 0 #0000;--tw-inset-shadow-color:initial;--tw-inset-shadow-alpha:100%;--tw-ring-color:initial;--tw-ring-shadow:0 0 #0000;--tw-inset-ring-color:initial;--tw-inset-ring-shadow:0 0 #0000;--tw-ring-inset:initial;--tw-ring-offset-width:0px;--tw-ring-offset-color:#fff;--tw-ring-offset-shadow:0 0 #0000;--tw-backdrop-blur:initial;--tw-backdrop-brightness:initial;--tw-backdrop-contrast:initial;--tw-backdrop-grayscale:initial;--tw-backdrop-hue-rotate:initial;--tw-backdrop-invert:initial;--tw-backdrop-opacity:initial;--tw-backdrop-saturate:initial;--tw-backdrop-sepia:initial;--tw-duration:initial;--tw-outline-style:solid;--tw-divide-x-reverse:0}}}@layer theme{:root,:host{--font-sans:"Inter", "Noto Sans SC", -apple-system, BlinkMacSystemFont, "PingFang SC", "Microsoft YaHei", sans-serif;--font-mono:"JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;--color-emerald-300:oklch(84.5% .143 164.978);--color-emerald-500:oklch(69.6% .17 162.48);--color-emerald-700:oklch(50.8% .118 165.612);--color-rose-500:oklch(64.5% .246 16.439);--color-slate-50:oklch(98.4% .003 247.858);--color-slate-100:oklch(96.8% .007 247.896);--color-slate-200:oklch(92.9% .013 255.508);--color-slate-300:oklch(86.9% .022 252.894);--color-slate-400:oklch(70.4% .04 256.788);--color-slate-500:oklch(55.4% .046 257.417);--color-slate-600:oklch(44.6% .043 257.281);--color-slate-700:oklch(37.2% .044 257.287);--color-slate-800:oklch(27.9% .041 260.031);--color-slate-900:oklch(20.8% .042 265.755);--color-slate-950:oklch(12.9% .042 264.695);--color-black:#000;--color-white:#fff;--spacing:.25rem;--container-md:28rem;--container-xl:36rem;--container-2xl:42rem;--container-3xl:48rem;--container-5xl:64rem;--container-6xl:72rem;--text-xs:.75rem;--text-xs--line-height:calc(1 / .75);--text-sm:.875rem;--text-sm--line-height:calc(1.25 / .875);--text-base:1rem;--text-base--line-height:calc(1.5 / 1);--text-lg:1.125rem;--text-lg--line-height:calc(1.75 / 1.125);--text-xl:1.25rem;--text-xl--line-height:calc(1.75 / 1.25);--text-2xl:1.5rem;--text-2xl--line-height:calc(2 / 1.5);--text-3xl:1.875rem;--text-3xl--line-height:calc(2.25 / 1.875);--text-4xl:2.25rem;--text-4xl--line-height:calc(2.5 / 2.25);--text-5xl:3rem;--text-5xl--line-height:1;--text-6xl:3.75rem;--text-6xl--line-height:1;--font-weight-medium:500;--font-weight-semibold:600;--tracking-tight:-.025em;--leading-relaxed:1.625;--radius-lg:.5rem;--radius-xl:.75rem;--blur-sm:8px;--blur-md:12px;--default-transition-duration:.15s;--default-transition-timing-function:cubic-bezier(.4, 0, .2, 1);--default-font-family:var(--font-sans);--default-mono-font-family:var(--font-mono)}}@layer base{*,:after,:before,::backdrop{box-sizing:border-box;border:0 solid;margin:0;padding:0}::file-selector-button{box-sizing:border-box;border:0 solid;margin:0;padding:0}html,:host{-webkit-text-size-adjust:100%;tab-size:4;line-height:1.5;font-family:var(--default-font-family,-apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", "Noto Sans", Arial, sans-serif, "Apple Color Emoji", "Segoe UI Emoji", "Segoe UI Symbol", "Noto Color Emoji");font-feature-settings:var(--default-font-feature-settings,normal);font-variation-settings:var(--default-font-variation-settings,normal);-webkit-tap-highlight-color:transparent}hr{height:0;color:inherit;border-top-width:1px}abbr:where([title]){-webkit-text-decoration:underline dotted;text-decoration:underline dotted}h1,h2,h3,h4,h5,h6{font-size:inherit;font-weight:inherit}a{color:inherit;-webkit-text-decoration:inherit;-webkit-text-decoration:inherit;-webkit-text-decoration:inherit;text-decoration:inherit}b,strong{font-weight:bolder}code,kbd,samp,pre{font-family:var(--default-mono-font-family,ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", "Courier New", monospace);font-feature-settings:var(--default-mono-font-feature-settings,normal);font-variation-settings:var(--default-mono-font-variation-settings,normal);font-size:1em}small{font-size:80%}sub,sup{vertical-align:baseline;font-size:75%;line-height:0;position:relative}sub{bottom:-.25em}sup{top:-.5em}table{text-indent:0;border-color:inherit;border-collapse:collapse}:-moz-focusring:where(:not(iframe)){outline:auto}progress{vertical-align:baseline}summary{display:list-item}ol,ul,menu{list-style:none}img,svg,video,canvas,audio,iframe,embed,object{vertical-align:middle;display:block}img,video{max-width:100%;height:auto}button,input,select,optgroup,textarea{font:inherit;font-feature-settings:inherit;font-variation-settings:inherit;letter-spacing:inherit;color:inherit;opacity:1;background-color:#0000;border-radius:0}::file-selector-button{font:inherit;font-feature-settings:inherit;font-variation-settings:inherit;letter-spacing:inherit;color:inherit;opacity:1;background-color:#0000;border-radius:0}:where(select:is([multiple],[size])) optgroup{font-weight:bolder}:where(select:is([multiple],[size])) optgroup option{padding-inline-start:20px}::file-selector-button{margin-inline-end:4px}::placeholder{opacity:1}@supports (not ((-webkit-appearance:-apple-pay-button))) or (contain-intrinsic-size:1px){::placeholder{color:currentColor}@supports (color:color-mix(in lab, red, red)){::placeholder{color:color-mix(in oklab, currentcolor 50%, transparent)}}}textarea{resize:vertical}::-webkit-search-decoration{-webkit-appearance:none}::-webkit-date-and-time-value{min-height:1lh;text-align:inherit}::-webkit-datetime-edit{display:inline-flex}::-webkit-datetime-edit-fields-wrapper{padding:0}::-webkit-datetime-edit{padding-block:0}::-webkit-datetime-edit-year-field{padding-block:0}::-webkit-datetime-edit-month-field{padding-block:0}::-webkit-datetime-edit-day-field{padding-block:0}::-webkit-datetime-edit-hour-field{padding-block:0}::-webkit-datetime-edit-minute-field{padding-block:0}::-webkit-datetime-edit-second-field{padding-block:0}::-webkit-datetime-edit-millisecond-field{padding-block:0}::-webkit-datetime-edit-meridiem-field{padding-block:0}::-webkit-calendar-picker-indicator{line-height:1}:-moz-ui-invalid{box-shadow:none}button,input:where([type=button],[type=reset],[type=submit]){appearance:button}::file-selector-button{appearance:button}::-webkit-inner-spin-button{height:auto}::-webkit-outer-spin-button{height:auto}[hidden]:where(:not([hidden=until-found])){display:none!important}html{font-family:var(--font-sans);scroll-behavior:smooth}.tabular-nums{font-variant-numeric:tabular-nums}}@layer components;@layer utilities{.pointer-events-auto{pointer-events:auto}.pointer-events-none{pointer-events:none}.absolute{position:absolute}.fixed{position:fixed}.relative{position:relative}.inset-0{inset:0}.top-0{top:0}.top-1{top:var(--spacing)}.top-1\/2{top:50%}.top-4{top:calc(var(--spacing) * 4)}.right-0{right:0}.right-4{right:calc(var(--spacing) * 4)}.right-6{right:calc(var(--spacing) * 6)}.bottom-0{bottom:0}.left-0{left:0}.left-4{left:calc(var(--spacing) * 4)}.z-10{z-index:10}.z-40{z-index:40}.z-50{z-index:50}.mx-auto{margin-inline:auto}.mt-0{margin-top:0}.mt-1{margin-top:var(--spacing)}.mt-2{margin-top:calc(var(--spacing) * 2)}.mt-3{margin-top:calc(var(--spacing) * 3)}.mt-5{margin-top:calc(var(--spacing) * 5)}.line-clamp-1{-webkit-line-clamp:1;-webkit-box-orient:vertical;display:-webkit-box;overflow:hidden}.block{display:block}.flex{display:flex}.grid{display:grid}.hidden{display:none}.inline-flex{display:inline-flex}.table{display:table}.aspect-\[16\/8\.2\]{aspect-ratio:16/8.2}.h-1{height:var(--spacing)}.h-2{height:calc(var(--spacing) * 2)}.h-2\.5{height:calc(var(--spacing) * 2.5)}.h-3{height:calc(var(--spacing) * 3)}.h-3\.5{height:calc(var(--spacing) * 3.5)}.h-4{height:calc(var(--spacing) * 4)}.h-8{height:calc(var(--spacing) * 8)}.h-9{height:calc(var(--spacing) * 9)}.h-10{height:calc(var(--spacing) * 10)}.h-11{height:calc(var(--spacing) * 11)}.h-16{height:calc(var(--spacing) * 16)}.h-full{height:100%}.min-h-\[280px\]{min-height:280px}.min-h-\[600px\]{min-height:600px}.min-h-\[640px\]{min-height:640px}.min-h-screen{min-height:100vh}.w-2{width:calc(var(--spacing) * 2)}.w-2\.5{width:calc(var(--spacing) * 2.5)}.w-3{width:calc(var(--spacing) * 3)}.w-3\.5{width:calc(var(--spacing) * 3.5)}.w-4{width:calc(var(--spacing) * 4)}.w-8{width:calc(var(--spacing) * 8)}.w-9{width:calc(var(--spacing) * 9)}.w-full{width:100%}.max-w-2xl{max-width:var(--container-2xl)}.max-w-3xl{max-width:var(--container-3xl)}.max-w-5xl{max-width:var(--container-5xl)}.max-w-6xl{max-width:var(--container-6xl)}.max-w-md{max-width:var(--container-md)}.max-w-xl{max-width:var(--container-xl)}.flex-1{flex:1}.shrink-0{flex-shrink:0}.-translate-y-1{--tw-translate-y:calc(var(--spacing) * -1);translate:var(--tw-translate-x) var(--tw-translate-y)}.-translate-y-1\/2{--tw-translate-y:calc(calc(1 / 2 * 100%) * -1);translate:var(--tw-translate-x) var(--tw-translate-y)}.scale-\[1\.01\]{scale:1.01}.transform{transform:var(--tw-rotate-x,) var(--tw-rotate-y,) var(--tw-rotate-z,) var(--tw-skew-x,) var(--tw-skew-y,)}.cursor-pointer{cursor:pointer}.resize{resize:both}.list-none{list-style-type:none}.grid-cols-1{grid-template-columns:repeat(1,minmax(0,1fr))}.grid-cols-2{grid-template-columns:repeat(2,minmax(0,1fr))}.flex-col{flex-direction:column}.flex-wrap{flex-wrap:wrap}.items-center{align-items:center}.items-end{align-items:flex-end}.items-start{align-items:flex-start}.items-stretch{align-items:stretch}.justify-between{justify-content:space-between}.justify-center{justify-content:center}.justify-end{justify-content:flex-end}.gap-1{gap:var(--spacing)}.gap-1\.5{gap:calc(var(--spacing) * 1.5)}.gap-2{gap:calc(var(--spacing) * 2)}.gap-2\.5{gap:calc(var(--spacing) * 2.5)}.gap-3{gap:calc(var(--spacing) * 3)}.gap-3\.5{gap:calc(var(--spacing) * 3.5)}.gap-4{gap:calc(var(--spacing) * 4)}.gap-6{gap:calc(var(--spacing) * 6)}.gap-7{gap:calc(var(--spacing) * 7)}.gap-8{gap:calc(var(--spacing) * 8)}:where(.space-y-1>:not(:last-child)){--tw-space-y-reverse:0;margin-block-start:calc(var(--spacing) * var(--tw-space-y-reverse));margin-block-end:calc(var(--spacing) * calc(1 - var(--tw-space-y-reverse)))}:where(.space-y-1\.5>:not(:last-child)){--tw-space-y-reverse:0;margin-block-start:calc(calc(var(--spacing) * 1.5) * var(--tw-space-y-reverse));margin-block-end:calc(calc(var(--spacing) * 1.5) * calc(1 - var(--tw-space-y-reverse)))}:where(.space-y-3>:not(:last-child)){--tw-space-y-reverse:0;margin-block-start:calc(calc(var(--spacing) * 3) * var(--tw-space-y-reverse));margin-block-end:calc(calc(var(--spacing) * 3) * calc(1 - var(--tw-space-y-reverse)))}:where(.space-y-4>:not(:last-child)){--tw-space-y-reverse:0;margin-block-start:calc(calc(var(--spacing) * 4) * var(--tw-space-y-reverse));margin-block-end:calc(calc(var(--spacing) * 4) * calc(1 - var(--tw-space-y-reverse)))}:where(.space-y-5>:not(:last-child)){--tw-space-y-reverse:0;margin-block-start:calc(calc(var(--spacing) * 5) * var(--tw-space-y-reverse));margin-block-end:calc(calc(var(--spacing) * 5) * calc(1 - var(--tw-space-y-reverse)))}:where(.space-y-6>:not(:last-child)){--tw-space-y-reverse:0;margin-block-start:calc(calc(var(--spacing) * 6) * var(--tw-space-y-reverse));margin-block-end:calc(calc(var(--spacing) * 6) * calc(1 - var(--tw-space-y-reverse)))}:where(.space-y-7>:not(:last-child)){--tw-space-y-reverse:0;margin-block-start:calc(calc(var(--spacing) * 7) * var(--tw-space-y-reverse));margin-block-end:calc(calc(var(--spacing) * 7) * calc(1 - var(--tw-space-y-reverse)))}:where(.space-y-8>:not(:last-child)){--tw-space-y-reverse:0;margin-block-start:calc(calc(var(--spacing) * 8) * var(--tw-space-y-reverse));margin-block-end:calc(calc(var(--spacing) * 8) * calc(1 - var(--tw-space-y-reverse)))}:where(.space-y-10>:not(:last-child)){--tw-space-y-reverse:0;margin-block-start:calc(calc(var(--spacing) * 10) * var(--tw-space-y-reverse));margin-block-end:calc(calc(var(--spacing) * 10) * calc(1 - var(--tw-space-y-reverse)))}:where(.divide-y>:not(:last-child)){--tw-divide-y-reverse:0;border-bottom-style:var(--tw-border-style);border-top-style:var(--tw-border-style);border-top-width:calc(1px * var(--tw-divide-y-reverse));border-bottom-width:calc(1px * calc(1 - var(--tw-divide-y-reverse)))}:where(.divide-slate-200>:not(:last-child)){border-color:var(--color-slate-200)}:where(.divide-white>:not(:last-child)){border-color:var(--color-white)}:where(.divide-white\/10>:not(:last-child)){border-color:#ffffff1a}@supports (color:color-mix(in lab, red, red)){:where(.divide-white\/10>:not(:last-child)){border-color:color-mix(in oklab, var(--color-white) 10%, transparent)}}.overflow-hidden{overflow:hidden}.rounded-full{border-radius:3.40282e38px}.rounded-lg{border-radius:var(--radius-lg)}.rounded-xl{border-radius:var(--radius-xl)}.border{border-style:var(--tw-border-style);border-width:1px}.border-y{border-block-style:var(--tw-border-style);border-block-width:1px}.border-t{border-top-style:var(--tw-border-style);border-top-width:1px}.border-b{border-bottom-style:var(--tw-border-style);border-bottom-width:1px}.border-b-2{border-bottom-style:var(--tw-border-style);border-bottom-width:2px}.border-\[\#165DFF\]{border-color:#165dff}.border-emerald-500{border-color:var(--color-emerald-500)}.border-slate-200{border-color:var(--color-slate-200)}.border-slate-200\/80{border-color:#e2e8f0cc}@supports (color:color-mix(in lab, red, red)){.border-slate-200\/80{border-color:color-mix(in oklab, var(--color-slate-200) 80%, transparent)}}.border-transparent{border-color:#0000}.border-white{border-color:var(--color-white)}.border-white\/10{border-color:#ffffff1a}@supports (color:color-mix(in lab, red, red)){.border-white\/10{border-color:color-mix(in oklab, var(--color-white) 10%, transparent)}}.border-white\/15{border-color:#ffffff26}@supports (color:color-mix(in lab, red, red)){.border-white\/15{border-color:color-mix(in oklab, var(--color-white) 15%, transparent)}}.bg-\[\#0A0C12\]{background-color:#0a0c12}.bg-\[\#0B0D12\]{background-color:#0b0d12}.bg-\[\#165DFF\]{background-color:#165dff}.bg-\[\#165DFF\]\/12{background-color:oklab(54.9404% -.0301409 -.247179/.12)}.bg-\[\#06070A\]{background-color:#06070a}.bg-\[\#07090E\]{background-color:#07090e}.bg-black{background-color:var(--color-black)}.bg-emerald-500{background-color:var(--color-emerald-500)}.bg-slate-50{background-color:var(--color-slate-50)}.bg-slate-300{background-color:var(--color-slate-300)}.bg-white{background-color:var(--color-white)}.bg-white\/10{background-color:#ffffff1a}@supports (color:color-mix(in lab, red, red)){.bg-white\/10{background-color:color-mix(in oklab, var(--color-white) 10%, transparent)}}.bg-white\/85{background-color:#ffffffd9}@supports (color:color-mix(in lab, red, red)){.bg-white\/85{background-color:color-mix(in oklab, var(--color-white) 85%, transparent)}}.bg-gradient-to-r{--tw-gradient-position:to right in oklab;background-image:linear-gradient(var(--tw-gradient-stops))}.bg-gradient-to-t{--tw-gradient-position:to top in oklab;background-image:linear-gradient(var(--tw-gradient-stops))}.bg-\[radial-gradient\(ellipse_at_center\,rgba\(22\,93\,255\,0\.10\)\,transparent_60\%\)\]{background-image:radial-gradient(#165dff1a,#0000 60%)}.from-\[\#06070A\]{--tw-gradient-from:#06070a;--tw-gradient-stops:var(--tw-gradient-via-stops,var(--tw-gradient-position), var(--tw-gradient-from) var(--tw-gradient-from-position), var(--tw-gradient-to) var(--tw-gradient-to-position))}.from-\[\#06070A\]\/95{--tw-gradient-from:oklab(12.8713% -.000197522 -.00776316/.95);--tw-gradient-stops:var(--tw-gradient-via-stops,var(--tw-gradient-position), var(--tw-gradient-from) var(--tw-gradient-from-position), var(--tw-gradient-to) var(--tw-gradient-to-position))}.via-\[\#06070A\]\/55{--tw-gradient-via:oklab(12.8713% -.000197522 -.00776316/.55);--tw-gradient-via-stops:var(--tw-gradient-position), var(--tw-gradient-from) var(--tw-gradient-from-position), var(--tw-gradient-via) var(--tw-gradient-via-position), var(--tw-gradient-to) var(--tw-gradient-to-position);--tw-gradient-stops:var(--tw-gradient-via-stops)}.via-\[\#06070A\]\/65{--tw-gradient-via:oklab(12.8713% -.000197522 -.00776316/.65);--tw-gradient-via-stops:var(--tw-gradient-position), var(--tw-gradient-from) var(--tw-gradient-from-position), var(--tw-gradient-via) var(--tw-gradient-via-position), var(--tw-gradient-to) var(--tw-gradient-to-position);--tw-gradient-stops:var(--tw-gradient-via-stops)}.via-\[\#06070A\]\/80{--tw-gradient-via:oklab(12.8713% -.000197522 -.00776316/.8);--tw-gradient-via-stops:var(--tw-gradient-position), var(--tw-gradient-from) var(--tw-gradient-from-position), var(--tw-gradient-via) var(--tw-gradient-via-position), var(--tw-gradient-to) var(--tw-gradient-to-position);--tw-gradient-stops:var(--tw-gradient-via-stops)}.to-\[\#06070A\]\/30{--tw-gradient-to:oklab(12.8713% -.000197522 -.00776316/.3);--tw-gradient-stops:var(--tw-gradient-via-stops,var(--tw-gradient-position), var(--tw-gradient-from) var(--tw-gradient-from-position), var(--tw-gradient-to) var(--tw-gradient-to-position))}.to-\[\#06070A\]\/75{--tw-gradient-to:oklab(12.8713% -.000197522 -.00776316/.75);--tw-gradient-stops:var(--tw-gradient-via-stops,var(--tw-gradient-position), var(--tw-gradient-from) var(--tw-gradient-from-position), var(--tw-gradient-to) var(--tw-gradient-to-position))}.to-\[\#06070A\]\/80{--tw-gradient-to:oklab(12.8713% -.000197522 -.00776316/.8);--tw-gradient-stops:var(--tw-gradient-via-stops,var(--tw-gradient-position), var(--tw-gradient-from) var(--tw-gradient-from-position), var(--tw-gradient-to) var(--tw-gradient-to-position))}.to-transparent{--tw-gradient-to:transparent;--tw-gradient-stops:var(--tw-gradient-via-stops,var(--tw-gradient-position), var(--tw-gradient-from) var(--tw-gradient-from-position), var(--tw-gradient-to) var(--tw-gradient-to-position))}.object-cover{object-fit:cover}.p-4{padding:calc(var(--spacing) * 4)}.p-6{padding:calc(var(--spacing) * 6)}.px-3{padding-inline:calc(var(--spacing) * 3)}.px-3\.5{padding-inline:calc(var(--spacing) * 3.5)}.px-4{padding-inline:calc(var(--spacing) * 4)}.px-5{padding-inline:calc(var(--spacing) * 5)}.px-6{padding-inline:calc(var(--spacing) * 6)}.py-0{padding-block:0}.py-0\.5{padding-block:calc(var(--spacing) * .5)}.py-1{padding-block:var(--spacing)}.py-2{padding-block:calc(var(--spacing) * 2)}.py-2\.5{padding-block:calc(var(--spacing) * 2.5)}.py-3{padding-block:calc(var(--spacing) * 3)}.py-3\.5{padding-block:calc(var(--spacing) * 3.5)}.py-4{padding-block:calc(var(--spacing) * 4)}.py-5{padding-block:calc(var(--spacing) * 5)}.py-6{padding-block:calc(var(--spacing) * 6)}.py-16{padding-block:calc(var(--spacing) * 16)}.py-20{padding-block:calc(var(--spacing) * 20)}.pt-1{padding-top:var(--spacing)}.pt-2{padding-top:calc(var(--spacing) * 2)}.pt-6{padding-top:calc(var(--spacing) * 6)}.pt-20{padding-top:calc(var(--spacing) * 20)}.pt-24{padding-top:calc(var(--spacing) * 24)}.pb-4{padding-bottom:calc(var(--spacing) * 4)}.pb-8{padding-bottom:calc(var(--spacing) * 8)}.pb-16{padding-bottom:calc(var(--spacing) * 16)}.text-center{text-align:center}.text-left{text-align:left}.font-mono{font-family:var(--font-mono)}.text-2xl{font-size:var(--text-2xl);line-height:var(--tw-leading,var(--text-2xl--line-height))}.text-3xl{font-size:var(--text-3xl);line-height:var(--tw-leading,var(--text-3xl--line-height))}.text-4xl{font-size:var(--text-4xl);line-height:var(--tw-leading,var(--text-4xl--line-height))}.text-base{font-size:var(--text-base);line-height:var(--tw-leading,var(--text-base--line-height))}.text-lg{font-size:var(--text-lg);line-height:var(--tw-leading,var(--text-lg--line-height))}.text-sm{font-size:var(--text-sm);line-height:var(--tw-leading,var(--text-sm--line-height))}.text-xl{font-size:var(--text-xl);line-height:var(--tw-leading,var(--text-xl--line-height))}.text-xs{font-size:var(--text-xs);line-height:var(--tw-leading,var(--text-xs--line-height))}.leading-\[1\.12\]{--tw-leading:1.12;line-height:1.12}.leading-\[1\.15\]{--tw-leading:1.15;line-height:1.15}.leading-none{--tw-leading:1;line-height:1}.leading-relaxed{--tw-leading:var(--leading-relaxed);line-height:var(--leading-relaxed)}.font-medium{--tw-font-weight:var(--font-weight-medium);font-weight:var(--font-weight-medium)}.font-semibold{--tw-font-weight:var(--font-weight-semibold);font-weight:var(--font-weight-semibold)}.tracking-tight{--tw-tracking:var(--tracking-tight);letter-spacing:var(--tracking-tight)}.text-wrap{text-wrap:wrap}.whitespace-nowrap{white-space:nowrap}.text-\[\#165DFF\]{color:#165dff}.text-emerald-700{color:var(--color-emerald-700)}.text-rose-500{color:var(--color-rose-500)}.text-slate-100{color:var(--color-slate-100)}.text-slate-300{color:var(--color-slate-300)}.text-slate-400{color:var(--color-slate-400)}.text-slate-500{color:var(--color-slate-500)}.text-slate-600{color:var(--color-slate-600)}.text-slate-700{color:var(--color-slate-700)}.text-slate-800{color:var(--color-slate-800)}.text-slate-900{color:var(--color-slate-900)}.text-slate-950{color:var(--color-slate-950)}.text-white{color:var(--color-white)}.tabular-nums{--tw-numeric-spacing:tabular-nums;font-variant-numeric:var(--tw-ordinal,) var(--tw-slashed-zero,) var(--tw-numeric-figure,) var(--tw-numeric-spacing,) var(--tw-numeric-fraction,)}.antialiased{-webkit-font-smoothing:antialiased;-moz-osx-font-smoothing:grayscale}.opacity-0{opacity:0}.opacity-65{opacity:.65}.opacity-70{opacity:.7}.opacity-75{opacity:.75}.opacity-100{opacity:1}.shadow-2xl{--tw-shadow:0 25px 50px -12px var(--tw-shadow-color,#00000040);box-shadow:var(--tw-inset-shadow), var(--tw-inset-ring-shadow), var(--tw-ring-offset-shadow), var(--tw-ring-shadow), var(--tw-shadow)}.shadow-lg{--tw-shadow:0 10px 15px -3px var(--tw-shadow-color,#0000001a), 0 4px 6px -4px var(--tw-shadow-color,#0000001a);box-shadow:var(--tw-inset-shadow), var(--tw-inset-ring-shadow), var(--tw-ring-offset-shadow), var(--tw-ring-shadow), var(--tw-shadow)}.shadow-xl{--tw-shadow:0 20px 25px -5px var(--tw-shadow-color,#0000001a), 0 8px 10px -6px var(--tw-shadow-color,#0000001a);box-shadow:var(--tw-inset-shadow), var(--tw-inset-ring-shadow), var(--tw-ring-offset-shadow), var(--tw-ring-shadow), var(--tw-shadow)}.shadow-xs{--tw-shadow:0 1px 2px 0 var(--tw-shadow-color,#0000000d);box-shadow:var(--tw-inset-shadow), var(--tw-inset-ring-shadow), var(--tw-ring-offset-shadow), var(--tw-ring-shadow), var(--tw-shadow)}.ring-4{--tw-ring-shadow:var(--tw-ring-inset,) 0 0 0 calc(4px + var(--tw-ring-offset-width)) var(--tw-ring-color,currentcolor);box-shadow:var(--tw-inset-shadow), var(--tw-inset-ring-shadow), var(--tw-ring-offset-shadow), var(--tw-ring-shadow), var(--tw-shadow)}.shadow-\[\#165DFF\]\/30{--tw-shadow-color:#165dff4d}@supports (color:color-mix(in lab, red, red)){.shadow-\[\#165DFF\]\/30{--tw-shadow-color:color-mix(in oklab, oklab(54.9404% -.0301409 -.247179/.3) var(--tw-shadow-alpha), transparent)}}.ring-\[\#165DFF\]\/25{--tw-ring-color:oklab(54.9404% -.0301409 -.247179/.25)}.backdrop-blur-md{--tw-backdrop-blur:blur(var(--blur-md));-webkit-backdrop-filter:var(--tw-backdrop-blur,) var(--tw-backdrop-brightness,) var(--tw-backdrop-contrast,) var(--tw-backdrop-grayscale,) var(--tw-backdrop-hue-rotate,) var(--tw-backdrop-invert,) var(--tw-backdrop-opacity,) var(--tw-backdrop-saturate,) var(--tw-backdrop-sepia,);backdrop-filter:var(--tw-backdrop-blur,) var(--tw-backdrop-brightness,) var(--tw-backdrop-contrast,) var(--tw-backdrop-grayscale,) var(--tw-backdrop-hue-rotate,) var(--tw-backdrop-invert,) var(--tw-backdrop-opacity,) var(--tw-backdrop-saturate,) var(--tw-backdrop-sepia,)}.backdrop-blur-sm{--tw-backdrop-blur:blur(var(--blur-sm));-webkit-backdrop-filter:var(--tw-backdrop-blur,) var(--tw-backdrop-brightness,) var(--tw-backdrop-contrast,) var(--tw-backdrop-grayscale,) var(--tw-backdrop-hue-rotate,) var(--tw-backdrop-invert,) var(--tw-backdrop-opacity,) var(--tw-backdrop-saturate,) var(--tw-backdrop-sepia,);backdrop-filter:var(--tw-backdrop-blur,) var(--tw-backdrop-brightness,) var(--tw-backdrop-contrast,) var(--tw-backdrop-grayscale,) var(--tw-backdrop-hue-rotate,) var(--tw-backdrop-invert,) var(--tw-backdrop-opacity,) var(--tw-backdrop-saturate,) var(--tw-backdrop-sepia,)}.transition{transition-property:color,background-color,border-color,outline-color,text-decoration-color,fill,stroke,--tw-gradient-from,--tw-gradient-via,--tw-gradient-to,opacity,box-shadow,transform,translate,scale,rotate,filter,-webkit-backdrop-filter,backdrop-filter,display,content-visibility,overlay,pointer-events;transition-timing-function:var(--tw-ease,var(--default-transition-timing-function));transition-duration:var(--tw-duration,var(--default-transition-duration))}.transition-all{transition-property:all;transition-timing-function:var(--tw-ease,var(--default-transition-timing-function));transition-duration:var(--tw-duration,var(--default-transition-duration))}.transition-colors{transition-property:color,background-color,border-color,outline-color,text-decoration-color,fill,stroke,--tw-gradient-from,--tw-gradient-via,--tw-gradient-to;transition-timing-function:var(--tw-ease,var(--default-transition-timing-function));transition-duration:var(--tw-duration,var(--default-transition-duration))}.transition-opacity{transition-property:opacity;transition-timing-function:var(--tw-ease,var(--default-transition-timing-function));transition-duration:var(--tw-duration,var(--default-transition-duration))}.transition-transform{transition-property:transform,translate,scale,rotate;transition-timing-function:var(--tw-ease,var(--default-transition-timing-function));transition-duration:var(--tw-duration,var(--default-transition-duration))}.duration-150{--tw-duration:.15s;transition-duration:.15s}.duration-200{--tw-duration:.2s;transition-duration:.2s}.duration-500{--tw-duration:.5s;transition-duration:.5s}.will-change-transform{will-change:transform}@media (hover:hover){.group-hover\:bg-slate-500:is(:where(.group):hover *){background-color:var(--color-slate-500)}.group-hover\:text-slate-950:is(:where(.group):hover *){color:var(--color-slate-950)}.group-hover\:opacity-100:is(:where(.group):hover *){opacity:1}}.selection\:bg-\[\#165DFF\]\/30 ::selection{background-color:oklab(54.9404% -.0301409 -.247179/.3)}.selection\:bg-\[\#165DFF\]\/30::selection{background-color:oklab(54.9404% -.0301409 -.247179/.3)}.selection\:text-white ::selection{color:var(--color-white)}.selection\:text-white::selection{color:var(--color-white)}@media (hover:hover){.hover\:scale-\[1\.02\]:hover{scale:1.02}.hover\:bg-\[\#0E4BE0\]:hover{background-color:#0e4be0}.hover\:bg-slate-50:hover{background-color:var(--color-slate-50)}.hover\:bg-slate-100:hover{background-color:var(--color-slate-100)}.hover\:bg-white\/20:hover{background-color:#fff3}@supports (color:color-mix(in lab, red, red)){.hover\:bg-white\/20:hover{background-color:color-mix(in oklab, var(--color-white) 20%, transparent)}}.hover\:bg-white\/\[0\.03\]:hover{background-color:#ffffff08}@supports (color:color-mix(in lab, red, red)){.hover\:bg-white\/\[0\.03\]:hover{background-color:color-mix(in oklab, var(--color-white) 3%, transparent)}}.hover\:text-slate-900:hover{color:var(--color-slate-900)}.hover\:underline:hover{text-decoration-line:underline}}.focus-visible\:outline-2:focus-visible{outline-style:var(--tw-outline-style);outline-width:2px}.focus-visible\:outline-offset-2:focus-visible{outline-offset:2px}.focus-visible\:outline-offset-4:focus-visible{outline-offset:4px}.focus-visible\:outline-\[\#165DFF\]:focus-visible{outline-color:#165dff}.active\:bg-\[\#0A3EC2\]:active{background-color:#0a3ec2}.disabled\:pointer-events-none:disabled{pointer-events:none}.disabled\:opacity-50:disabled{opacity:.5}@media (min-width:40rem){.sm\:aspect-\[16\/7\.5\]{aspect-ratio:16/7.5}.sm\:flex-row{flex-direction:row}.sm\:items-end{align-items:flex-end}.sm\:px-6{padding-inline:calc(var(--spacing) * 6)}.sm\:text-3xl{font-size:var(--text-3xl);line-height:var(--tw-leading,var(--text-3xl--line-height))}.sm\:text-4xl{font-size:var(--text-4xl);line-height:var(--tw-leading,var(--text-4xl--line-height))}.sm\:text-5xl{font-size:var(--text-5xl);line-height:var(--tw-leading,var(--text-5xl--line-height))}.sm\:text-base{font-size:var(--text-base);line-height:var(--tw-leading,var(--text-base--line-height))}.sm\:text-lg{font-size:var(--text-lg);line-height:var(--tw-leading,var(--text-lg--line-height))}}@media (min-width:48rem){.md\:grid-cols-3{grid-template-columns:repeat(3,minmax(0,1fr))}:where(.md\:divide-x>:not(:last-child)){--tw-divide-x-reverse:0;border-inline-style:var(--tw-border-style);border-inline-start-width:calc(1px * var(--tw-divide-x-reverse));border-inline-end-width:calc(1px * calc(1 - var(--tw-divide-x-reverse)))}:where(.md\:divide-y-0>:not(:last-child)){--tw-divide-y-reverse:0;border-bottom-style:var(--tw-border-style);border-top-style:var(--tw-border-style);border-top-width:calc(0px * var(--tw-divide-y-reverse));border-bottom-width:calc(0px * calc(1 - var(--tw-divide-y-reverse)))}}@media (min-width:64rem){.lg\:col-span-5{grid-column:span 5/span 5}.lg\:col-span-7{grid-column:span 7/span 7}.lg\:flex{display:flex}.lg\:hidden{display:none}.lg\:h-5{height:calc(var(--spacing) * 5)}.lg\:h-14{height:calc(var(--spacing) * 14)}.lg\:h-\[460px\]{height:460px}.lg\:h-screen{height:100vh}.lg\:w-5{width:calc(var(--spacing) * 5)}.lg\:grid-cols-12{grid-template-columns:repeat(12,minmax(0,1fr))}.lg\:gap-12{gap:calc(var(--spacing) * 12)}.lg\:overflow-hidden{overflow:hidden}.lg\:rounded-xl{border-radius:var(--radius-xl)}.lg\:px-10{padding-inline:calc(var(--spacing) * 10)}.lg\:py-0{padding-block:0}.lg\:pt-16{padding-top:calc(var(--spacing) * 16)}.lg\:pb-16{padding-bottom:calc(var(--spacing) * 16)}.lg\:text-4xl{font-size:var(--text-4xl);line-height:var(--tw-leading,var(--text-4xl--line-height))}.lg\:text-5xl{font-size:var(--text-5xl);line-height:var(--tw-leading,var(--text-5xl--line-height))}.lg\:text-6xl{font-size:var(--text-6xl);line-height:var(--tw-leading,var(--text-6xl--line-height))}.lg\:text-base{font-size:var(--text-base);line-height:var(--tw-leading,var(--text-base--line-height))}.lg\:text-xl{font-size:var(--text-xl);line-height:var(--tw-leading,var(--text-xl--line-height))}.lg\:text-\[40px\]{font-size:40px}.lg\:font-semibold{--tw-font-weight:var(--font-weight-semibold);font-weight:var(--font-weight-semibold)}}:where(.dark\:divide-white\/10:where(.dark,.dark *)>:not(:last-child)){border-color:#ffffff1a}@supports (color:color-mix(in lab, red, red)){:where(.dark\:divide-white\/10:where(.dark,.dark *)>:not(:last-child)){border-color:color-mix(in oklab, var(--color-white) 10%, transparent)}}.dark\:border-white\/10:where(.dark,.dark *){border-color:#ffffff1a}@supports (color:color-mix(in lab, red, red)){.dark\:border-white\/10:where(.dark,.dark *){border-color:color-mix(in oklab, var(--color-white) 10%, transparent)}}.dark\:border-white\/15:where(.dark,.dark *){border-color:#ffffff26}@supports (color:color-mix(in lab, red, red)){.dark\:border-white\/15:where(.dark,.dark *){border-color:color-mix(in oklab, var(--color-white) 15%, transparent)}}.dark\:bg-\[\#0A0C12\]:where(.dark,.dark *){background-color:#0a0c12}.dark\:bg-\[\#090B10\]:where(.dark,.dark *){background-color:#090b10}.dark\:bg-\[\#06070A\]:where(.dark,.dark *){background-color:#06070a}.dark\:bg-\[\#06070A\]\/80:where(.dark,.dark *){background-color:oklab(12.8713% -.000197522 -.00776316/.8)}.dark\:bg-white\/5:where(.dark,.dark *){background-color:#ffffff0d}@supports (color:color-mix(in lab, red, red)){.dark\:bg-white\/5:where(.dark,.dark *){background-color:color-mix(in oklab, var(--color-white) 5%, transparent)}}.dark\:bg-white\/25:where(.dark,.dark *){background-color:#ffffff40}@supports (color:color-mix(in lab, red, red)){.dark\:bg-white\/25:where(.dark,.dark *){background-color:color-mix(in oklab, var(--color-white) 25%, transparent)}}.dark\:text-slate-100:where(.dark,.dark *){color:var(--color-slate-100)}.dark\:text-slate-200:where(.dark,.dark *){color:var(--color-slate-200)}.dark\:text-slate-300:where(.dark,.dark *){color:var(--color-slate-300)}.dark\:text-slate-400:where(.dark,.dark *){color:var(--color-slate-400)}.dark\:text-slate-500:where(.dark,.dark *){color:var(--color-slate-500)}.dark\:text-white:where(.dark,.dark *){color:var(--color-white)}@media (hover:hover){.dark\:group-hover\:bg-white\/60:where(.dark,.dark *):is(:where(.group):hover *){background-color:#fff9}@supports (color:color-mix(in lab, red, red)){.dark\:group-hover\:bg-white\/60:where(.dark,.dark *):is(:where(.group):hover *){background-color:color-mix(in oklab, var(--color-white) 60%, transparent)}}.dark\:group-hover\:text-white:where(.dark,.dark *):is(:where(.group):hover *){color:var(--color-white)}.dark\:hover\:bg-white\/10:where(.dark,.dark *):hover{background-color:#ffffff1a}@supports (color:color-mix(in lab, red, red)){.dark\:hover\:bg-white\/10:where(.dark,.dark *):hover{background-color:color-mix(in oklab, var(--color-white) 10%, transparent)}}.dark\:hover\:text-white:where(.dark,.dark *):hover{color:var(--color-white)}}}@property --tw-translate-x{syntax:"*";inherits:false;initial-value:0}@property --tw-translate-y{syntax:"*";inherits:false;initial-value:0}@property --tw-translate-z{syntax:"*";inherits:false;initial-value:0}@property --tw-rotate-x{syntax:"*";inherits:false}@property --tw-rotate-y{syntax:"*";inherits:false}@property --tw-rotate-z{syntax:"*";inherits:false}@property --tw-skew-x{syntax:"*";inherits:false}@property --tw-skew-y{syntax:"*";inherits:false}@property --tw-space-y-reverse{syntax:"*";inherits:false;initial-value:0}@property --tw-divide-y-reverse{syntax:"*";inherits:false;initial-value:0}@property --tw-border-style{syntax:"*";inherits:false;initial-value:solid}@property --tw-gradient-position{syntax:"*";inherits:false}@property --tw-gradient-from{syntax:"<color>";inherits:false;initial-value:#0000}@property --tw-gradient-via{syntax:"<color>";inherits:false;initial-value:#0000}@property --tw-gradient-to{syntax:"<color>";inherits:false;initial-value:#0000}@property --tw-gradient-stops{syntax:"*";inherits:false}@property --tw-gradient-via-stops{syntax:"*";inherits:false}@property --tw-gradient-from-position{syntax:"<length-percentage>";inherits:false;initial-value:0%}@property --tw-gradient-via-position{syntax:"<length-percentage>";inherits:false;initial-value:50%}@property --tw-gradient-to-position{syntax:"<length-percentage>";inherits:false;initial-value:100%}@property --tw-leading{syntax:"*";inherits:false}@property --tw-font-weight{syntax:"*";inherits:false}@property --tw-tracking{syntax:"*";inherits:false}@property --tw-ordinal{syntax:"*";inherits:false}@property --tw-slashed-zero{syntax:"*";inherits:false}@property --tw-numeric-figure{syntax:"*";inherits:false}@property --tw-numeric-spacing{syntax:"*";inherits:false}@property --tw-numeric-fraction{syntax:"*";inherits:false}@property --tw-shadow{syntax:"*";inherits:false;initial-value:0 0 #0000}@property --tw-shadow-color{syntax:"*";inherits:false}@property --tw-shadow-alpha{syntax:"<percentage>";inherits:false;initial-value:100%}@property --tw-inset-shadow{syntax:"*";inherits:false;initial-value:0 0 #0000}@property --tw-inset-shadow-color{syntax:"*";inherits:false}@property --tw-inset-shadow-alpha{syntax:"<percentage>";inherits:false;initial-value:100%}@property --tw-ring-color{syntax:"*";inherits:false}@property --tw-ring-shadow{syntax:"*";inherits:false;initial-value:0 0 #0000}@property --tw-inset-ring-color{syntax:"*";inherits:false}@property --tw-inset-ring-shadow{syntax:"*";inherits:false;initial-value:0 0 #0000}@property --tw-ring-inset{syntax:"*";inherits:false}@property --tw-ring-offset-width{syntax:"<length>";inherits:false;initial-value:0}@property --tw-ring-offset-color{syntax:"*";inherits:false;initial-value:#fff}@property --tw-ring-offset-shadow{syntax:"*";inherits:false;initial-value:0 0 #0000}@property --tw-backdrop-blur{syntax:"*";inherits:false}@property --tw-backdrop-brightness{syntax:"*";inherits:false}@property --tw-backdrop-contrast{syntax:"*";inherits:false}@property --tw-backdrop-grayscale{syntax:"*";inherits:false}@property --tw-backdrop-hue-rotate{syntax:"*";inherits:false}@property --tw-backdrop-invert{syntax:"*";inherits:false}@property --tw-backdrop-opacity{syntax:"*";inherits:false}@property --tw-backdrop-saturate{syntax:"*";inherits:false}@property --tw-backdrop-sepia{syntax:"*";inherits:false}@property --tw-duration{syntax:"*";inherits:false}@property --tw-outline-style{syntax:"*";inherits:false;initial-value:solid}@property --tw-divide-x-reverse{syntax:"*";inherits:false;initial-value:0}</style>
+  </head>
+  <body
+    class="bg-[#06070A] text-slate-100 antialiased selection:bg-[#165DFF]/30 selection:text-white"
+  >
+    <div class="min-h-screen bg-white text-slate-900 dark:bg-[#06070A] dark:text-slate-100">
+      <!-- Navbar -->
+      <header
+        class="fixed top-0 left-0 right-0 z-50 h-16 bg-white/85 backdrop-blur-md border-b border-slate-200/80 dark:bg-[#06070A]/80 dark:border-white/10 transition-colors"
+      >
+        <div class="max-w-6xl mx-auto h-full px-4 sm:px-6 flex items-center justify-between gap-8">
+          <a
+            href="#hero"
+            id="brand-link"
+            class="text-lg font-semibold tracking-tight text-slate-900 dark:text-white whitespace-nowrap shrink-0 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#165DFF]"
+            >文龙二维码助手</a
+          >
+
+          <nav aria-label="Primary" class="hidden lg:flex items-center gap-7">
+            <button
+              type="button"
+              data-nav-index="0"
+              class="text-sm font-medium transition-colors whitespace-nowrap shrink-0 cursor-pointer py-1 border-b-2 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#165DFF] text-slate-950 border-[#165DFF] dark:text-white"
+            >
+              概览
+            </button>
+            <button
+              type="button"
+              data-nav-index="1"
+              class="text-sm font-medium transition-colors whitespace-nowrap shrink-0 cursor-pointer py-1 border-b-2 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#165DFF] text-slate-500 border-transparent hover:text-slate-900 dark:text-slate-400 dark:hover:text-white"
+            >
+              功能预览
+            </button>
+            <button
+              type="button"
+              data-nav-index="2"
+              class="text-sm font-medium transition-colors whitespace-nowrap shrink-0 cursor-pointer py-1 border-b-2 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#165DFF] text-slate-500 border-transparent hover:text-slate-900 dark:text-slate-400 dark:hover:text-white"
+            >
+              核心功能
+            </button>
+            <button
+              type="button"
+              data-nav-index="3"
+              class="text-sm font-medium transition-colors whitespace-nowrap shrink-0 cursor-pointer py-1 border-b-2 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#165DFF] text-slate-500 border-transparent hover:text-slate-900 dark:text-slate-400 dark:hover:text-white"
+            >
+              隐私安全
+            </button>
+            <button
+              type="button"
+              data-nav-index="5"
+              class="text-sm font-medium transition-colors whitespace-nowrap shrink-0 cursor-pointer py-1 border-b-2 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#165DFF] text-slate-500 border-transparent hover:text-slate-900 dark:text-slate-400 dark:hover:text-white"
+            >
+              兼容安装
+            </button>
+          </nav>
+
+          <div class="flex items-center gap-2.5 shrink-0">
+            <button
+              type="button"
+              id="theme-toggle"
+              aria-label="切换浅色模式"
+              title="切换浅色模式"
+              class="h-9 w-9 inline-flex items-center justify-center rounded-lg border border-slate-200 bg-white text-slate-600 hover:text-slate-900 hover:bg-slate-50 dark:border-white/15 dark:bg-white/5 dark:text-slate-300 dark:hover:text-white dark:hover:bg-white/10 transition-colors cursor-pointer shrink-0 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#165DFF]"
+            >
+              <span data-theme-icon="sun">
+                <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="w-4 h-4" aria-hidden="true">
+                  <circle cx="12" cy="12" r="4" />
+                  <path d="M12 2v2" /><path d="M12 20v2" /><path d="m4.93 4.93 1.41 1.41" /><path d="m17.66 17.66 1.41 1.41" /><path d="M2 12h2" /><path d="M20 12h2" /><path d="m6.34 17.66-1.41 1.41" /><path d="m19.07 4.93-1.41 1.41" />
+                </svg>
+              </span>
+              <span data-theme-icon="moon" class="hidden">
+                <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="w-4 h-4" aria-hidden="true">
+                  <path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z" />
+                </svg>
+              </span>
+            </button>
+
+            <button
+              type="button"
+              id="mobile-menu-toggle"
+              aria-label="打开菜单"
+              aria-expanded="false"
+              class="lg:hidden h-9 w-9 inline-flex items-center justify-center rounded-lg border border-slate-200 bg-white text-slate-700 hover:bg-slate-50 dark:border-white/15 dark:bg-white/5 dark:text-slate-200 dark:hover:bg-white/10 cursor-pointer shrink-0"
+            >
+              <span data-menu-icon="open">
+                <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="w-4 h-4" aria-hidden="true">
+                  <line x1="4" x2="20" y1="12" y2="12" /><line x1="4" x2="20" y1="6" y2="6" /><line x1="4" x2="20" y1="18" y2="18" />
+                </svg>
+              </span>
+              <span data-menu-icon="close" class="hidden">
+                <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="w-4 h-4" aria-hidden="true">
+                  <path d="M18 6 6 18" /><path d="m6 6 12 12" />
+                </svg>
+              </span>
+            </button>
+          </div>
+        </div>
+
+        <div
+          id="mobile-menu"
+          class="hidden lg:hidden bg-white dark:bg-[#0A0C12] border-b border-slate-200 dark:border-white/10 px-4 py-4 shadow-xl"
+        >
+          <nav aria-label="Mobile" class="flex flex-col gap-1">
+            <button type="button" data-nav-index="0" class="w-full text-left px-3 py-2.5 rounded-lg text-sm font-medium text-slate-700 hover:bg-slate-100 dark:text-slate-200 dark:hover:bg-white/10 cursor-pointer">概览</button>
+            <button type="button" data-nav-index="1" class="w-full text-left px-3 py-2.5 rounded-lg text-sm font-medium text-slate-700 hover:bg-slate-100 dark:text-slate-200 dark:hover:bg-white/10 cursor-pointer">功能预览</button>
+            <button type="button" data-nav-index="2" class="w-full text-left px-3 py-2.5 rounded-lg text-sm font-medium text-slate-700 hover:bg-slate-100 dark:text-slate-200 dark:hover:bg-white/10 cursor-pointer">核心功能</button>
+            <button type="button" data-nav-index="3" class="w-full text-left px-3 py-2.5 rounded-lg text-sm font-medium text-slate-700 hover:bg-slate-100 dark:text-slate-200 dark:hover:bg-white/10 cursor-pointer">隐私安全</button>
+            <button type="button" data-nav-index="5" class="w-full text-left px-3 py-2.5 rounded-lg text-sm font-medium text-slate-700 hover:bg-slate-100 dark:text-slate-200 dark:hover:bg-white/10 cursor-pointer">兼容安装</button>
+          </nav>
+        </div>
+      </header>
+
+      <!-- Side dot nav -->
+      <nav
+        id="side-dot-nav"
+        aria-label="页面分段导航"
+        class="hidden lg:flex fixed right-6 top-1/2 -translate-y-1/2 z-40 flex-col items-end gap-3.5"
+      ></nav>
+
+      <main class="w-full lg:h-screen lg:overflow-hidden">
+        <div
+          id="sections-track"
+          class="w-full will-change-transform"
+          style="transition: transform 0.65s cubic-bezier(0.22, 1, 0.36, 1); transform: translateY(0vh);"
+        >
+          <!-- Hero -->
+          <section
+            id="hero"
+            class="relative lg:h-screen lg:overflow-hidden min-h-[640px] pt-24 pb-16 lg:py-0 px-4 sm:px-6 flex items-center bg-[#06070A] text-white"
+          >
+            <div class="relative overflow-hidden bg-[#0B0D12] absolute inset-0 w-full h-full">
+              <img
+                src="assets/images/hero.jpg"
+                alt="文龙二维码助手 悬浮二维码面板"
+                referrerpolicy="no-referrer"
+                class="w-full h-full object-cover opacity-75 scale-[1.01]"
+              />
+            </div>
+            <div
+              aria-hidden="true"
+              class="absolute inset-0 bg-gradient-to-t from-[#06070A] via-[#06070A]/55 to-[#06070A]/80"
+            ></div>
+
+            <div class="relative z-10 max-w-6xl mx-auto w-full text-center flex flex-col items-center">
+              <div class="max-w-3xl space-y-6">
+                <h1
+                  class="text-4xl sm:text-5xl lg:text-6xl font-semibold tracking-tight text-white leading-[1.12]"
+                  style="text-wrap: balance"
+                >
+                  右键一下，二维码即来
+                </h1>
+                <p class="text-base sm:text-lg lg:text-xl text-slate-300 max-w-xl leading-relaxed mx-auto">
+                  当前页面、选中文字、链接或图片，一键生成二维码。
+                </p>
+
+                <div class="pt-2 flex flex-wrap items-center justify-center gap-3.5">
+                  <button
+                    type="button"
+                    data-goto="1"
+                    class="inline-flex items-center justify-center gap-2 font-medium rounded-lg transition-colors duration-150 whitespace-nowrap shrink-0 cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#165DFF] disabled:opacity-50 disabled:pointer-events-none bg-[#165DFF] text-white hover:bg-[#0E4BE0] active:bg-[#0A3EC2] shadow-lg shadow-[#165DFF]/30 h-11 px-6 text-sm lg:h-14 lg:px-10 lg:text-base lg:font-semibold lg:rounded-xl"
+                  >
+                    <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="w-4 h-4 lg:w-5 lg:h-5" aria-hidden="true"><polygon points="6 3 20 12 6 21 6 3" /></svg>
+                    查看功能预览
+                  </button>
+                </div>
+              </div>
+            </div>
+          </section>
+
+          <!-- Video showcase -->
+          <section
+            id="video-demo"
+            class="lg:h-screen lg:overflow-hidden py-16 lg:py-0 lg:pt-16 px-4 sm:px-6 flex flex-col justify-center bg-slate-50 dark:bg-[#06070A] border-y border-slate-200 dark:border-white/10"
+          >
+            <div class="max-w-5xl mx-auto w-full space-y-6">
+              <div class="flex flex-col sm:flex-row sm:items-end justify-between gap-3">
+                <h2
+                  class="text-2xl sm:text-3xl lg:text-4xl font-semibold tracking-tight text-slate-900 dark:text-white"
+                  style="text-wrap: balance"
+                >
+                  右键之后，随手生成
+                </h2>
+                <p class="text-sm text-slate-600 dark:text-slate-400">
+                  页面、文字、链接与媒体，都能变成二维码。
+                </p>
+              </div>
+
+              <!-- ProductVideoShowcase -->
+              <div class="w-full rounded-xl border border-white/10 bg-[#0A0C12] overflow-hidden shadow-2xl">
+                <div class="relative aspect-[16/8.2] sm:aspect-[16/7.5] w-full bg-[#07090E]">
+                  <canvas
+                    id="routing-canvas"
+                    aria-label="文龙二维码助手 右键生成流程演示"
+                    class="w-full h-full block"
+                  ></canvas>
+
+                  <div class="absolute top-4 left-4 right-4 flex items-center justify-between pointer-events-none">
+                    <div id="chapter-label" class="text-xs font-mono text-slate-400">01 · 右键生成</div>
+                    <div class="pointer-events-auto flex items-center gap-2">
+                      <button
+                        type="button"
+                        id="toggle-play"
+                        aria-label="暂停演示"
+                        class="h-9 px-3.5 inline-flex items-center gap-1.5 rounded-lg bg-white/10 hover:bg-white/20 backdrop-blur-md text-xs font-medium text-white border border-white/15 transition-colors cursor-pointer whitespace-nowrap"
+                      >
+                        <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="w-3.5 h-3.5" aria-hidden="true"><rect x="14" y="4" width="4" height="16" rx="1" /><rect x="6" y="4" width="4" height="16" rx="1" /></svg>
+                        暂停
+                      </button>
+                      <button
+                        type="button"
+                        id="replay-btn"
+                        aria-label="重播当前片段"
+                        class="h-9 w-9 inline-flex items-center justify-center rounded-lg bg-white/10 hover:bg-white/20 backdrop-blur-md text-white border border-white/15 transition-colors cursor-pointer"
+                      >
+                        <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="w-3.5 h-3.5" aria-hidden="true"><path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8" /><path d="M3 3v5h5" /></svg>
+                      </button>
+                    </div>
+                  </div>
+
+                  <div class="absolute bottom-0 left-0 right-0 h-1 bg-white/10">
+                    <div id="video-progress" class="h-full bg-[#165DFF]" style="width: 0%; transition: width 75ms;"></div>
+                  </div>
+                </div>
+
+                <div class="grid grid-cols-1 md:grid-cols-3 divide-y md:divide-y-0 md:divide-x divide-white/10 bg-[#0A0C12]">
+                  <button type="button" data-chapter="0" class="px-5 py-3.5 text-left transition-colors cursor-pointer bg-[#165DFF]/12">
+                    <div class="flex items-center gap-2 text-xs font-medium">
+                      <span data-ch-index class="font-mono tabular-nums text-[#165DFF]">01</span>
+                      <span data-ch-title class="text-white">右键生成</span>
+                    </div>
+                    <p class="mt-1 text-xs text-slate-400 line-clamp-1">右键当前页面、选中文字、链接、图片、视频或音频，立即生成。</p>
+                  </button>
+                  <button type="button" data-chapter="1" class="px-5 py-3.5 text-left transition-colors cursor-pointer hover:bg-white/[0.03]">
+                    <div class="flex items-center gap-2 text-xs font-medium">
+                      <span data-ch-index class="font-mono tabular-nums text-slate-500">02</span>
+                      <span data-ch-title class="text-slate-300">面板与编辑</span>
+                    </div>
+                    <p class="mt-1 text-xs text-slate-400 line-clamp-1">面板出现在最后一次点击的位置，可拖拽，点击页面其他位置关闭。</p>
+                  </button>
+                  <button type="button" data-chapter="2" class="px-5 py-3.5 text-left transition-colors cursor-pointer hover:bg-white/[0.03]">
+                    <div class="flex items-center gap-2 text-xs font-medium">
+                      <span data-ch-index class="font-mono tabular-nums text-slate-500">03</span>
+                      <span data-ch-title class="text-slate-300">复制与导出</span>
+                    </div>
+                    <p class="mt-1 text-xs text-slate-400 line-clamp-1">一键复制内容或按 Ctrl/Cmd + Enter，也可把二维码导出为 PNG。</p>
+                  </button>
+                </div>
+              </div>
+            </div>
+          </section>
+
+          <!-- Core engine -->
+          <section
+            id="core-engine"
+            class="lg:h-screen lg:overflow-hidden py-16 lg:py-0 lg:pt-16 px-4 sm:px-6 flex items-center bg-white dark:bg-[#090B10]"
+          >
+            <div class="max-w-6xl mx-auto w-full grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-12 items-stretch">
+              <div class="lg:col-span-5 flex flex-col justify-between gap-6 py-2">
+                <div class="space-y-4">
+                  <h2
+                    class="text-3xl sm:text-4xl lg:text-[40px] font-semibold tracking-tight text-slate-900 dark:text-white leading-[1.15]"
+                    style="text-wrap: balance"
+                  >
+                    生成、设置、导出，一站完成
+                  </h2>
+                  <p class="text-sm sm:text-base text-slate-600 dark:text-slate-400 leading-relaxed">
+                    无需打开第三方网站，所有操作都在当前页面。
+                  </p>
+                </div>
+
+                <div class="divide-y divide-slate-200 dark:divide-white/10 border-y border-slate-200 dark:border-white/10">
+                  <button type="button" data-highlight="0" class="w-full py-4 text-left flex items-start gap-4 group cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#165DFF]">
+                    <span data-hl-index class="font-mono text-xs pt-1 tabular-nums transition-colors text-[#165DFF] font-semibold">01</span>
+                    <div class="space-y-1">
+                      <div data-hl-title class="text-base font-medium transition-colors text-slate-950 dark:text-white">右键生成</div>
+                      <p class="text-sm text-slate-500 dark:text-slate-400">当前页面、选中文字、链接、图片、视频与音频均可生成。</p>
+                    </div>
+                  </button>
+                  <button type="button" data-highlight="1" class="w-full py-4 text-left flex items-start gap-4 group cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#165DFF]">
+                    <span data-hl-index class="font-mono text-xs pt-1 tabular-nums transition-colors text-slate-400 dark:text-slate-500">02</span>
+                    <div class="space-y-1">
+                      <div data-hl-title class="text-base font-medium transition-colors text-slate-700 group-hover:text-slate-950 dark:text-slate-300 dark:group-hover:text-white">面板与编辑</div>
+                      <p class="text-sm text-slate-500 dark:text-slate-400">面板内可直接输入内容，实时显示字符数并即时刷新二维码。</p>
+                    </div>
+                  </button>
+                  <button type="button" data-highlight="2" class="w-full py-4 text-left flex items-start gap-4 group cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#165DFF]">
+                    <span data-hl-index class="font-mono text-xs pt-1 tabular-nums transition-colors text-slate-400 dark:text-slate-500">03</span>
+                    <div class="space-y-1">
+                      <div data-hl-title class="text-base font-medium transition-colors text-slate-700 group-hover:text-slate-950 dark:text-slate-300 dark:group-hover:text-white">复制与导出</div>
+                      <p class="text-sm text-slate-500 dark:text-slate-400">配色预设、纠错等级、边距与前景 / 背景色可调，支持导出 PNG。</p>
+                    </div>
+                  </button>
+                </div>
+              </div>
+
+              <div class="lg:col-span-7 flex">
+                <div class="relative overflow-hidden bg-[#0B0D12] w-full min-h-[280px] lg:h-[460px] rounded-xl border border-slate-200 dark:border-white/10">
+                  <img
+                    src="assets/images/feature.jpg"
+                    alt="文龙二维码助手 悬浮二维码面板与设置抽屉"
+                    referrerpolicy="no-referrer"
+                    class="w-full h-full object-cover transition-transform duration-500 hover:scale-[1.02]"
+                  />
+                </div>
+              </div>
+            </div>
+          </section>
+
+          <!-- Precision -->
+          <section
+            id="precision"
+            class="relative lg:h-screen lg:overflow-hidden min-h-[600px] py-20 lg:py-0 px-4 sm:px-6 flex items-center bg-[#06070A] text-white"
+          >
+            <div class="relative overflow-hidden bg-[#0B0D12] absolute inset-0 w-full h-full">
+              <img
+                src="assets/images/privacy.jpg"
+                alt="暗色精密玻璃材质结构，象征本地数据安全"
+                referrerpolicy="no-referrer"
+                class="w-full h-full object-cover opacity-70"
+              />
+            </div>
+            <div
+              aria-hidden="true"
+              class="absolute inset-0 bg-gradient-to-r from-[#06070A] via-[#06070A]/80 to-transparent"
+            ></div>
+
+            <div class="relative z-10 max-w-6xl mx-auto w-full">
+              <div class="max-w-2xl space-y-8">
+                <div class="space-y-4">
+                  <h2
+                    class="text-3xl sm:text-4xl lg:text-5xl font-semibold tracking-tight text-white leading-[1.15]"
+                    style="text-wrap: balance"
+                  >
+                    样式隔离，不打扰网页
+                  </h2>
+                  <p class="text-base sm:text-lg text-slate-300 leading-relaxed">
+                    面板运行在 Shadow DOM 中，跟随系统深色模式，不修改页面原有样式，也不上传任何内容。
+                  </p>
+                </div>
+
+                <div class="grid grid-cols-2 gap-8 pt-6 border-t border-white/15 max-w-md">
+                  <div>
+                    <div class="text-3xl sm:text-4xl font-semibold tracking-tight text-white tabular-nums">
+                      0
+                    </div>
+                    <div class="mt-1 text-xs text-slate-400">数据上传</div>
+                  </div>
+                  <div>
+                    <div class="text-3xl sm:text-4xl font-semibold tracking-tight text-[#165DFF] tabular-nums">
+                      100%
+                    </div>
+                    <div class="mt-1 text-xs text-slate-400">本地生成</div>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </section>
+
+          <!-- Architecture / Simplicity -->
+          <section
+            id="architecture"
+            class="relative lg:h-screen lg:overflow-hidden min-h-[600px] py-20 lg:py-0 px-4 sm:px-6 flex flex-col justify-end bg-[#06070A] text-white"
+          >
+            <div class="relative overflow-hidden bg-[#0B0D12] absolute inset-0 w-full h-full">
+              <img
+                src="assets/images/workflow.jpg"
+                alt="极简暗调钢构与烟熏玻璃空间"
+                referrerpolicy="no-referrer"
+                class="w-full h-full object-cover opacity-65"
+              />
+            </div>
+            <div
+              aria-hidden="true"
+              class="absolute inset-0 bg-gradient-to-t from-[#06070A] via-[#06070A]/65 to-[#06070A]/30"
+            ></div>
+
+            <div class="relative z-10 max-w-6xl mx-auto w-full pb-8 lg:pb-16 space-y-10">
+              <div class="max-w-2xl space-y-3">
+                <h2
+                  class="text-3xl sm:text-4xl lg:text-5xl font-semibold tracking-tight text-white leading-[1.15]"
+                  style="text-wrap: balance"
+                >
+                  三步开始，右键即用
+                </h2>
+                <p class="text-base sm:text-lg text-slate-300">
+                  安装后无需配置，任何网页都能快速生成二维码。
+                </p>
+              </div>
+
+              <div class="grid grid-cols-1 md:grid-cols-3 gap-6 pt-6 border-t border-white/15">
+                <div class="space-y-1.5">
+                  <div class="flex items-center gap-2.5">
+                    <span class="font-mono text-xs text-[#165DFF] tabular-nums">01</span>
+                    <h3 class="text-base font-semibold text-white">右键生成</h3>
+                  </div>
+                  <p class="text-sm text-slate-400">在页面任意位置右键，选择生成二维码。</p>
+                </div>
+                <div class="space-y-1.5">
+                  <div class="flex items-center gap-2.5">
+                    <span class="font-mono text-xs text-[#165DFF] tabular-nums">02</span>
+                    <h3 class="text-base font-semibold text-white">调整外观</h3>
+                  </div>
+                  <p class="text-sm text-slate-400">在设置抽屉中选择配色、纠错等级与边距。</p>
+                </div>
+                <div class="space-y-1.5">
+                  <div class="flex items-center gap-2.5">
+                    <span class="font-mono text-xs text-[#165DFF] tabular-nums">03</span>
+                    <h3 class="text-base font-semibold text-white">复制或导出</h3>
+                  </div>
+                  <p class="text-sm text-slate-400">复制内容或直接把二维码保存为 PNG。</p>
+                </div>
+              </div>
+            </div>
+          </section>
+
+          <!-- Enterprise -->
+          <section
+            id="enterprise"
+            class="relative lg:h-screen lg:overflow-hidden min-h-[600px] py-20 lg:py-0 px-4 sm:px-6 flex items-center bg-[#06070A] text-white"
+          >
+            <div class="relative overflow-hidden bg-[#0B0D12] absolute inset-0 w-full h-full">
+              <img
+                src="assets/images/faq.jpg"
+                alt="暗色玻璃幕墙与数据中心走廊"
+                referrerpolicy="no-referrer"
+                class="w-full h-full object-cover opacity-70"
+              />
+            </div>
+            <div
+              aria-hidden="true"
+              class="absolute inset-0 bg-gradient-to-t from-[#06070A]/95 via-[#06070A]/55 to-[#06070A]/75"
+            ></div>
+
+            <div class="relative z-10 max-w-6xl mx-auto w-full text-center flex flex-col items-center">
+              <div class="max-w-2xl space-y-5">
+                <h2
+                  class="text-3xl sm:text-4xl lg:text-5xl font-semibold tracking-tight text-white leading-[1.15]"
+                  style="text-wrap: balance"
+                >
+                  适配 Edge 与 Chromium 浏览器
+                </h2>
+                <p class="text-base sm:text-lg text-slate-300 leading-relaxed">
+                  支持 Edge、Chrome 等 Chromium 内核浏览器，样式运行在 Shadow DOM 中，不影响网页本身。
+                </p>
+              </div>
+            </div>
+          </section>
+
+          <!-- Final CTA -->
+          <section
+            id="cta"
+            class="relative lg:h-screen lg:overflow-hidden pt-20 px-4 sm:px-6 flex flex-col justify-between bg-white dark:bg-[#06070A]"
+          >
+            <div
+              aria-hidden="true"
+              class="pointer-events-none absolute inset-0 bg-[radial-gradient(ellipse_at_center,rgba(22,93,255,0.10),transparent_60%)]"
+            ></div>
+
+            <div class="relative z-10 flex-1 flex items-center justify-center py-20 lg:py-0">
+              <div class="max-w-2xl w-full text-center space-y-7">
+                <h2
+                  class="text-3xl sm:text-4xl lg:text-5xl font-semibold tracking-tight text-slate-900 dark:text-white leading-[1.15]"
+                  style="text-wrap: balance"
+                >
+                  右键一下，二维码到手
+                </h2>
+                <p class="text-base sm:text-lg text-slate-600 dark:text-slate-400">
+                  打开任意网页，右键即可生成二维码。
+                </p>
+
+                <div class="flex flex-wrap items-center justify-center gap-3.5">
+                  <button
+                    type="button"
+                    data-goto="1"
+                    class="inline-flex items-center justify-center gap-2 font-medium rounded-lg transition-colors duration-150 whitespace-nowrap shrink-0 cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#165DFF] disabled:opacity-50 disabled:pointer-events-none bg-[#165DFF] text-white hover:bg-[#0E4BE0] active:bg-[#0A3EC2] shadow-lg shadow-[#165DFF]/30 h-11 px-6 text-sm lg:h-14 lg:px-10 lg:text-base lg:font-semibold lg:rounded-xl"
+                  >
+                    回看功能预览
+                  </button>
+                </div>
+              </div>
+            </div>
+
+            <footer class="relative z-10 max-w-6xl mx-auto w-full border-t border-slate-200 dark:border-white/10 py-6 flex flex-col sm:flex-row items-center justify-between gap-4 text-xs text-slate-500 dark:text-slate-400">
+              <div class="flex items-center gap-3">
+                <span class="font-semibold text-slate-900 dark:text-white">文龙二维码助手</span>
+                <span aria-hidden="true">·</span>
+                <span>© 2026 吴文龙</span>
+              </div>
+
+              <div class="flex items-center gap-6">
+                <button type="button" data-goto="1" class="hover:text-slate-900 dark:hover:text-white transition-colors cursor-pointer">功能预览</button>
+                <button type="button" data-goto="2" class="hover:text-slate-900 dark:hover:text-white transition-colors cursor-pointer">核心功能</button>
+                <button type="button" data-goto="5" class="hover:text-slate-900 dark:hover:text-white transition-colors cursor-pointer">兼容安装</button>
+                <button type="button" data-goto="0" class="inline-flex items-center gap-1 text-[#165DFF] hover:underline cursor-pointer">
+                  返回顶部
+                  <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="w-3 h-3" aria-hidden="true"><path d="m5 12 7-7 7 7" /><path d="M12 19V5" /></svg>
+                </button>
+              </div>
+            </footer>
+          </section>
+        </div>
+      </main>
+
+    </div>
+
+    <script>
+      (function () {
+        'use strict';
+
+        /* ---------------- Theme ---------------- */
+        var root = document.documentElement;
+        var themeToggle = document.getElementById('theme-toggle');
+        var sunIcon = themeToggle.querySelector('[data-theme-icon="sun"]');
+        var moonIcon = themeToggle.querySelector('[data-theme-icon="moon"]');
+        var theme = root.classList.contains('dark') ? 'dark' : 'light';
+
+        function applyTheme() {
+          if (theme === 'dark') {
+            root.classList.add('dark');
+          } else {
+            root.classList.remove('dark');
+          }
+          try {
+            window.localStorage.setItem('gridline-theme-v2', theme);
+          } catch (e) {}
+          if (theme === 'dark') {
+            sunIcon.classList.remove('hidden');
+            moonIcon.classList.add('hidden');
+          } else {
+            sunIcon.classList.add('hidden');
+            moonIcon.classList.remove('hidden');
+          }
+          var label = theme === 'dark' ? '切换浅色模式' : '切换深色模式';
+          themeToggle.setAttribute('aria-label', label);
+          themeToggle.setAttribute('title', label);
+        }
+
+        applyTheme();
+        themeToggle.addEventListener('click', function () {
+          theme = theme === 'dark' ? 'light' : 'dark';
+          applyTheme();
+        });
+
+        /* ---------------- Section navigation ---------------- */
+        var SECTIONS = [
+          'hero',
+          'video-demo',
+          'core-engine',
+          'precision',
+          'architecture',
+          'enterprise',
+          'cta',
+        ];
+        var TOTAL_SECTIONS = SECTIONS.length;
+        var TRANSITION_COOLDOWN_MS = 650;
+
+        var activeSection = 0;
+        var isTransitioning = false;
+        var mediaQuery = window.matchMedia('(min-width: 1024px)');
+        var isDesktop = mediaQuery.matches;
+
+        var track = document.getElementById('sections-track');
+        var navButtons = Array.prototype.slice.call(document.querySelectorAll('[data-nav-index]'));
+        var mobileMenu = document.getElementById('mobile-menu');
+        var mobileMenuToggle = document.getElementById('mobile-menu-toggle');
+        var menuIconOpen = mobileMenuToggle.querySelector('[data-menu-icon="open"]');
+        var menuIconClose = mobileMenuToggle.querySelector('[data-menu-icon="close"]');
+
+        var NAV_BASE =
+          'text-sm font-medium transition-colors whitespace-nowrap shrink-0 cursor-pointer py-1 border-b-2 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#165DFF]';
+        var NAV_ACTIVE = ' text-slate-950 border-[#165DFF] dark:text-white';
+        var NAV_INACTIVE =
+          ' text-slate-500 border-transparent hover:text-slate-900 dark:text-slate-400 dark:hover:text-white';
+
+        var DOT_LABEL_BASE =
+          'text-xs font-medium transition-opacity duration-150 pointer-events-none whitespace-nowrap ';
+        var DOT_LABEL_ACTIVE = 'opacity-100 text-slate-900 dark:text-white';
+        var DOT_LABEL_INACTIVE =
+          'opacity-0 group-hover:opacity-100 text-slate-500 dark:text-slate-400';
+        var DOT_MARK_BASE = 'block rounded-full transition-all duration-200 ';
+        var DOT_MARK_ACTIVE = 'w-2.5 h-2.5 bg-[#165DFF] ring-4 ring-[#165DFF]/25';
+        var DOT_MARK_INACTIVE =
+          'w-2 h-2 bg-slate-300 group-hover:bg-slate-500 dark:bg-white/25 dark:group-hover:bg-white/60';
+
+        var DOT_LABELS = ['首屏概览', '功能预览', '核心功能', '隐私安全', '使用方式', '兼容安装', '立即开始'];
+        var sideDotNav = document.getElementById('side-dot-nav');
+
+        sideDotNav.innerHTML = DOT_LABELS.map(function (label, index) {
+          var isActive = index === 0;
+          return (
+            '<button type="button" data-dot-index="' + index + '" aria-label="跳转到' + label + '"' +
+            (isActive ? ' aria-current="step"' : '') +
+            ' class="group flex items-center gap-3 py-0.5 cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#165DFF]">' +
+            '<span data-dot-label class="' + DOT_LABEL_BASE + (isActive ? DOT_LABEL_ACTIVE : DOT_LABEL_INACTIVE) + '">' + label + '</span>' +
+            '<span data-dot-mark class="' + DOT_MARK_BASE + (isActive ? DOT_MARK_ACTIVE : DOT_MARK_INACTIVE) + '"></span>' +
+            '</button>'
+          );
+        }).join('');
+
+        var dotButtons = Array.prototype.slice.call(sideDotNav.querySelectorAll('[data-dot-index]'));
+
+        function updateNav() {
+          navButtons.forEach(function (btn) {
+            var idx = parseInt(btn.getAttribute('data-nav-index'), 10);
+            btn.className = NAV_BASE + (idx === activeSection ? NAV_ACTIVE : NAV_INACTIVE);
+          });
+        }
+
+        function updateDots() {
+          dotButtons.forEach(function (btn) {
+            var idx = parseInt(btn.getAttribute('data-dot-index'), 10);
+            var isActive = idx === activeSection;
+            var label = btn.querySelector('[data-dot-label]');
+            var mark = btn.querySelector('[data-dot-mark]');
+            label.className = DOT_LABEL_BASE + (isActive ? DOT_LABEL_ACTIVE : DOT_LABEL_INACTIVE);
+            mark.className = DOT_MARK_BASE + (isActive ? DOT_MARK_ACTIVE : DOT_MARK_INACTIVE);
+            if (isActive) {
+              btn.setAttribute('aria-current', 'step');
+            } else {
+              btn.removeAttribute('aria-current');
+            }
+          });
+        }
+
+        function applyLayout() {
+          if (isDesktop) {
+            track.style.transform = 'translateY(-' + activeSection * 100 + 'vh)';
+          } else {
+            track.style.transform = '';
+          }
+        }
+
+        function setActiveSection(index) {
+          activeSection = index;
+          applyLayout();
+          updateNav();
+          updateDots();
+        }
+
+        function navigateToSection(targetIndex) {
+          var clamped = Math.max(0, Math.min(TOTAL_SECTIONS - 1, targetIndex));
+          if (!isDesktop) {
+            var el = document.getElementById(SECTIONS[clamped]);
+            if (el) {
+              el.scrollIntoView({ behavior: 'smooth', block: 'start' });
+            }
+            setActiveSection(clamped);
+            return;
+          }
+          if (clamped === activeSection) return;
+          isTransitioning = true;
+          setActiveSection(clamped);
+          window.setTimeout(function () {
+            isTransitioning = false;
+          }, TRANSITION_COOLDOWN_MS);
+        }
+
+        navButtons.forEach(function (btn) {
+          btn.addEventListener('click', function () {
+            var idx = parseInt(btn.getAttribute('data-nav-index'), 10);
+            closeMobileMenu();
+            navigateToSection(idx);
+          });
+        });
+
+        dotButtons.forEach(function (btn) {
+          btn.addEventListener('click', function () {
+            navigateToSection(parseInt(btn.getAttribute('data-dot-index'), 10));
+          });
+        });
+
+        document.getElementById('brand-link').addEventListener('click', function (e) {
+          e.preventDefault();
+          closeMobileMenu();
+          navigateToSection(0);
+        });
+
+        Array.prototype.slice.call(document.querySelectorAll('[data-goto]')).forEach(function (btn) {
+          btn.addEventListener('click', function () {
+            navigateToSection(parseInt(btn.getAttribute('data-goto'), 10));
+          });
+        });
+
+        /* ---------------- Mobile menu ---------------- */
+        var mobileMenuOpen = false;
+
+        function setMobileMenu(open) {
+          mobileMenuOpen = open;
+          if (open) {
+            mobileMenu.classList.remove('hidden');
+          } else {
+            mobileMenu.classList.add('hidden');
+          }
+          if (open) {
+            menuIconOpen.classList.add('hidden');
+            menuIconClose.classList.remove('hidden');
+          } else {
+            menuIconOpen.classList.remove('hidden');
+            menuIconClose.classList.add('hidden');
+          }
+          mobileMenuToggle.setAttribute('aria-label', open ? '关闭菜单' : '打开菜单');
+          mobileMenuToggle.setAttribute('aria-expanded', open ? 'true' : 'false');
+        }
+
+        function closeMobileMenu() {
+          if (mobileMenuOpen) setMobileMenu(false);
+        }
+
+        mobileMenuToggle.addEventListener('click', function () {
+          setMobileMenu(!mobileMenuOpen);
+        });
+
+        /* ---------------- Wheel / keyboard / touch ---------------- */
+        var wheelDeltaAccumulator = 0;
+        var wheelResetTimer = null;
+
+        window.addEventListener(
+          'wheel',
+          function (e) {
+            if (!isDesktop) return;
+
+            e.preventDefault();
+            if (isTransitioning) return;
+
+            wheelDeltaAccumulator += e.deltaY;
+            if (wheelResetTimer) {
+              window.clearTimeout(wheelResetTimer);
+            }
+            wheelResetTimer = window.setTimeout(function () {
+              wheelDeltaAccumulator = 0;
+            }, 160);
+
+            if (Math.abs(wheelDeltaAccumulator) >= 35) {
+              var direction = wheelDeltaAccumulator > 0 ? 1 : -1;
+              wheelDeltaAccumulator = 0;
+              navigateToSection(activeSection + direction);
+            }
+          },
+          { passive: false }
+        );
+
+        window.addEventListener('keydown', function (e) {
+          if (!isDesktop) return;
+          var activeTag = document.activeElement && document.activeElement.tagName.toLowerCase();
+          if (activeTag === 'input' || activeTag === 'textarea' || activeTag === 'select') {
+            return;
+          }
+
+          if (e.key === 'ArrowDown' || e.key === 'PageDown') {
+            e.preventDefault();
+            if (!isTransitioning) navigateToSection(activeSection + 1);
+          } else if (e.key === 'ArrowUp' || e.key === 'PageUp') {
+            e.preventDefault();
+            if (!isTransitioning) navigateToSection(activeSection - 1);
+          } else if (e.key === 'Home') {
+            e.preventDefault();
+            navigateToSection(0);
+          } else if (e.key === 'End') {
+            e.preventDefault();
+            navigateToSection(TOTAL_SECTIONS - 1);
+          }
+        });
+
+        var touchStartY = null;
+
+        window.addEventListener(
+          'touchstart',
+          function (e) {
+            if (!isDesktop) return;
+            touchStartY = e.touches[0] ? e.touches[0].clientY : null;
+          },
+          { passive: true }
+        );
+
+        window.addEventListener(
+          'touchend',
+          function (e) {
+            if (touchStartY === null || isTransitioning) return;
+            if (!isDesktop) return;
+            var endY = e.changedTouches[0] ? e.changedTouches[0].clientY : touchStartY;
+            var deltaY = touchStartY - endY;
+            touchStartY = null;
+            if (Math.abs(deltaY) >= 48) {
+              navigateToSection(activeSection + (deltaY > 0 ? 1 : -1));
+            }
+          },
+          { passive: true }
+        );
+
+        window.addEventListener(
+          'scroll',
+          function () {
+            if (isDesktop) return;
+            var scrollMid = window.scrollY + window.innerHeight * 0.35;
+            for (var i = SECTIONS.length - 1; i >= 0; i--) {
+              var el = document.getElementById(SECTIONS[i]);
+              if (el && el.offsetTop <= scrollMid) {
+                setActiveSection(i);
+                break;
+              }
+            }
+          },
+          { passive: true }
+        );
+
+        mediaQuery.addEventListener('change', function (e) {
+          isDesktop = e.matches;
+          if (!isDesktop) {
+            track.style.transform = '';
+          } else {
+            track.style.transform = 'translateY(-' + activeSection * 100 + 'vh)';
+          }
+        });
+
+        /* ---------------- Core highlights ---------------- */
+        var highlightButtons = Array.prototype.slice.call(
+          document.querySelectorAll('[data-highlight]')
+        );
+        var HL_INDEX_BASE = 'font-mono text-xs pt-1 tabular-nums transition-colors ';
+        var HL_INDEX_ACTIVE = 'text-[#165DFF] font-semibold';
+        var HL_INDEX_INACTIVE = 'text-slate-400 dark:text-slate-500';
+        var HL_TITLE_BASE = 'text-base font-medium transition-colors ';
+        var HL_TITLE_ACTIVE = 'text-slate-950 dark:text-white';
+        var HL_TITLE_INACTIVE =
+          'text-slate-700 group-hover:text-slate-950 dark:text-slate-300 dark:group-hover:text-white';
+
+        function setActiveHighlight(index) {
+          highlightButtons.forEach(function (btn, i) {
+            var isActive = i === index;
+            btn.querySelector('[data-hl-index]').className =
+              HL_INDEX_BASE + (isActive ? HL_INDEX_ACTIVE : HL_INDEX_INACTIVE);
+            btn.querySelector('[data-hl-title]').className =
+              HL_TITLE_BASE + (isActive ? HL_TITLE_ACTIVE : HL_TITLE_INACTIVE);
+          });
+        }
+
+        highlightButtons.forEach(function (btn, i) {
+          btn.addEventListener('click', function () {
+            setActiveHighlight(i);
+          });
+        });
+        setActiveHighlight(0);
+
+        /* ---------------- Product video showcase ---------------- */
+        var videoChapters = [
+          {
+            id: 'scan',
+            index: '01',
+            title: '右键生成',
+            durationSec: 12,
+          },
+          {
+            id: 'preview',
+            index: '02',
+            title: '面板与编辑',
+            durationSec: 12,
+          },
+          {
+            id: 'save',
+            index: '03',
+            title: '复制与导出',
+            durationSec: 12,
+          },
+        ];
+
+        var canvas = document.getElementById('routing-canvas');
+        var ctx = canvas ? canvas.getContext('2d') : null;
+        var chapterLabel = document.getElementById('chapter-label');
+        var progressBar = document.getElementById('video-progress');
+        var chapterButtons = Array.prototype.slice.call(
+          document.querySelectorAll('[data-chapter]')
+        );
+        var togglePlayBtn = document.getElementById('toggle-play');
+        var replayBtn = document.getElementById('replay-btn');
+
+        var chapterIndex = 0;
+        var isPlaying = true;
+        var progress = 0;
+
+        var ICON_PAUSE =
+          '<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="w-3.5 h-3.5" aria-hidden="true"><rect x="14" y="4" width="4" height="16" rx="1" /><rect x="6" y="4" width="4" height="16" rx="1" /></svg>';
+        var ICON_PLAY =
+          '<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="w-3.5 h-3.5" aria-hidden="true"><polygon points="6 3 20 12 6 21 6 3" /></svg>';
+
+        function updatePlayButton() {
+          togglePlayBtn.innerHTML = isPlaying ? ICON_PAUSE + '暂停' : ICON_PLAY + '播放';
+          togglePlayBtn.setAttribute('aria-label', isPlaying ? '暂停演示' : '播放演示');
+        }
+
+        function setChapter(idx) {
+          chapterIndex = idx;
+          var chapter = videoChapters[idx];
+          chapterLabel.textContent = chapter.index + ' · ' + chapter.title;
+
+          chapterButtons.forEach(function (btn, i) {
+            var active = i === idx;
+            btn.className =
+              'px-5 py-3.5 text-left transition-colors cursor-pointer ' +
+              (active ? 'bg-[#165DFF]/12' : 'hover:bg-white/[0.03]');
+            btn.querySelector('[data-ch-index]').className =
+              'font-mono tabular-nums ' + (active ? 'text-[#165DFF]' : 'text-slate-500');
+            btn.querySelector('[data-ch-title]').className = active
+              ? 'text-white'
+              : 'text-slate-300';
+          });
+        }
+
+        function selectChapter(idx) {
+          progress = 0;
+          progressBar.style.width = '0%';
+          setChapter(idx);
+          isPlaying = true;
+          updatePlayButton();
+        }
+
+        chapterButtons.forEach(function (btn, i) {
+          btn.addEventListener('click', function () {
+            selectChapter(i);
+          });
+        });
+
+        togglePlayBtn.addEventListener('click', function () {
+          isPlaying = !isPlaying;
+          updatePlayButton();
+        });
+
+        replayBtn.addEventListener('click', function () {
+          selectChapter(chapterIndex);
+        });
+
+        function drawScene(now) {
+          var rect = canvas.getBoundingClientRect();
+          var w = rect.width;
+          var h = rect.height;
+
+          // Obsidian backdrop
+          ctx.fillStyle = '#07090E';
+          ctx.fillRect(0, 0, w, h);
+
+          // Architectural subtle grid
+          ctx.strokeStyle = 'rgba(255, 255, 255, 0.045)';
+          ctx.lineWidth = 1;
+          var step = 48;
+          for (var x = step; x < w; x += step) {
+            ctx.beginPath();
+            ctx.moveTo(x, 0);
+            ctx.lineTo(x, h);
+            ctx.stroke();
+          }
+          for (var y = step; y < h; y += step) {
+            ctx.beginPath();
+            ctx.moveTo(0, y);
+            ctx.lineTo(w, y);
+            ctx.stroke();
+          }
+
+          // Subtle central cobalt atmospheric glow
+          var glow = ctx.createRadialGradient(
+            w * 0.5,
+            h * 0.5,
+            10,
+            w * 0.5,
+            h * 0.5,
+            w * 0.45
+          );
+          glow.addColorStop(0, 'rgba(22, 93, 255, 0.16)');
+          glow.addColorStop(1, 'rgba(22, 93, 255, 0)');
+          ctx.fillStyle = glow;
+          ctx.fillRect(0, 0, w, h);
+
+          // Three clean routing node pillars
+          var nodeX = [w * 0.18, w * 0.5, w * 0.82];
+          var nodeY = h * 0.48;
+          var labels = ['PAGE', 'QR CODE', 'PNG SAVE'];
+
+          // Connecting baseline rails
+          ctx.strokeStyle = 'rgba(255, 255, 255, 0.12)';
+          ctx.lineWidth = 1.5;
+          for (var lane = -1; lane <= 1; lane++) {
+            var yOffset = nodeY + lane * 44;
+            ctx.beginPath();
+            ctx.moveTo(nodeX[0], yOffset);
+            ctx.bezierCurveTo(w * 0.34, yOffset, w * 0.34, nodeY, nodeX[1], nodeY);
+            ctx.bezierCurveTo(w * 0.66, nodeY, w * 0.66, yOffset, nodeX[2], yOffset);
+            ctx.stroke();
+          }
+
+          // Animated data pulses
+          var t = now * 0.00055;
+          var pulseCount = chapterIndex === 2 ? 9 : 6;
+          for (var i = 0; i < pulseCount; i++) {
+            var pulseLane = (i % 3) - 1;
+            var phase = (t + i / pulseCount) % 1;
+            var laneYOffset = nodeY + pulseLane * 44;
+
+            var px;
+            var py;
+            if (phase < 0.5) {
+              var u = phase * 2;
+              px = nodeX[0] + (nodeX[1] - nodeX[0]) * u;
+              py = laneYOffset + (nodeY - laneYOffset) * (u * u * (3 - 2 * u));
+            } else {
+              var u2 = (phase - 0.5) * 2;
+              px = nodeX[1] + (nodeX[2] - nodeX[1]) * u2;
+              py = nodeY + (laneYOffset - nodeY) * (u2 * u2 * (3 - 2 * u2));
+            }
+
+            var isQuarantineSample =
+              chapterIndex === 1 && pulseLane === 1 && phase > 0.48 && phase < 0.58;
+            ctx.fillStyle = isQuarantineSample ? '#F59E0B' : '#165DFF';
+            ctx.beginPath();
+            ctx.arc(px, py, 4.5, 0, Math.PI * 2);
+            ctx.fill();
+
+            ctx.fillStyle = isQuarantineSample
+              ? 'rgba(245, 158, 11, 0.25)'
+              : 'rgba(22, 93, 255, 0.3)';
+            ctx.beginPath();
+            ctx.arc(px, py, 11, 0, Math.PI * 2);
+            ctx.fill();
+          }
+
+          // Draw executive dark glass nodes
+          nodeX.forEach(function (cx, idx) {
+            var isFocus = idx === chapterIndex;
+            var boxW = Math.min(148, w * 0.22);
+            var boxH = 56;
+
+            ctx.fillStyle = isFocus ? '#111827' : '#0B0F19';
+            ctx.strokeStyle = isFocus ? '#165DFF' : 'rgba(255, 255, 255, 0.16)';
+            ctx.lineWidth = isFocus ? 1.5 : 1;
+
+            ctx.beginPath();
+            ctx.roundRect(cx - boxW / 2, nodeY - boxH / 2, boxW, boxH, 8);
+            ctx.fill();
+            ctx.stroke();
+
+            ctx.fillStyle = isFocus ? '#FFFFFF' : '#94A3B8';
+            ctx.font = '600 11px "Inter", sans-serif';
+            ctx.textAlign = 'center';
+            ctx.textBaseline = 'middle';
+            ctx.fillText(labels[idx], cx, nodeY);
+          });
+        }
+
+        if (canvas && ctx) {
+          var lastTime = performance.now();
+
+          var resizeCanvas = function () {
+            var rect = canvas.getBoundingClientRect();
+            var dpr = Math.min(window.devicePixelRatio || 1, 2);
+            canvas.width = Math.max(1, Math.floor(rect.width * dpr));
+            canvas.height = Math.max(1, Math.floor(rect.height * dpr));
+            ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+          };
+
+          resizeCanvas();
+          window.addEventListener('resize', resizeCanvas);
+
+          var renderFrame = function (now) {
+            var dt = Math.min((now - lastTime) / 1000, 0.1);
+            lastTime = now;
+
+            if (isPlaying) {
+              progress += dt / videoChapters[chapterIndex].durationSec;
+              if (progress >= 1) {
+                progress = 0;
+                setChapter((chapterIndex + 1) % videoChapters.length);
+              }
+              progressBar.style.width = Math.round(progress * 100) + '%';
+            }
+
+            drawScene(now);
+            window.requestAnimationFrame(renderFrame);
+          };
+
+          window.requestAnimationFrame(renderFrame);
+        }
+
+        setChapter(0);
+        updatePlayButton();
+
+        /* ---------------- Initial state ---------------- */
+        setActiveSection(0);
+      })();
+    </script>
+  </body>
+</html>

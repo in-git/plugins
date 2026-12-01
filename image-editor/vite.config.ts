@@ -4,8 +4,10 @@ import fs from 'fs';
 import path from 'path';
 import {defineConfig} from 'vite';
 
-export default defineConfig(() => {
+export default defineConfig(({command}) => {
   return {
+    // 云端部署在 /image-editor 子路径下，构建时资源统一加前缀
+    base: command === 'build' ? '/image-editor/' : '/',
     plugins: [
       react(),
       tailwindcss(),

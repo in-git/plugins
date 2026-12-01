@@ -5,24 +5,27 @@ import path from 'path';
 import {defineConfig} from 'vite';
 
 export default defineConfig(() => {
+  let outDir = path.resolve(import.meta.dirname, 'dist');
   return {
     base: './',
     plugins: [
       react(),
       tailwindcss(),
-      // Copies top-level assets into dist/ so bundled wallpaper URLs resolve
-      // both in the dev server and inside the extension. Do not remove.
+      // Copies top-level assets into the build output so bundled wallpaper URLs
+      // resolve both in the dev server and inside the extension. Do not remove.
       {
         name: 'copy-unbundled-assets',
         apply: 'build',
+        configResolved(config) {
+          outDir = path.resolve(config.root, config.build.outDir);
+        },
         closeBundle(error?: Error): void {
           if (error) {
             return;
           }
-          const distDir = path.resolve(import.meta.dirname, 'dist');
           const assetsDir = path.resolve(import.meta.dirname, 'assets');
-          const distAssets = path.resolve(distDir, 'assets');
-          if (fs.existsSync(distDir) && fs.existsSync(assetsDir)) {
+          const distAssets = path.resolve(outDir, 'assets');
+          if (fs.existsSync(outDir) && fs.existsSync(assetsDir)) {
             fs.cpSync(assetsDir, distAssets, {recursive: true, force: true});
           }
         },

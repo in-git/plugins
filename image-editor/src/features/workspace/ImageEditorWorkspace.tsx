@@ -787,7 +787,6 @@ export const ImageEditorWorkspace: React.FC = () => {
           onUploadClick={() => fileInputRef.current?.click()}
         />
 
-        {documentState && (
           <InspectorSidebar
             document={documentState}
             mode={mode}
@@ -799,7 +798,7 @@ export const ImageEditorWorkspace: React.FC = () => {
             cropWidth={cropDisplaySize.width}
             cropHeight={cropDisplaySize.height}
             croppedWidth={
-              mode === EditorMode.CROP
+              mode === EditorMode.CROP && documentState
                 ? getCroppedPixelDimensions(
                     documentState.naturalWidth,
                     documentState.naturalHeight,
@@ -809,7 +808,7 @@ export const ImageEditorWorkspace: React.FC = () => {
                 : croppedDims.width
             }
             croppedHeight={
-              mode === EditorMode.CROP
+              mode === EditorMode.CROP && documentState
                 ? getCroppedPixelDimensions(
                     documentState.naturalWidth,
                     documentState.naturalHeight,
@@ -853,7 +852,6 @@ export const ImageEditorWorkspace: React.FC = () => {
             onCopyImage={handleCopyImage}
             onExport={handleExport}
           />
-        )}
       </main>
 
       {/* Subtle Apple-style Floating Toast */}

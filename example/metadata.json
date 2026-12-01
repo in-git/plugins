@@ -1,0 +1,6 @@
+{
+  "name": "Gridline — 企业级事件路由与交付引擎",
+  "description": "面向企业研发团队的 Webhook 路由、Schema 校验与一键重放平台。",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

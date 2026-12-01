@@ -36,10 +36,6 @@
     }
   ],
   "permissions": ["storage"],
-  "host_permissions": [
-    "https://suapi.net/*",
-    "https://api.mymemory.translated.net/*"
-  ],
   "commands": {
     "translate-selection": {
       "suggested_key": {
