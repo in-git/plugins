@@ -1,0 +1,129 @@
+@import "tailwindcss";
+@custom-variant dark (&:where(.dark, .dark *));
+
+@layer base {
+  :root {
+    --font-display: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, sans-serif;
+    --font-sans: 'DM Sans', -apple-system, BlinkMacSystemFont, sans-serif;
+    --font-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, monospace;
+    --apple-blue: #007AFF;
+    --apple-blue-hover: #0066D6;
+  }
+
+  .dark {
+    --apple-blue: #0A84FF;
+    --apple-blue-hover: #409CFF;
+  }
+
+  html,
+  body,
+  #root {
+    height: 100%;
+    font-family: var(--font-sans);
+  }
+}
+
+.font-display {
+  font-family: var(--font-display);
+}
+
+.font-mono-tabular {
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
+}
+
+/* Transparency checkerboard for image studio canvas */
+.studio-checkerboard {
+  background-color: #ffffff;
+  background-image:
+    linear-gradient(45deg, #f0f0f2 25%, transparent 25%),
+    linear-gradient(-45deg, #f0f0f2 25%, transparent 25%),
+    linear-gradient(45deg, transparent 75%, #f0f0f2 75%),
+    linear-gradient(-45deg, transparent 75%, #f0f0f2 75%);
+  background-size: 16px 16px;
+  background-position: 0 0, 0 8px, 8px -8px, -8px 0;
+}
+
+.dark .studio-checkerboard {
+  background-color: #242426;
+  background-image:
+    linear-gradient(45deg, #2c2c2e 25%, transparent 25%),
+    linear-gradient(-45deg, #2c2c2e 25%, transparent 25%),
+    linear-gradient(45deg, transparent 75%, #2c2c2e 75%),
+    linear-gradient(-45deg, transparent 75%, #2c2c2e 75%);
+}
+
+/* Subtle macOS-style scrollbars */
+.macos-scroll::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+
+.macos-scroll::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+.macos-scroll::-webkit-scrollbar-thumb {
+  background: rgba(0, 0, 0, 0.16);
+  border-radius: 9999px;
+}
+
+.dark .macos-scroll::-webkit-scrollbar-thumb {
+  background: rgba(255, 255, 255, 0.18);
+}
+
+.macos-scroll::-webkit-scrollbar-thumb:hover {
+  background: rgba(0, 0, 0, 0.28);
+}
+
+.dark .macos-scroll::-webkit-scrollbar-thumb:hover {
+  background: rgba(255, 255, 255, 0.3);
+}
+
+/* Native macOS slider input styling */
+input[type='range'].apple-slider {
+  -webkit-appearance: none;
+  appearance: none;
+  height: 4px;
+  border-radius: 9999px;
+  outline: none;
+  cursor: pointer;
+}
+
+input[type='range'].apple-slider::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 16px;
+  height: 16px;
+  border-radius: 9999px;
+  background: #ffffff;
+  border: 0.5px solid rgba(0, 0, 0, 0.14);
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.22), 0 0 1px rgba(0, 0, 0, 0.12);
+  transition: transform 150ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+input[type='range'].apple-slider::-webkit-slider-thumb:hover {
+  transform: scale(1.1);
+}
+
+input[type='range'].apple-slider::-webkit-slider-thumb:active {
+  transform: scale(0.96);
+}
+
+input[type='range'].apple-slider::-moz-range-thumb {
+  width: 16px;
+  height: 16px;
+  border-radius: 9999px;
+  background: #ffffff;
+  border: 0.5px solid rgba(0, 0, 0, 0.14);
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.22);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    transition-duration: 0.01ms !important;
+  }
+}
