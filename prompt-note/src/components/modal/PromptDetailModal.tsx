@@ -1,0 +1,517 @@
+import React, { useEffect, useMemo, useState } from 'react';
+import { AnimatePresence, motion } from 'motion/react';
+import { Check, ChevronDown, ChevronUp, Copy, Heart, Pencil, Trash2, X } from 'lucide-react';
+import { toast } from 'sonner';
+import { PROMPT_CATEGORIES } from '../../constants/cardStyles';
+import { CreatePromptPayload, PromptCard, PromptCategory } from '../../types/prompt';
+import { extractPromptVariables, interpolatePromptTemplate } from '../../utils/promptVariables';
+import { QuoteCover } from '../cards/QuoteCover';
+
+interface PromptDetailModalProps {
+  prompt: PromptCard | null;
+  isFavorited: boolean;
+  isCopied: boolean;
+  onClose: () => void;
+  onCopyText: (text: string, id: string) => void;
+  onToggleFavorite: (id: string) => void;
+  onDeleteCustom?: (id: string) => void;
+  onUpdateLocal?: (id: string, patch: Partial<CreatePromptPayload>) => void;
+  isLocal?: (id: string) => boolean;
+}
+
+interface EditDraft {
+  title: string;
+  coverQuote: string;
+  promptContent: string;
+  categories: PromptCategory[];
+  description: string;
+  highlightText: string;
+  variableDefaults: Record<string, string>;
+}
+
+function toDraft(prompt: PromptCard): EditDraft {
+  return {
+    title: prompt.title,
+    coverQuote: prompt.coverQuote,
+    promptContent: prompt.promptContent,
+    categories: [...prompt.categories],
+    description: prompt.description ?? '',
+    highlightText: prompt.highlightText ?? '',
+    variableDefaults: { ...(prompt.variableDefaults ?? {}) },
+  };
+}
+
+export function PromptDetailModal({
+  prompt,
+  isFavorited,
+  isCopied,
+  onClose,
+  onCopyText,
+  onToggleFavorite,
+  onDeleteCustom,
+  onUpdateLocal,
+  isLocal,
+}: PromptDetailModalProps) {
+  const [variableValues, setVariableValues] = useState<Record<string, string>>({});
+  const [editing, setEditing] = useState(false);
+  const [draft, setDraft] = useState<EditDraft | null>(null);
+  const [showAdvanced, setShowAdvanced] = useState(false);
+  const [availableCategories, setAvailableCategories] = useState<PromptCategory[]>(PROMPT_CATEGORIES);
+
+  useEffect(() => {
+    setVariableValues(prompt?.variableDefaults ?? {});
+  }, [prompt?.id, prompt?.variableDefaults]);
+
+  // 切换卡片时重置编辑态，避免上一张卡片的草稿残留
+  useEffect(() => {
+    setEditing(false);
+    setDraft(null);
+    setShowAdvanced(false);
+  }, [prompt?.id]);
+
+  useEffect(() => {
+    if (!prompt) return;
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        onClose();
+      }
+    };
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  }, [prompt, onClose]);
+
+  // 标签分类与创建页保持一致：后端读取，失败回退内置
+  useEffect(() => {
+    fetch('/api/categories')
+      .then((res) => (res.ok ? (res.json() as Promise<{ name: string }[]>) : Promise.reject()))
+      .then((data) => {
+        const names = data.map((c) => c.name).filter(Boolean);
+        if (names.length) setAvailableCategories(names);
+      })
+      .catch(() => undefined);
+  }, []);
+
+  const variables = useMemo(
+    () => (prompt ? extractPromptVariables(prompt.promptContent) : []),
+    [prompt]
+  );
+  const editVariables = useMemo(
+    () => (draft ? extractPromptVariables(draft.promptContent) : []),
+    [draft]
+  );
+
+  const finalPromptText = useMemo(() => {
+    if (!prompt) return '';
+    return interpolatePromptTemplate(prompt.promptContent, variableValues);
+  }, [prompt, variableValues]);
+
+  const canEdit = Boolean(prompt && isLocal?.(prompt.id) && onUpdateLocal);
+
+  const openEdit = () => {
+    if (!prompt) return;
+    const nextDraft = toDraft(prompt);
+    setDraft(nextDraft);
+    // 已失效的分类仍保留在选项中，避免编辑时丢失
+    setAvailableCategories((prev) => {
+      const merged = [...prev];
+      nextDraft.categories.forEach((c) => {
+        if (!merged.includes(c)) merged.push(c);
+      });
+      return merged;
+    });
+    setShowAdvanced(false);
+    setEditing(true);
+  };
+
+  const saveEdit = () => {
+    if (!prompt || !draft || !onUpdateLocal) return;
+    if (!draft.title.trim() || !draft.coverQuote.trim() || !draft.promptContent.trim()) {
+      toast.error('标题、封面内容、提示词为必填');
+      return;
+    }
+    if (draft.categories.length === 0) {
+      toast.error('至少选择一个标签分类');
+      return;
+    }
+    const variableDefaults: Record<string, string> = {};
+    editVariables.forEach((v) => {
+      const value = draft.variableDefaults[v];
+      if (value) variableDefaults[v] = value;
+    });
+    onUpdateLocal(prompt.id, {
+      title: draft.title,
+      description: draft.description,
+      coverQuote: draft.coverQuote,
+      highlightText: draft.highlightText.trim() || undefined,
+      promptContent: draft.promptContent,
+      categories: draft.categories,
+      variableDefaults,
+    });
+    setEditing(false);
+    setDraft(null);
+  };
+
+  return (
+    <AnimatePresence>
+      {prompt && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 sm:p-6">
+          {/* Backdrop */}
+          <motion.div
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+            transition={{ duration: 0.22 }}
+            onClick={onClose}
+            className="fixed inset-0 bg-black/35 backdrop-blur-md"
+          />
+
+          {/* Modal Sheet */}
+          <motion.div
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="prompt-modal-title"
+            initial={{ opacity: 0, scale: 0.94, y: 18 }}
+            animate={{ opacity: 1, scale: 1, y: 0 }}
+            exit={{ opacity: 0, scale: 0.96, y: 12 }}
+            transition={{ type: 'spring', stiffness: 400, damping: 32 }}
+            className="relative z-10 w-full max-w-4xl max-h-[90vh] overflow-y-auto rounded-[26px] bg-white shadow-[0_24px_80px_rgba(0,0,0,0.22)] border border-black/[0.06]"
+          >
+            {/* Close Button */}
+            <button
+              type="button"
+              onClick={onClose}
+              aria-label="关闭弹窗"
+              className="absolute right-4 top-4 z-20 h-9 w-9 rounded-full bg-black/[0.05] hover:bg-black/[0.1] text-[#1D1D1F] flex items-center justify-center transition-colors cursor-pointer"
+            >
+              <X className="w-4 h-4" strokeWidth={2.2} />
+            </button>
+
+            <div className="grid grid-cols-1 md:grid-cols-12 gap-6 p-5 sm:p-8">
+              {/* Left Column: Visual Quote Cover (editing 时实时预览草稿) */}
+              <div className="md:col-span-5 flex flex-col justify-between gap-4">
+                <QuoteCover
+                  quote={editing && draft ? draft.coverQuote : prompt.coverQuote}
+                  highlightText={editing && draft ? draft.highlightText : prompt.highlightText}
+                  styleId={prompt.styleId}
+                  styleConfig={prompt.styleConfig}
+                  size="modal"
+                />
+
+                <div className="space-y-3">
+                  <div className="px-1 text-[12px] text-[#86868B]">
+                    {(editing && draft ? draft.categories : prompt.categories).join(' · ')}
+                  </div>
+                  {!editing && (canEdit || (prompt.isCustom && onDeleteCustom)) && (
+                    <div className="flex gap-2.5">
+                      {canEdit && (
+                        <button
+                          type="button"
+                          onClick={openEdit}
+                          className="flex-1 h-10 inline-flex items-center justify-center gap-1.5 rounded-xl bg-[#F5F5F7] hover:bg-[#EAEAEF] text-[#1D1D1F] text-[13px] font-medium transition-colors cursor-pointer"
+                        >
+                          <Pencil className="w-4 h-4" strokeWidth={2} />
+                          <span>编辑卡片</span>
+                        </button>
+                      )}
+                      {prompt.isCustom && onDeleteCustom && (
+                        <button
+                          type="button"
+                          onClick={() => {
+                            onDeleteCustom(prompt.id);
+                            onClose();
+                          }}
+                          className="flex-1 h-10 inline-flex items-center justify-center gap-1.5 rounded-xl bg-[#FFF0F0] hover:bg-[#FFE5E5] text-[#FF3B30] text-[13px] font-medium transition-colors cursor-pointer"
+                        >
+                          <Trash2 className="w-4 h-4" strokeWidth={2} />
+                          <span>删除卡片</span>
+                        </button>
+                      )}
+                    </div>
+                  )}
+                </div>
+              </div>
+
+              {/* Right Column: 详情态 / 编辑态 */}
+              <div className="md:col-span-7 flex flex-col justify-between gap-5">
+                {editing && draft ? (
+                  <div className="space-y-4 pr-2">
+                    <h2
+                      id="prompt-modal-title"
+                      className="text-[22px] font-bold tracking-tight text-[#1D1D1F] leading-[1.3]"
+                    >
+                      编辑卡片
+                    </h2>
+
+                    {/* 标题 */}
+                    <div className="space-y-1.5">
+                      <label htmlFor="edit-title" className="block text-[13px] font-semibold text-[#1D1D1F]">
+                        标题
+                      </label>
+                      <input
+                        id="edit-title"
+                        type="text"
+                        value={draft.title}
+                        onChange={(e) => setDraft({ ...draft, title: e.target.value })}
+                        maxLength={60}
+                        className="w-full h-10 rounded-xl bg-[#F5F5F7] border border-transparent px-3.5 text-[13px] text-[#1D1D1F] focus:bg-white focus:border-[#0071E3] focus:outline-none focus:ring-3 focus:ring-[#0071E3]/15 transition-all"
+                      />
+                    </div>
+
+                    {/* 封面内容 */}
+                    <div className="space-y-1.5">
+                      <label htmlFor="edit-cover" className="block text-[13px] font-semibold text-[#1D1D1F]">
+                        封面内容
+                      </label>
+                      <textarea
+                        id="edit-cover"
+                        rows={3}
+                        value={draft.coverQuote}
+                        onChange={(e) => setDraft({ ...draft, coverQuote: e.target.value })}
+                        className="w-full rounded-xl bg-[#F5F5F7] border border-transparent px-3.5 py-2.5 text-[13px] text-[#1D1D1F] focus:bg-white focus:border-[#0071E3] focus:outline-none focus:ring-3 focus:ring-[#0071E3]/15 transition-all resize-none"
+                      />
+                    </div>
+
+                    {/* 标签分类 */}
+                    <div className="space-y-1.5">
+                      <label className="block text-[13px] font-semibold text-[#1D1D1F]">标签分类</label>
+                      <div className="flex flex-wrap gap-2">
+                        {availableCategories.map((c) => {
+                          const active = draft.categories.includes(c);
+                          return (
+                            <button
+                              key={c}
+                              type="button"
+                              onClick={() =>
+                                setDraft({
+                                  ...draft,
+                                  categories: active
+                                    ? draft.categories.filter((x) => x !== c)
+                                    : [...draft.categories, c],
+                                })
+                              }
+                              className={`px-3 py-1 rounded-full text-[12px] font-medium transition-colors cursor-pointer border ${
+                                active
+                                  ? 'bg-[#1D1D1F] text-white border-[#1D1D1F]'
+                                  : 'bg-[#F5F5F7] text-[#6E6E73] border-transparent hover:text-[#1D1D1F]'
+                              }`}
+                            >
+                              {c}
+                            </button>
+                          );
+                        })}
+                      </div>
+                    </div>
+
+                    {/* 提示词 */}
+                    <div className="space-y-1.5">
+                      <label htmlFor="edit-prompt" className="block text-[13px] font-semibold text-[#1D1D1F]">
+                        提示词
+                      </label>
+                      <textarea
+                        id="edit-prompt"
+                        rows={5}
+                        value={draft.promptContent}
+                        onChange={(e) => setDraft({ ...draft, promptContent: e.target.value })}
+                        className="w-full rounded-xl bg-[#F5F5F7] border border-transparent px-3.5 py-2.5 text-[13px] text-[#1D1D1F] focus:bg-white focus:border-[#0071E3] focus:outline-none focus:ring-3 focus:ring-[#0071E3]/15 transition-all resize-none"
+                      />
+                    </div>
+
+                    {/* 高级选项 */}
+                    <div>
+                      <button
+                        type="button"
+                        onClick={() => setShowAdvanced((v) => !v)}
+                        className="inline-flex items-center gap-1.5 text-[13px] font-semibold text-[#1D1D1F] cursor-pointer"
+                      >
+                        高级选项
+                        {showAdvanced ? <ChevronUp className="w-4 h-4" /> : <ChevronDown className="w-4 h-4" />}
+                      </button>
+                      {showAdvanced && (
+                        <div className="mt-2 space-y-3 rounded-2xl bg-[#F5F5F7] p-4">
+                          <div className="space-y-1.5">
+                            <label htmlFor="edit-desc" className="block text-[12px] font-medium text-[#1D1D1F]">
+                              描述信息
+                            </label>
+                            <input
+                              id="edit-desc"
+                              type="text"
+                              value={draft.description}
+                              onChange={(e) => setDraft({ ...draft, description: e.target.value })}
+                              maxLength={140}
+                              className="w-full h-9 rounded-xl bg-white border border-black/[0.06] px-3 text-[13px] text-[#1D1D1F] focus:outline-none focus:border-[#0071E3]"
+                            />
+                          </div>
+                          <div className="space-y-1.5">
+                            <label htmlFor="edit-highlight" className="block text-[12px] font-medium text-[#1D1D1F]">
+                              荧光笔高亮关键词
+                            </label>
+                            <input
+                              id="edit-highlight"
+                              type="text"
+                              value={draft.highlightText}
+                              onChange={(e) => setDraft({ ...draft, highlightText: e.target.value })}
+                              className="w-full h-9 rounded-xl bg-white border border-black/[0.06] px-3 text-[13px] text-[#1D1D1F] focus:outline-none focus:border-[#0071E3]"
+                            />
+                          </div>
+                          {editVariables.length > 0 && (
+                            <div className="space-y-2">
+                              <div className="text-[12px] font-medium text-[#1D1D1F]">变量默认值</div>
+                              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                                {editVariables.map((variable) => (
+                                  <div key={variable} className="space-y-1">
+                                    <label className="block text-[11px] font-medium text-[#6E6E73] truncate">
+                                      {variable}
+                                    </label>
+                                    <input
+                                      type="text"
+                                      value={draft.variableDefaults[variable] || ''}
+                                      onChange={(e) =>
+                                        setDraft({
+                                          ...draft,
+                                          variableDefaults: {
+                                            ...draft.variableDefaults,
+                                            [variable]: e.target.value,
+                                          },
+                                        })
+                                      }
+                                      className="w-full px-3 py-1.5 rounded-xl bg-white border border-black/[0.08] text-[13px] text-[#1D1D1F] focus:outline-none focus:border-[#0071E3]"
+                                    />
+                                  </div>
+                                ))}
+                              </div>
+                            </div>
+                          )}
+                        </div>
+                      )}
+                    </div>
+                  </div>
+                ) : (
+                  <div className="space-y-4">
+                    <div className="pr-8">
+                      <h2
+                        id="prompt-modal-title"
+                        className="text-[22px] font-bold tracking-tight text-[#1D1D1F] leading-[1.3]"
+                      >
+                        {prompt.title}
+                      </h2>
+                      <p className="mt-2 text-[14px] leading-[1.6] text-[#6E6E73]">
+                        {prompt.description}
+                      </p>
+                    </div>
+
+                    {/* Interactive Variable Fill-in Fields (if prompt has {{vars}}) */}
+                    {variables.length > 0 && (
+                      <div className="rounded-2xl bg-[#F5F5F7] p-4 space-y-3">
+                        <div className="text-[12px] font-medium text-[#6E6E73]">
+                          变量
+                        </div>
+                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                          {variables.map((variable) => (
+                            <div key={variable} className="space-y-1">
+                              <label className="block text-[11px] font-medium text-[#6E6E73] truncate">
+                                {variable}
+                              </label>
+                              <input
+                                type="text"
+                                value={variableValues[variable] || ''}
+                                onChange={(e) =>
+                                  setVariableValues((prev) => ({
+                                    ...prev,
+                                    [variable]: e.target.value,
+                                  }))
+                                }
+                                placeholder={`输入 ${variable}`}
+                                className="w-full px-3 py-1.5 rounded-xl bg-white border border-black/[0.08] text-[13px] text-[#1D1D1F] placeholder:text-[#AEAEB2] focus:outline-none focus:border-[#0071E3]"
+                              />
+                            </div>
+                          ))}
+                        </div>
+                      </div>
+                    )}
+
+                    {/* Full Prompt Content */}
+                    <div>
+                      <div className="flex items-center justify-between mb-2">
+                        <span className="text-[12px] font-medium text-[#86868B]">完整提示词模板</span>
+                        <span className="text-[11px] text-[#86868B] tabular-nums">
+                          {finalPromptText.length} 字符
+                        </span>
+                      </div>
+                      <pre className="w-full max-h-[260px] overflow-y-auto rounded-2xl bg-[#F5F5F7] border border-black/[0.05] p-4 text-[13px] leading-[1.65] text-[#1D1D1F] whitespace-pre-wrap break-words font-[inherit]">
+                        {finalPromptText}
+                      </pre>
+                    </div>
+                  </div>
+                )}
+
+                {/* Primary Modal Actions */}
+                {editing ? (
+                  <div className="flex items-center gap-3 pt-2">
+                    <motion.button
+                      type="button"
+                      whileTap={{ scale: 0.97 }}
+                      onClick={saveEdit}
+                      className="flex-1 h-11 rounded-full bg-[#1D1D1F] hover:bg-black text-white text-[14px] font-medium inline-flex items-center justify-center gap-2 transition-colors cursor-pointer"
+                    >
+                      <Check className="w-4 h-4" strokeWidth={2.4} />
+                      <span>保存修改</span>
+                    </motion.button>
+                    <motion.button
+                      type="button"
+                      whileTap={{ scale: 0.94 }}
+                      onClick={() => {
+                        setEditing(false);
+                        setDraft(null);
+                      }}
+                      className="h-11 px-5 rounded-full border border-black/[0.1] bg-white text-[#1D1D1F] text-[14px] font-medium hover:bg-[#F5F5F7] transition-colors cursor-pointer"
+                    >
+                      取消
+                    </motion.button>
+                  </div>
+                ) : (
+                  <div className="flex items-center gap-3 pt-2">
+                    <motion.button
+                      type="button"
+                      whileTap={{ scale: 0.97 }}
+                      onClick={() => onCopyText(finalPromptText, prompt.id)}
+                      className="flex-1 h-11 rounded-full bg-[#1D1D1F] hover:bg-black text-white text-[14px] font-medium inline-flex items-center justify-center gap-2 shadow-[0_4px_14px_rgba(0,0,0,0.28)] transition-colors cursor-pointer"
+                    >
+                      {isCopied ? (
+                        <>
+                          <Check className="w-4 h-4" strokeWidth={2.4} />
+                          <span>已复制到剪贴板</span>
+                        </>
+                      ) : (
+                        <>
+                          <Copy className="w-4 h-4" strokeWidth={2} />
+                          <span>一键复制提示词</span>
+                        </>
+                      )}
+                    </motion.button>
+
+                    <motion.button
+                      type="button"
+                      whileTap={{ scale: 0.94 }}
+                      onClick={() => onToggleFavorite(prompt.id)}
+                      className={`h-11 px-5 rounded-full border text-[14px] font-medium inline-flex items-center justify-center gap-2 transition-colors cursor-pointer ${
+                        isFavorited
+                          ? 'bg-[#FFF0F0] border-[#FF3B30]/25 text-[#FF3B30]'
+                          : 'bg-white border-black/[0.1] text-[#1D1D1F] hover:bg-[#F5F5F7]'
+                      }`}
+                    >
+                      <Heart
+                        className={`w-4 h-4 ${isFavorited ? 'fill-[#FF3B30] text-[#FF3B30]' : ''}`}
+                        strokeWidth={2}
+                      />
+                      <span>{isFavorited ? '已收藏' : '收藏'}</span>
+                    </motion.button>
+                  </div>
+                )}
+              </div>
+            </div>
+          </motion.div>
+        </div>
+      )}
+    </AnimatePresence>
+  );
+}

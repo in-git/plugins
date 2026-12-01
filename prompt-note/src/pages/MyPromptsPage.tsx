@@ -1,0 +1,227 @@
+import React, { useMemo, useState } from 'react';
+import { motion } from 'motion/react';
+import { Heart, LayoutGrid, Plus, Sparkles } from 'lucide-react';
+import { Link, useLocation } from 'react-router-dom';
+import { CategoryFilterBar } from '../components/filters/CategoryFilterBar';
+import { getColumnCount, MasonryGrid } from '../components/masonry/MasonryGrid';
+import { PromptDetailModal } from '../components/modal/PromptDetailModal';
+import { usePromptStore } from '../context/PromptContext';
+import { useCopyToClipboard } from '../hooks/useCopyToClipboard';
+import { CreatePromptPayload, PromptCard, PromptCategory } from '../types/prompt';
+
+type TabKey = 'all' | 'favorites' | 'created';
+
+const TAB_META: { key: TabKey; label: string; path: string; icon: React.ReactNode }[] = [
+  { key: 'all', label: '全部', path: '/myprompts', icon: <LayoutGrid className="w-4 h-4" strokeWidth={2} /> },
+  { key: 'favorites', label: '我的收藏', path: '/myprompts/favorites', icon: <Heart className="w-4 h-4" strokeWidth={2} /> },
+  { key: 'created', label: '我的创建', path: '/myprompts/created', icon: <Sparkles className="w-4 h-4" strokeWidth={2} /> },
+];
+
+export function MyPromptsPage() {
+  const location = useLocation();
+  const {
+    prompts,
+    isFavorite,
+    toggleFavorite,
+    deleteCustomPrompt,
+    isLocalCard,
+    updateLocalPrompt,
+  } = usePromptStore();
+  const { copiedId, copyText } = useCopyToClipboard();
+
+  const activeTab: TabKey = location.pathname.startsWith('/myprompts/favorites')
+    ? 'favorites'
+    : location.pathname.startsWith('/myprompts/created')
+      ? 'created'
+      : 'all';
+
+  const myPrompts = useMemo(
+    () => prompts.filter((p) => p.isCustom || isFavorite(p.id)),
+    [prompts, isFavorite]
+  );
+
+  const counts = useMemo(
+    () => ({
+      all: myPrompts.length,
+      favorites: prompts.filter((p) => isFavorite(p.id)).length,
+      created: prompts.filter((p) => p.isCustom).length,
+    }),
+    [prompts, isFavorite, myPrompts]
+  );
+
+  const [selectedCategories, setSelectedCategories] = useState<PromptCategory[]>([]);
+  const [searchQuery, setSearchQuery] = useState('');
+  const [activePrompt, setActivePrompt] = useState<PromptCard | null>(null);
+  const [columnCount, setColumnCount] = useState<number>(() =>
+    typeof window !== 'undefined' ? getColumnCount(window.innerWidth) : 4
+  );
+
+  const handleToggleCategory = (category: PromptCategory) => {
+    setSelectedCategories((prev) =>
+      prev.includes(category) ? prev.filter((c) => c !== category) : [...prev, category]
+    );
+  };
+
+  const sourcePrompts = useMemo(() => {
+    if (activeTab === 'favorites') return prompts.filter((p) => isFavorite(p.id));
+    if (activeTab === 'created') return prompts.filter((p) => p.isCustom);
+    return myPrompts;
+  }, [prompts, isFavorite, activeTab, myPrompts]);
+
+  const filteredPrompts = useMemo(() => {
+    const query = searchQuery.trim().toLowerCase();
+    return sourcePrompts.filter((item) => {
+      const matchesCategory =
+        selectedCategories.length === 0 ||
+        selectedCategories.some((cat) => item.categories.includes(cat));
+      if (!matchesCategory) return false;
+      if (!query) return true;
+      return (
+        item.title.toLowerCase().includes(query) ||
+        item.description.toLowerCase().includes(query) ||
+        item.coverQuote.toLowerCase().includes(query) ||
+        item.promptContent.toLowerCase().includes(query)
+      );
+    });
+  }, [sourcePrompts, selectedCategories, searchQuery]);
+
+  const handleQuickCopy = (prompt: PromptCard, e: React.MouseEvent) => {
+    e.stopPropagation();
+    copyText(prompt.promptContent, prompt.id);
+  };
+
+  const handleQuickFavorite = (id: string, e: React.MouseEvent) => {
+    e.stopPropagation();
+    toggleFavorite(id);
+  };
+
+  // 本地卡片编辑保存后同步弹窗内的卡片，使详情态立即显示最新内容
+  const handleUpdateLocal = (id: string, patch: Partial<CreatePromptPayload>) => {
+    const updated = updateLocalPrompt(id, patch);
+    if (updated) setActivePrompt(updated);
+  };
+
+  const resetFilters = () => {
+    setSelectedCategories([]);
+    setSearchQuery('');
+  };
+
+  const activeMeta = TAB_META.find((t) => t.key === activeTab)!;
+
+  return (
+    <motion.main
+      initial={{ opacity: 0, y: 8 }}
+      animate={{ opacity: 1, y: 0 }}
+      transition={{ duration: 0.3, ease: [0.16, 1, 0.3, 1] }}
+      className="page-container w-full py-6 sm:py-8"
+    >
+      <div className="mb-6 sm:mb-7 flex items-start justify-between gap-4">
+        <div>
+          <h1 className="text-[26px] sm:text-[32px] font-bold tracking-tight text-[#1D1D1F] leading-[1.2]">
+            我的提示词
+          </h1>
+        </div>
+        <Link
+          to="/create"
+          className="mt-1 inline-flex items-center gap-1.5 px-4 py-2.5 rounded-full bg-[#1D1D1F] hover:bg-black text-white text-[13px] font-medium whitespace-nowrap shrink-0 transition-colors"
+        >
+          <Plus className="w-4 h-4" strokeWidth={2.3} />
+          新建卡片
+        </Link>
+      </div>
+
+      {/* 三个分类标签 */}
+      <div className="flex flex-wrap items-center gap-2 mb-5">
+        {TAB_META.map((tab) => {
+          const active = tab.key === activeTab;
+          return (
+            <Link
+              key={tab.key}
+              to={tab.path}
+              className={`inline-flex items-center gap-2 px-4 py-2 rounded-full text-[13px] font-medium border transition-colors ${
+                active
+                  ? 'bg-[#1D1D1F] text-white border-[#1D1D1F]'
+                  : 'bg-white text-[#6E6E73] border-black/[0.06] hover:text-[#1D1D1F] hover:border-black/[0.15]'
+              }`}
+            >
+              {tab.icon}
+              {tab.label}
+              <span
+                className={`tabular-nums text-[12px] ${
+                  active ? 'text-white/70' : 'text-[#AEAEB2]'
+                }`}
+              >
+                {counts[tab.key]}
+              </span>
+            </Link>
+          );
+        })}
+      </div>
+
+      {sourcePrompts.length === 0 ? (
+        <div className="rounded-[24px] bg-white border border-black/[0.05] py-24 px-6 text-center shadow-[0_2px_12px_rgba(0,0,0,0.03)]">
+          <div className="mx-auto mb-4 h-12 w-12 rounded-full bg-[#F5F5F7] flex items-center justify-center text-[#86868B]">
+            {activeMeta.icon}
+          </div>
+          <p className="text-[17px] font-semibold text-[#1D1D1F]">
+            {activeTab === 'favorites' ? '收藏夹还是空的' : '还没有创建过卡片'}
+          </p>
+          <Link
+            to={activeTab === 'favorites' ? '/' : '/create'}
+            className="mt-6 inline-flex items-center justify-center px-5 py-2.5 rounded-full bg-[#1D1D1F] hover:bg-black text-white text-[13px] font-medium transition-colors"
+          >
+            {activeTab === 'favorites' ? '前往发现广场' : '新建卡片'}
+          </Link>
+        </div>
+      ) : (
+        <>
+          <CategoryFilterBar
+            selectedCategories={selectedCategories}
+            onToggleCategory={handleToggleCategory}
+            onClearCategories={() => setSelectedCategories([])}
+            searchQuery={searchQuery}
+            onSearchChange={setSearchQuery}
+            totalCount={filteredPrompts.length}
+            columnCount={columnCount}
+            onColumnCountChange={setColumnCount}
+          />
+
+          {filteredPrompts.length > 0 ? (
+            <MasonryGrid
+              items={filteredPrompts}
+              columnsOverride={columnCount}
+              isFavorite={isFavorite}
+              copiedId={copiedId}
+              onSelect={setActivePrompt}
+              onCopy={handleQuickCopy}
+              onToggleFavorite={handleQuickFavorite}
+            />
+          ) : (
+            <div className="rounded-[24px] bg-white border border-black/[0.05] py-16 px-6 text-center shadow-[0_2px_12px_rgba(0,0,0,0.03)]">
+              <p className="text-[15px] font-semibold text-[#1D1D1F]">当前筛选下暂无卡片</p>
+              <button
+                type="button"
+                onClick={resetFilters}
+                className="mt-4 px-4 py-2 rounded-full bg-[#1D1D1F] text-white text-[13px] font-medium cursor-pointer"
+              >
+                清除筛选条件
+              </button>
+            </div>
+          )}
+        </>
+      )}
+
+      <PromptDetailModal
+        prompt={activePrompt}
+        isFavorited={activePrompt ? isFavorite(activePrompt.id) : false}
+        isCopied={activePrompt ? copiedId === activePrompt.id : false}
+        onClose={() => setActivePrompt(null)}
+        onCopyText={(text, id) => copyText(text, id)}
+        onToggleFavorite={toggleFavorite}
+        onDeleteCustom={deleteCustomPrompt}
+        onUpdateLocal={handleUpdateLocal}
+        isLocal={isLocalCard}
+      />
+    </motion.main>
+  );
+}
