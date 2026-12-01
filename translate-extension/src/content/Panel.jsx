@@ -42,7 +42,6 @@ export default function Panel({
   translationColor = '#5a77ed',
   onColorChange,
   onClose,
-  onTranslatePage,
 }) {
   const panelRef = useRef(null);
   const copyTimer = useRef(0);
@@ -106,7 +105,7 @@ export default function Panel({
   };
 
   return (
-    <div className="et-panel" role="dialog" aria-label="文龙翻译" ref={panelRef} style={style}>
+    <div className="et-panel" role="dialog" aria-label="极简翻译" ref={panelRef} style={style}>
       <div className="et-decor" aria-hidden="true">
         <span className="et-planet" />
       </div>
@@ -117,7 +116,7 @@ export default function Panel({
             <span className="et-title-from">{sourceLabel}</span>
             <span className="et-title-to">{targetLabel}</span>
           </h2>
-          <p className="et-subtitle">Alt+Z 取消</p>
+          <p className="et-subtitle">Alt+T 翻译，点按复制 <span className="et-chevron">›</span></p>
         </div>
         <button className="et-icon" type="button" title="关闭" aria-label="关闭" onClick={onClose}>
           ✕
@@ -151,8 +150,8 @@ export default function Panel({
         )}
       </div>
 
-      <div className="et-foot">
-        {status === 'done' ? (
+      {status === 'done' && (
+        <div className="et-foot">
           <label className="et-color-field">
             <span>译文色</span>
             <input
@@ -163,30 +162,16 @@ export default function Panel({
               aria-label="整页译文颜色"
             />
           </label>
-        ) : (
-          <span />
-        )}
-        <div className="et-actions">
-          <button
-            className="et-btn-ghost"
-            type="button"
-            title="翻译整页 / 隐藏译文（Alt+Shift+Z）"
-            onClick={onTranslatePage}
-          >
-            整页翻译
-          </button>
-          {status === 'done' && (
-            <>
-              <button className="et-btn-ghost" type="button" onClick={onClose}>
-                关闭
-              </button>
-              <button className="et-btn" type="button" onClick={handleCopy}>
-                {copied ? '已复制' : '复制'}
-              </button>
-            </>
-          )}
+          <div className="et-actions">
+            <button className="et-btn-ghost" type="button" onClick={onClose}>
+              关闭
+            </button>
+            <button className="et-btn" type="button" onClick={handleCopy}>
+              {copied ? '已复制' : '复制'}
+            </button>
+          </div>
         </div>
-      </div>
+      )}
     </div>
   );
 }

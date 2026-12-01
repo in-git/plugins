@@ -6,7 +6,7 @@ import {
 // chrome.storage.local 统一读写，多模块通过 onChanged 保持同步
 
 const SETTINGS_VERSION_KEY = 'settingsVersion';
-// v2：Alt+Z 快捷键翻译开关默认开启，旧用户一次性迁移
+// v2：Alt+T 快捷键翻译开关默认开启，旧用户一次性迁移
 const SETTINGS_VERSION = 2;
 
 export async function getSettings() {

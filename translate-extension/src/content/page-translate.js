@@ -20,7 +20,6 @@ const LAYER_ATTR = 'data-et-page-tx-layer'; // 历史遗留标记，仅用于清
 const WRAPPER_ATTR = 'data-et-page-tx-unit'; // 历史遗留标记，仅用于清理旧版本节点
 const FLOAT_ATTR = 'data-et-page-tx-float'; // 历史遗留标记，仅用于清理旧版本节点
 const STATUS_ID = 'et-page-translate-status';
-const TOP_HINT_ID = 'et-page-translate-hint';
 const XHTML_NS = 'http://www.w3.org/1999/xhtml';
 // 按钮/链接类元素：译文直接替换其原文文本
 const INTERACTIVE_SELECTOR = 'a[href], button, [role="button"], [role="tab"], [role="menuitem"]';
@@ -143,30 +142,6 @@ const STATUS_CSS = `
 }
 `;
 
-const TOP_HINT_CSS = `
-:host {
-  all: initial;
-}
-.hint {
-  position: fixed;
-  top: 12px;
-  left: 50%;
-  transform: translateX(-50%);
-  z-index: 2147483647;
-  max-width: calc(100vw - 32px);
-  padding: 6px 12px;
-  border-radius: 999px;
-  background: rgba(15, 23, 42, 0.9);
-  color: #f8fafc;
-  font: 12px/1.5 -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Microsoft YaHei', sans-serif;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  pointer-events: none;
-  box-shadow: 0 6px 20px rgba(15, 23, 42, 0.24);
-}
-`;
-
 // 会话内缓存：同页面同段落不重复请求，刷新页面即清空（不写盘）
 const cache = new Map();
 
@@ -182,7 +157,6 @@ let styleSheet = null;
 let statusHost = null;
 let statusBox = null;
 let statusTimer = 0;
-let hintHost = null;
 
 function isVisibleElement(el) {
   const style = window.getComputedStyle(el);
@@ -193,9 +167,9 @@ function isVisibleElement(el) {
 }
 
 // 找到文本节点所属的块级容器，译文插到它的末尾
-function nearestBlock(element, displayCache, boundary = document.body) {
+function nearestBlock(element, displayCache) {
   let el = element;
-  while (el && el !== boundary) {
+  while (el && el !== document.body) {
     let isBlock = displayCache.get(el);
     if (isBlock === undefined) {
       isBlock = BLOCK_DISPLAY.test(window.getComputedStyle(el).display);
@@ -204,7 +178,7 @@ function nearestBlock(element, displayCache, boundary = document.body) {
     if (isBlock) return el;
     el = el.parentElement;
   }
-  return boundary !== document.body && el === boundary ? boundary : null;
+  return null;
 }
 
 // 同一容器内的多个文本节点拼成一段，按文种决定是否补空格
@@ -227,12 +201,12 @@ function joinTextNodes(nodes) {
 }
 
 // 遍历页面收集待翻译段落；只取前 PAGE_MAX_SEGMENTS 个块级容器
-function collectSegments(root = document.body) {
+function collectSegments() {
   const groups = new Map();
   const displayCache = new Map();
 
   const walker = document.createTreeWalker(
-    root,
+    document.body,
     NodeFilter.SHOW_ELEMENT | NodeFilter.SHOW_TEXT,
     {
       acceptNode(node) {
@@ -258,11 +232,8 @@ function collectSegments(root = document.body) {
 
   let node = walker.nextNode();
   while (node) {
-    const interactive =
-      root === document.body && node.parentElement
-        ? node.parentElement.closest(INTERACTIVE_SELECTOR)
-        : null;
-    const container = interactive || nearestBlock(node.parentElement, displayCache, root);
+    const interactive = node.parentElement ? node.parentElement.closest(INTERACTIVE_SELECTOR) : null;
+    const container = interactive || nearestBlock(node.parentElement, displayCache);
     if (container) {
       let group = groups.get(container);
       if (!group) {
@@ -288,9 +259,7 @@ function collectSegments(root = document.body) {
   }
 
   // input / textarea 的 placeholder 也是可翻译文本
-  const fields = [];
-  if (root.matches && root.matches('input[placeholder], textarea[placeholder]')) fields.push(root);
-  fields.push(...root.querySelectorAll('input[placeholder], textarea[placeholder]'));
+  const fields = document.querySelectorAll('input[placeholder], textarea[placeholder]');
   for (const field of fields) {
     if (segments.length >= PAGE_MAX_SEGMENTS) break;
     if (field.namespaceURI !== XHTML_NS) continue;
@@ -475,26 +444,9 @@ function setStatus(text, options = {}) {
   }
 }
 
-export function showTopHint(text = 'Alt+Shift+Z 取消') {
-  if (hintHost && hintHost.isConnected && hintHost.dataset.hint === text) return;
-  hideTopHint();
-  hintHost = document.createElement('et-page-translate-hint');
-  hintHost.id = TOP_HINT_ID;
-  hintHost.dataset.hint = text;
-  const shadow = hintHost.attachShadow({ mode: 'closed' });
-  const sheet = new CSSStyleSheet();
-  sheet.replaceSync(TOP_HINT_CSS);
-  shadow.adoptedStyleSheets = [sheet];
-  const box = document.createElement('div');
-  box.className = 'hint';
-  box.textContent = text;
-  shadow.appendChild(box);
-  document.documentElement.appendChild(hintHost);
-}
-
-export function hideTopHint() {
-  if (hintHost) hintHost.remove();
-  hintHost = null;
+// 供外部复用的一次性提示（如黑名单站点）
+export function notify(text, tone = 'info') {
+  setStatus(text, { tone, duration: 2200 });
 }
 
 function renderTranslation(segment, text) {
@@ -571,39 +523,47 @@ async function requestBatch(texts, targetLang) {
   }
 }
 
-export async function togglePageTranslate({
-  targetLang,
-  translationColor: color,
-  root = document.body,
-  hint = 'Alt+Shift+Z 取消',
-}) {
+export async function togglePageTranslate({ targetLang, translationColor: color }) {
   if (active) {
-    restorePage();
+    restorePage(true);
     return;
   }
 
-  if (document.contentType === 'application/pdf') return;
+  if (document.contentType === 'application/pdf') {
+    notify('PDF 页面暂不支持整页翻译');
+    return;
+  }
 
   translationColor = normalizeColor(color);
   hideTranslations();
   active = true;
   const currentRun = ++runId;
 
-  const segments = collectSegments(root);
+  const segments = collectSegments();
   if (!segments.length) {
     active = false;
+    notify('未找到可翻译的内容');
     return;
   }
 
   ensureStyle();
-  showTopHint(hint);
+  setStatus(`正在翻译 0/${segments.length}`);
 
   let translated = 0;
   let unchanged = 0;
+  let failed = 0;
+
+  const reportProgress = () => {
+    if (currentRun !== runId) return;
+    setStatus(`正在翻译 ${translated + unchanged + failed}/${segments.length}`);
+  };
 
   const applyResult = (segment, value) => {
     const text = typeof value === 'string' ? value.trim() : '';
-    if (!text) return;
+    if (!text) {
+      failed += 1;
+      return;
+    }
     cache.set(`${targetLang}\u0000${segment.source}`, text);
     if (renderTranslation(segment, text)) translated += 1;
     else unchanged += 1;
@@ -627,7 +587,7 @@ export async function togglePageTranslate({
       active = false;
       hideTranslations();
       removeStyle();
-      hideTopHint();
+      notify('整页翻译失败，请稍后重试', 'error');
       return;
     }
 
@@ -635,9 +595,12 @@ export async function togglePageTranslate({
       active = false;
       hideTranslations();
       removeStyle();
-      hideTopHint();
+      notify('当前页面已是目标语言');
       return;
     }
+
+    const text = failed ? `已翻译 ${translated} 段，失败 ${failed} 段` : `已翻译 ${translated} 段`;
+    setStatus(text, { duration: 2600 });
   };
 
   if (!pending.length) {
@@ -658,6 +621,7 @@ export async function togglePageTranslate({
 
     if (response.ok && response.data && Array.isArray(response.data.texts)) {
       batch.forEach((item, index) => applyResult(item, response.data.texts[index]));
+      reportProgress();
       return;
     }
 
@@ -668,6 +632,8 @@ export async function togglePageTranslate({
       return;
     }
 
+    failed += batch.length;
+    reportProgress();
   };
 
   const batches = buildBatches(pending);
@@ -688,13 +654,14 @@ export async function togglePageTranslate({
   finish();
 }
 
-export function restorePage() {
+export function restorePage(showNotice = false) {
+  const wasActive = active;
   runId += 1;
   active = false;
   hideTranslations();
   removeStyle();
-  hideTopHint();
-  hideStatus();
+  if (showNotice && wasActive) notify('已恢复原文');
+  else hideStatus();
 }
 
 // 扩展重载或页面离开时清理，不打扰用户
@@ -738,6 +705,4 @@ export function cleanupStaleArtifacts() {
   document.querySelectorAll(`[${LAYER_ATTR}]`).forEach((node) => node.remove());
   const stale = document.getElementById(STATUS_ID);
   if (stale) stale.remove();
-  const staleHint = document.getElementById(TOP_HINT_ID);
-  if (staleHint) staleHint.remove();
 }

@@ -46,13 +46,13 @@ export default function App() {
   return (
     <div className="page">
       <header className="page-head">
-        <h1>文龙翻译</h1>
-        <p>按 Alt+Z 进入审查元素模式，点击页面元素后翻译该元素，再按一次取消；整页翻译会把译文插入原文下方，再按 Alt+Shift+Z 隐藏译文并恢复原文。每次都是即时请求，不保存历史。</p>
+        <h1>极简翻译</h1>
+        <p>选中文字后按 Alt+T 弹出译文，再按一次关闭；整页翻译会把译文插入原文下方，再按一次快捷键恢复。每次都是即时请求，不保存历史。</p>
       </header>
 
       <section className="card">
         <h2>翻译行为</h2>
-        <Field title="审查元素翻译" description="开启后按 Alt+Z 进入审查元素模式，点击元素后翻译；关闭后快捷键不响应">
+        <Field title="快捷键翻译" description="开启后选中文字按 Alt+T 弹出译文；关闭后快捷键不响应">
           <Switch
             label="快捷键翻译"
             checked={settings.selectionEnabled}
@@ -86,13 +86,13 @@ export default function App() {
 
       <section className="card">
         <h2>快捷键</h2>
-        <Field title="审查元素翻译" description="进入审查模式后再按一次即可取消">
+        <Field title="翻译当前选区" description="面板打开时再按一次即可关闭">
           <span className="shortcut-badge">{shortcuts.selection || '未设置'}</span>
           <button type="button" className="et-button" onClick={openShortcutSettings}>
             修改
           </button>
         </Field>
-        <Field title="整页翻译 / 隐藏译文" description="译文插入原文下方，再按一次即可隐藏译文并恢复原文">
+        <Field title="整页翻译" description="译文插入原文下方，再按一次即可恢复原文">
           <span className="shortcut-badge">{shortcuts.page || 'Alt+Shift+Z（默认）'}</span>
           <button type="button" className="et-button" onClick={openShortcutSettings}>
             修改
@@ -146,7 +146,7 @@ export default function App() {
           <li>选中文本与整页正文会发送到第三方翻译接口，扩展不做本地缓存与历史记录（整页译文仅在当前页面会话内复用）。</li>
           <li>输入框、地址栏、iframe、封闭 ShadowDOM、原生 PDF 与 Canvas 内容不参与翻译。</li>
           <li>整页翻译最多处理当前页面已加载的前 300 段可见文本，固定高度的容器可能出现排版错位。</li>
-          <li>内置黑名单站点（邮箱、网银等）不触发整页翻译，选中文字按 Alt+Z 仍可翻译。</li>
+          <li>内置黑名单站点（邮箱、网银等）不触发整页翻译，选中文字按 Alt+T 仍可翻译。</li>
           <li>仅适配 Chromium 内核浏览器，Manifest V3，不包含远程代码。</li>
         </ul>
       </section>

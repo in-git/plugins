@@ -28,13 +28,13 @@ export default function App() {
   return (
     <div className="popup">
       <header className="popup-head">
-        <span className="popup-title">文龙翻译</span>
+        <span className="popup-title">极简翻译</span>
         <span className="popup-shortcut">{shortcuts.selection || '未设置快捷键'}</span>
       </header>
 
-      <p className="popup-hint">整页翻译：{shortcuts.page || 'Alt+Shift+Z（默认）'}，再按一次隐藏译文/恢复原文</p>
+      <p className="popup-hint">整页翻译：{shortcuts.page || 'Alt+Shift+Z（默认）'}，再按一次恢复原文</p>
 
-      <Field title="快捷键翻译" description="开启后按 Alt+Z 进入审查元素模式，点击元素后翻译；再按一次取消">
+      <Field title="快捷键翻译" description="开启后选中文字，按 Alt+T 弹出译文；再按一次关闭">
         <Switch
           label="快捷键翻译"
           checked={settings.selectionEnabled}
