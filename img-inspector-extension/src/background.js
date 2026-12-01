@@ -3,18 +3,27 @@
 // 浏览器自身会带上该站点的 Cookie / Referer，不受 CORS 限制，也不需要先 fetch。
 // 只有打包 ZIP 才需要抓取字节。
 
-const VERSION = '1.0.40';
+const VERSION = '1.0.57';
 const PANEL_PAGE = 'popup.html';
 const WIDTH = 560;
 const HEIGHT = 620;
 
 // ---------- 打开面板 ----------
 
-// 每次点击都重新注入：不依赖 sendMessage 的返回值判断是否成功。
-// 旧版内容脚本残留的 onMessage 监听器会抢先应答 OPEN，
-// 用消息探测会让后台误判成功、永远不注入新版脚本。
-chrome.action.onClicked.addListener(function (tab) {
+// 点击图标：内容脚本已存在且版本一致时直接打开面板，避免重复注入脚本
+chrome.action.onClicked.addListener(async function (tab) {
   if (!tab || !tab.id) return;
+  try {
+    const info = await chrome.tabs.sendMessage(tab.id, { type: 'PING' }, { frameId: 0 });
+    if (info && info.version === VERSION) {
+      await chrome.tabs.sendMessage(tab.id, { type: 'OPEN' }, { frameId: 0 });
+      return;
+    }
+  } catch (err) { /* 尚未注入或版本过旧，继续注入 */ }
+  injectPanel(tab);
+});
+
+function injectPanel(tab) {
   chrome.scripting.executeScript({
     target: { tabId: tab.id },
     files: ['tailwind-css.js', 'zip.js', 'ui.js', 'content.js', 'bootstrap.js']
@@ -22,6 +31,19 @@ chrome.action.onClicked.addListener(function (tab) {
     console.warn('[图片探查器] 网页内注入失败，改用备用窗口', err);
     try { await openWindow(tab); } catch (e) { console.error('[图片探查器] 备用窗口也失败', e); }
   });
+}
+
+// 安装/更新后立即向已打开的网页补注入，让 Alt + 左键无需刷新页面即可使用
+chrome.runtime.onInstalled.addListener(async function () {
+  let tabs = [];
+  try { tabs = await chrome.tabs.query({}); } catch (e) { return; }
+  for (const tab of tabs) {
+    if (!tab || !tab.id || !/^https?:/i.test(tab.url || '')) continue;
+    chrome.scripting.executeScript({
+      target: { tabId: tab.id },
+      files: ['tailwind-css.js', 'zip.js', 'ui.js', 'content.js']
+    }).catch(function () { /* 个别页面禁止注入，忽略 */ });
+  }
 });
 
 async function openWindow(tab) {
@@ -65,6 +87,7 @@ function extensionOf(url, mime) {
 }
 
 function nameOf(item, index, mime) {
+  if (item && item.name) return safeName(item.name);
   let host = 'image';
   try { host = new URL(item.url).hostname || 'image'; } catch (err) { /* data URL */ }
   const dim = item.width && item.height ? '-' + item.width + 'x' + item.height : '';

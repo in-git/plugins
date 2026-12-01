@@ -1,3 +1,7 @@
+(function () {
+  // 重复注入保护：同一页面只初始化一次，避免 const 重复声明报错
+  if (globalThis.ZipWriter) return;
+
 const CRC_TABLE = (() => {
   const table = new Uint32Array(256);
   for (let n = 0; n < 256; n++) {
@@ -108,3 +112,5 @@ globalThis.ZipWriter = class ZipWriter {
     return new Blob([...this.localParts, ...this.centralParts, eocd], { type: 'application/zip' });
   }
 };
+
+})();

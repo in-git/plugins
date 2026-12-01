@@ -1,7 +1,7 @@
 (function () {
-  const VERSION = '1.0.40';
+  const VERSION = '1.0.57';
 
-  // 纯逻辑层：扫描、筛选、布局、下载、状态管理。
+  // 纯逻辑层：扫描、布局、下载、状态管理。
   // DOM 渲染完全交给 React（src/ui.jsx → ui.js）。
   const prev = window.__IMG_INSPECTOR_SESSION__;
   if (prev && prev.version === VERSION) {
@@ -16,6 +16,16 @@
 
   const clamp = (v, lo, hi) => Math.min(hi, Math.max(lo, v));
   const UI = () => globalThis.__IMG_INSPECTOR_UI__;
+
+  // 记录页面内最后一次左键点击的位置，面板从该位置弹出（面板自身的点击不算）
+  const lastClick = { x: 0, y: 0, ready: false };
+  document.addEventListener('pointerdown', (e) => {
+    if (e.button !== 0) return;
+    if (e.target && e.target.id === '__img_inspector_host__') return;
+    lastClick.x = e.clientX;
+    lastClick.y = e.clientY;
+    lastClick.ready = true;
+  }, true);
 
   // ==================== 扫描 ====================
 
@@ -138,102 +148,9 @@
     return { images: merged, title: main.title, url: main.url };
   }
 
-  // ==================== 筛选（纯函数） ====================
-
-  // 形状筛选：控制器宽高比 = 目标图片宽高比，容差内即命中；
-  // sizeMode = 'any' 不限大小，'gte' 面积大于控制器，'lte' 面积小于控制器。
-  // 默认不启用：进入页面不自动筛选，只有点「应用」或用开关手动启用后才生效。
-  const DEFAULT_CFG = {
-    enabled: false, boxW: 100, boxH: 100, scale: 1,
-    tolerance: 0.2, sizeMode: 'any', formats: [], sources: []
-  };
-  const cfg = Object.assign({}, DEFAULT_CFG, { formats: [], sources: [] });
-
-  // ==================== 配置持久化 ====================
-  // 关闭筛选器 / 刷新页面后仍保留上一次的筛选属性。
-  const CFG_KEY = 'ii-filter-cfg';
-  let saveTimer = 0;
-
-  function persistCfg() {
-    clearTimeout(saveTimer);
-    saveTimer = setTimeout(() => {
-      try {
-        if (!chrome.storage || !chrome.storage.local) return;
-        chrome.storage.local.set({
-          [CFG_KEY]: {
-            enabled: cfg.enabled, boxW: cfg.boxW, boxH: cfg.boxH, scale: cfg.scale,
-            tolerance: cfg.tolerance, sizeMode: cfg.sizeMode,
-            formats: cfg.formats.slice(), sources: cfg.sources.slice()
-          }
-        });
-      } catch (e) { /* 忽略 */ }
-    }, 150);
-  }
-
-  function restoreCfg() {
-    try {
-      if (!chrome.storage || !chrome.storage.local) return;
-      chrome.storage.local.get(CFG_KEY).then((res) => {
-        const d = res && res[CFG_KEY];
-        if (!d) return;
-        // 启用状态不恢复：每次进入页面都保持未筛选，需手动点「应用」
-        if (Number.isFinite(d.boxW)) cfg.boxW = clamp(Math.round(d.boxW), 10, 400);
-        if (Number.isFinite(d.boxH)) cfg.boxH = clamp(Math.round(d.boxH), 10, 400);
-        if (Number.isFinite(d.scale)) cfg.scale = clamp(d.scale, 0.1, 10);
-        if (Number.isFinite(d.tolerance)) cfg.tolerance = clamp(d.tolerance, 0.05, 0.6);
-        if (d.sizeMode === 'gte' || d.sizeMode === 'lte' || d.sizeMode === 'any') cfg.sizeMode = d.sizeMode;
-        // 旧版按宽/高筛选的配置：把“大于/小于”迁移为大小开关，形状沿用兼容默认值
-        else if (d.mode === 'gte' || d.mode === 'lte') cfg.sizeMode = d.mode;
-        if (Array.isArray(d.formats)) cfg.formats = d.formats.slice();
-        if (Array.isArray(d.sources)) cfg.sources = d.sources.slice();
-        applyFilter();
-      }).catch(() => {});
-    } catch (e) { /* 忽略 */ }
-  }
-
-  function extOf(url) {
-    try {
-      const m = new URL(url).pathname.match(/\.(jpe?g|png|gif|webp|svg|bmp|ico|avif)$/i);
-      if (!m) return 'other';
-      const ext = m[1].toLowerCase();
-      return ext === 'jpeg' ? 'jpg' : ext;
-    } catch (e) { return 'other'; }
-  }
-
-  function sourceGroup(source) {
-    if (source === 'background') return 'background';
-    if (source === 'img' || source === 'picture' || source === 'input') return 'img';
-    return 'other';
-  }
-
-  // 控制器折算后的目标尺寸与面积（方块 1px = scale 图片像素）
-  function thresholdOf(c) {
-    const w = Math.round(c.boxW * c.scale);
-    const h = Math.round(c.boxH * c.scale);
-    return { w, h, area: w * h };
-  }
-
-  // 形状筛选：控制器宽高比 = 目标图片宽高比，容差内即命中。
-  // sizeMode 可选再按面积约束大小；无法判断形状的图片一律不显示。
-  function passesFilter(img, c) {
-    if (!c.enabled) return true;
-    if (!(img.width > 0 && img.height > 0)) return false;
-    const targetRatio = c.boxW / c.boxH;
-    const ratio = img.width / img.height;
-    if (Math.abs(ratio - targetRatio) / targetRatio > c.tolerance) return false;
-    if (c.sizeMode === 'gte' || c.sizeMode === 'lte') {
-      const area = img.width * img.height;
-      if (c.sizeMode === 'gte' ? area < thresholdOf(c).area : area > thresholdOf(c).area) return false;
-    }
-    if (c.formats.length && c.formats.indexOf(extOf(img.url)) < 0) return false;
-    if (c.sources.length && c.sources.indexOf(sourceGroup(img.source)) < 0) return false;
-    return true;
-  }
-
   // ==================== 状态（useSyncExternalStore） ====================
 
-  let images = [];
-  let filtered = [];
+  let images = [];
   let layout = [];
   let visible = [];
   let canvasHeight = 0;
@@ -242,7 +159,6 @@
   let title = '';
   let status = '准备就绪';
   let statusKind = '';
-  let filterOpen = false;
   function dataUrlToBlob(dataUrl) {
     const comma = dataUrl.indexOf(',');
     if (comma < 0) throw new Error('裁剪数据无效');
@@ -275,18 +191,14 @@
   let snapshot = null;
 
   function buildSnapshot() {
-    const chosen = filtered.reduce((n, img) => n + (selected.has(img.url) ? 1 : 0), 0);
-    const unknownCount = images.reduce((n, img) => n + (img.width > 0 && img.height > 0 ? 0 : 1), 0);
+    const chosen = images.reduce((n, img) => n + (selected.has(img.url) ? 1 : 0), 0);
     return {
       site, title, currentUrl,
       total: images.length,
-      matched: filtered.length,
-      unknownCount,
+      matched: images.length,
       selectedCount: chosen,
-      allSelected: filtered.length > 0 && chosen === filtered.length,
-      status, statusKind, filterOpen,
-      cfg: Object.assign({}, cfg, { formats: cfg.formats.slice(), sources: cfg.sources.slice() }),
-      threshold: thresholdOf(cfg),
+      allSelected: images.length > 0 && chosen === images.length,
+      status, statusKind,
       layout, visible, canvasHeight,
       selected
     };
@@ -331,7 +243,7 @@
     return false;
   }
 
-  // 始终用面板实测宽度排版；筛选、重扫等重算布局时必须沿用上次测量值，
+  // 始终用面板实测宽度排版；重扫等重算布局时必须沿用上次测量值，
   // 否则会退回默认宽度、卡片全挤在左侧。还没测到宽度时按面板尺寸估算。
   function fallbackWidth() {
     return Math.min(window.innerWidth * 0.7, 1600) - 72;
@@ -344,7 +256,7 @@
     const innerWidth = colWidth - PAD * 2;
     const heights = new Array(cols).fill(0);
 
-    layout = filtered.map((img, i) => {
+    layout = images.map((img, i) => {
       const imgH = Math.round(innerWidth / ratioOf(img, i));
       const h = PAD + imgH + PAD;
       let c = 0;
@@ -353,17 +265,17 @@
       heights[c] += h + GAP;
       return item;
     });
-    canvasHeight = filtered.length ? Math.max(0, Math.max.apply(null, heights) - GAP) : 0;
-    // 筛选后内容变短时，把视口钳回有效范围，避免停在一片空白里
+    canvasHeight = images.length ? Math.max(0, Math.max.apply(null, heights) - GAP) : 0;
+    // 列表变化后内容变短时，把视口钳回有效范围，避免停在一片空白里
     scrollTop = clamp(scrollTop, 0, Math.max(0, canvasHeight - viewport));
     visible = [];
     updateVisible();
     notify();
   }
 
-  function applyFilter() {
-    filtered = images.filter((img) => passesFilter(img, cfg));
-    const urls = new Set(filtered.map((img) => img.url));
+  // 列表变化后重新排版并刷新面板
+  function refreshList() {
+    const urls = new Set(images.map((img) => img.url));
     Array.from(selected).forEach((u) => { if (!urls.has(u)) selected.delete(u); });
     computeLayout();
   }
@@ -404,14 +316,14 @@
         if (size) { img.width = size.w; img.height = size.h; changed = true; }
       }
     }));
-    if (changed && UI() && UI().isOpen()) applyFilter();
+    if (changed && UI() && UI().isOpen()) refreshList();
   }
 
   // ==================== 文件大小 ====================
 
   const byteCache = Object.create(null);
 
-  function dataUrlBytes(u) {
+  function dataUrlByteLength(u) {
     const comma = u.indexOf(',');
     if (comma < 0) return 0;
     const body = u.slice(comma + 1);
@@ -430,7 +342,7 @@
     });
     list.forEach((img) => {
       if (img.bytes) return;
-      if (/^data:/i.test(img.url)) { img.bytes = dataUrlBytes(img.url); return; }
+      if (/^data:/i.test(img.url)) { img.bytes = dataUrlByteLength(img.url); return; }
       if (map[img.url]) img.bytes = map[img.url];
     });
   }
@@ -470,13 +382,12 @@
     title = ((data.title || '') + '\n' + currentUrl).trim();
     site = '';
     try { site = new URL(currentUrl).hostname; } catch (e) { /* 忽略 */ }
-    applyFilter();
+    refreshList();
     attachTimingBytes(images);
     probeMissingSizes(images).catch((err) => console.warn('[图片探查器] 尺寸探测失败', err));
     probeMissingBytes(images).catch((err) => console.warn('[图片探查器] 大小探测失败', err));
-    setStatus(images.length
-      ? '扫描完成，共找到 ' + images.length + ' 张，符合筛选 ' + filtered.length + ' 张'
-      : '未找到图片；可点“加载更多”触发网页懒加载后重扫');
+    if (images.length) setStatus('扫描到 ' + images.length + ' 张图', 'success');
+    else setStatus('没有扫描到图片，可滚动页面后重试', 'error');
   }
 
   async function loadMore() {
@@ -571,7 +482,9 @@
     for (let start = 0; start < total; start += BATCH) {
       const batch = list.slice(start, start + BATCH);
       setStatus('正在打包 ' + Math.min(start + BATCH, total) + '/' + total + ' 张…');
-      const results = await Promise.all(batch.map((img) => fetchImageBytes(img.url)));
+      const results = await Promise.all(batch.map((img) => /^data:/i.test(img.url)
+        ? Promise.resolve({ dataUrl: img.url, type: ((img.url.match(/^data:([^;,]+)/i) || [])[1] || '') })
+        : fetchImageBytes(img.url)));
       for (let i = 0; i < batch.length; i++) {
         const res = results[i];
         if (!res) { fail++; continue; }
@@ -624,7 +537,7 @@
       try {
         result = await chrome.runtime.sendMessage({
           type: 'DOWNLOAD',
-          items: list.map((img) => ({ url: img.url, width: img.width, height: img.height }))
+          items: list.map((img) => ({ url: img.url, width: img.width, height: img.height, name: img.name || '' }))
         });
       } catch (err) {
         result = { ok: 0, fail: list.length, error: err && err.message ? err.message : String(err) };
@@ -663,62 +576,14 @@
 
   // ==================== Actions ====================
 
-  function setCfg(key, value) {
-    if (key === 'scale') cfg.scale = clamp(Number(value) || 1, 0.1, 10);
-    else if (key === 'tolerance') cfg.tolerance = clamp(Number(value) || 0.2, 0.05, 0.6);
-    else if (key === 'sizeMode') cfg.sizeMode = value === 'gte' || value === 'lte' ? value : 'any';
-    else if (key === 'boxW') cfg.boxW = clamp(Number(value) || 10, 10, 400);
-    else if (key === 'boxH') cfg.boxH = clamp(Number(value) || 10, 10, 400);
-    else return;
-    persistCfg();
-    applyFilter();
-  }
-
-  function setBoxSize(w, h) {
-    const nw = clamp(Math.round(w), 10, 400);
-    const nh = clamp(Math.round(h), 10, 400);
-    if (nw === cfg.boxW && nh === cfg.boxH && cfg.enabled) return;
-    cfg.boxW = nw;
-    cfg.boxH = nh;
-    cfg.enabled = true;
-    persistCfg();
-    applyFilter();
-  }
-
-  function toggleIn(arr, value) {
-    const at = arr.indexOf(value);
-    if (at >= 0) arr.splice(at, 1); else arr.push(value);
-    persistCfg();
-    applyFilter();
-  }
-
   const actions = {
     rescan,
     loadMore,
     close: () => { if (UI()) UI().close(); },
-    closePopover: () => { if (filterOpen) { filterOpen = false; notify(); } },
-    toggleFilter: () => { filterOpen = !filterOpen; notify(); },
-    toggleEnabled: () => { cfg.enabled = !cfg.enabled; persistCfg(); applyFilter(); },
-    setCfg,
-    setBoxSize,
-    resetFilter: () => {
-      cfg.enabled = DEFAULT_CFG.enabled;
-      cfg.boxW = DEFAULT_CFG.boxW;
-      cfg.boxH = DEFAULT_CFG.boxH;
-      cfg.scale = DEFAULT_CFG.scale;
-      cfg.tolerance = DEFAULT_CFG.tolerance;
-      cfg.sizeMode = DEFAULT_CFG.sizeMode;
-      cfg.formats = [];
-      cfg.sources = [];
-      persistCfg();
-      applyFilter();
-    },
-    chipFormat: (v) => toggleIn(cfg.formats, v),
-    chipSource: (v) => toggleIn(cfg.sources, v),
     clearSelection,
     selectAll: () => {
-      const all = filtered.length > 0 && filtered.every((img) => selected.has(img.url));
-      filtered.forEach((img) => { if (all) selected.delete(img.url); else selected.add(img.url); });
+      const all = images.length > 0 && images.every((img) => selected.has(img.url));
+      images.forEach((img) => { if (all) selected.delete(img.url); else selected.add(img.url); });
       notify();
     },
     toggleSelect: (idx) => {
@@ -728,12 +593,30 @@
       else selected.add(item.img.url);
       notify();
     },
+    // 从列表移除单张图片
+    removeImage: (idx) => {
+      const item = layout[idx];
+      if (!item) return;
+      const url = item.img.url;
+      images = images.filter((img) => img.url !== url);
+      selected.delete(url);
+      refreshList();
+      setStatus('已移除 1 张，已选 ' + selected.size + ' 张');
+    },
+    // 一键清空列表
+    clearAll: () => {
+      if (!images.length) return;
+      images = [];
+      selected.clear();
+      refreshList();
+      setStatus('列表已清空');
+    },
     // 下载选中：多张时打成 ZIP，单张直接下载
     downloadSelected: () => {
-      const list = filtered.filter((img) => selected.has(img.url));
+      const list = images.filter((img) => selected.has(img.url));
       return requestDownload(list, list.length > 1);
     },
-    // 打包下载 = 当前扫描到的全部图片（不受筛选影响）
+    // 打包下载 = 当前列表里的全部图片
     downloadAll: () => requestDownload(images, true),
     downloadOne: (idx) => {
       const item = layout[idx];
@@ -742,9 +625,78 @@
     },
     // 裁剪：先在后台抓取图片字节（绕过防盗链/CORS），再交给裁剪器
     fetchImage: (url) => chrome.runtime.sendMessage({ type: 'FETCH_IMAGE', url }),
-    saveCropped: (dataUrl, filename) => {
-      try { return Promise.resolve(saveDataUrl(dataUrl, filename)); }
-      catch (err) { return Promise.resolve({ ok: 0, error: String((err && err.message) || err) }); }
+    // 裁剪结果不直接下载，而是作为新图片加入下载队列
+    addCropped: (dataUrl, width, height, name) => {
+      try {
+        if (!dataUrl) return { ok: 0, error: '裁剪数据为空' };
+        const img = {
+          url: dataUrl,
+          source: 'crop',
+          width: Math.round(width) || 0,
+          height: Math.round(height) || 0,
+          bytes: dataUrlByteLength(dataUrl),
+          order: images.length,
+          name: name || ''
+        };
+        images.push(img);
+        selected.add(img.url);
+        refreshList();
+        setStatus('裁剪完成，已加入下载队列', 'success');
+        return { ok: 1 };
+      } catch (err) {
+        return { ok: 0, error: String((err && err.message) || err) };
+      }
+    },
+    // 拖拽放入的图片文件：转成 data URL 后加入下载队列
+    addFiles: async (files) => {
+      const list = Array.from(files || []).filter((f) => f && /^image\//i.test(f.type || ''));
+      if (!list.length) { setStatus('未识别到图片文件', 'error'); return { ok: 0, added: 0, error: 'no-image' }; }
+      setStatus('正在读取 ' + list.length + ' 个文件…');
+      let added = 0;
+      for (const file of list) {
+        try {
+          const dataUrl = await blobToDataUrl(file);
+          if (!dataUrl) continue;
+          if (images.some((item) => item.url === dataUrl)) { selected.add(dataUrl); added++; continue; }
+          const size = await probeOne(dataUrl);
+          images.push({
+            url: dataUrl,
+            source: 'drop',
+            width: size ? size.w : 0,
+            height: size ? size.h : 0,
+            bytes: file.size || dataUrlByteLength(dataUrl),
+            order: images.length,
+            name: file.name || ''
+          });
+          selected.add(dataUrl);
+          added++;
+        } catch (e) { /* 单个文件读取失败则跳过 */ }
+      }
+      if (!added) { setStatus('图片读取失败', 'error'); return { ok: 0, added: 0, error: 'read-failed' }; }
+      refreshList();
+      setStatus('已加入 ' + added + ' 张图片，当前已选 ' + selected.size + ' 张', 'success');
+      return { ok: 1, added };
+    },
+    // 从其他页面拖入的图片链接：直接加入下载队列
+    addUrls: (urls) => {
+      const added = [];
+      Array.from(urls || []).forEach((u) => {
+        const full = abs(u);
+        if (!full) return;
+        if (images.some((item) => item.url === full)) { selected.add(full); return; }
+        const img = { url: full, source: 'drop', width: 0, height: 0, order: images.length };
+        images.push(img);
+        selected.add(full);
+        added.push(img);
+      });
+      if (added.length) {
+        refreshList();
+        probeMissingSizes(added).catch(() => {});
+        probeMissingBytes(added).catch(() => {});
+      }
+      setStatus(added.length ? '已加入 ' + added.length + ' 张图片，当前已选 ' + selected.size + ' 张'
+        : '未识别到图片链接', added.length ? 'success' : 'error');
+      return { ok: added.length ? 1 : 0, added: added.length };
     },
     onScroll: (top, height, width) => {
       scrollTop = top || 0;
@@ -759,10 +711,79 @@
     }
   };
 
+  // ==================== Alt + 左键：页面图片加入下载队列 ====================
+
+  // 从点击目标向上找图片：img 元素优先，其次 background-image
+  function elementImage(el) {
+    let node = el;
+    while (node && node.nodeType === 1) {
+      if (String(node.tagName).toLowerCase() === 'img') {
+        return { url: node.currentSrc || node.src || '', el: node };
+      }
+      const urls = bgUrls(node, document.defaultView);
+      if (urls.length) return { url: urls[0], el: node };
+      node = node.parentElement;
+    }
+    return null;
+  }
+
+  function addPageImage(hit) {
+    const full = abs(hit.url);
+    if (!full) return;
+    let img = images.find((item) => item.url === full);
+    if (!img) {
+      img = {
+        url: full,
+        source: 'img',
+        width: hit.el.naturalWidth || 0,
+        height: hit.el.naturalHeight || 0,
+        order: images.length
+      };
+      images.push(img);
+      refreshList();
+      probeMissingSizes([img]).catch(() => {});
+      probeMissingBytes([img]).catch(() => {});
+    }
+    selected.add(full);
+    notify();
+    setStatus('已选 ' + selected.size + ' 张');
+    if (UI() && !UI().isOpen()) UI().open();
+  }
+
+  // 点击来自插件面板自身时不处理（Shadow DOM 事件会被重定向到宿主节点）
+  function fromPanel(e) {
+    const path = typeof e.composedPath === 'function' ? e.composedPath() : [];
+    return path.some((node) => node && node.id === '__img_inspector_host__');
+  }
+
+  // Alt + 左键：拦截默认行为（文字选中、链接下载/跳转），并加入下载队列
+  let altLeftTarget = null;
+  document.addEventListener('pointerdown', (e) => {
+    if (e.button !== 0 || !e.altKey || fromPanel(e)) { altLeftTarget = null; return; }
+    altLeftTarget = e.target;
+    e.preventDefault();
+    e.stopPropagation();
+  }, true);
+
+  document.addEventListener('click', (e) => {
+    const target = altLeftTarget || (e.altKey ? e.target : null);
+    altLeftTarget = null;
+    if (!target || fromPanel(e)) return;
+    e.preventDefault();
+    e.stopPropagation();
+    const hit = elementImage(target);
+    if (!hit || !hit.url) return;
+    addPageImage(hit);
+  }, true);
+
   // ==================== 注册 ====================
 
   const handler = function (msg, sender, sendResponse) {
     if (!msg) return false;
+    if (msg.type === 'PING') {
+      sendResponse({ version: VERSION });
+      return false;
+    }
     if (msg.type === 'FETCH_INPAGE') {
       fetchInPage(msg.url).then(sendResponse,
         (err) => sendResponse({ error: String((err && err.message) || err) }));
@@ -788,12 +809,12 @@
   };
 
   chrome.runtime.onMessage.addListener(handler);
-  restoreCfg();
   snapshot = buildSnapshot();
 
   window.__IMG_INSPECTOR_CONTROLLER__ = {
     getSnapshot: () => snapshot,
     subscribe: (fn) => { listeners.add(fn); return () => listeners.delete(fn); },
+    getPoint: () => ({ x: lastClick.x, y: lastClick.y, ready: lastClick.ready }),
     actions
   };
 

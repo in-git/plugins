@@ -1,6 +1,6 @@
 {
   "name": "img-inspector-extension",
-  "version": "1.0.45",
+  "version": "1.0.57",
   "private": true,
   "type": "module",
   "description": "Edge 扩展：React 实现的网页图片瀑布流探查器",
@@ -10,6 +10,7 @@
   },
   "dependencies": {
     "cropperjs": "^1.6.1",
+    "framer-motion": "^12.43.0",
     "react": "18.3.1",
     "react-dom": "18.3.1",
     "react-rnd": "10.5.2"

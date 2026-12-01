@@ -36,7 +36,7 @@ function visibleImages() {
 function render() {
   const list = visibleImages();
   const isList = viewMode === 'list';
-  grid.className = isList ? 'grid grid-cols-1 gap-2.5' : 'grid grid-cols-3 gap-4';
+  grid.className = isList ? 'grid grid-cols-1 gap-2' : 'grid grid-cols-3 gap-2';
   grid.innerHTML = '';
   countEl.textContent = list.length + ' 张';
 
@@ -44,18 +44,18 @@ function render() {
     const empty = document.createElement('div');
     empty.className = 'col-span-full flex flex-col items-center justify-center py-24 text-center';
     const icon = document.createElement('div');
-    icon.className = 'mb-6 text-[#d2d2d7]';
+    icon.className = 'mb-6 text-secondary/50';
     icon.innerHTML = '<svg viewBox="0 0 48 48" width="44" height="44" fill="none" stroke="currentColor" stroke-width="1.1" stroke-linecap="round" stroke-linejoin="round"><rect x="7" y="10" width="34" height="28" rx="3"/><circle cx="17" cy="20" r="3"/><path d="M7 33l10-9 7 6 7-8 10 11"/></svg>';
     const label = document.createElement('div');
-    label.className = 'text-[14px] font-medium text-ink';
-    label.textContent = '没有找到图片';
+    label.className = 'text-[14px] font-medium text-label';
+    label.textContent = '还没有图片';
     const rescan = document.createElement('button');
-    rescan.className = 'mt-7 inline-flex h-9 items-center gap-1.5 rounded-control bg-accent px-4 text-[12px] text-white transition-colors hover:bg-[#0071eb]';
+    rescan.className = 'ii-btn-primary mt-7';
     rescan.innerHTML = '<svg viewBox="0 0 20 20" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M16.5 10a6.5 6.5 0 1 1-1.9-4.6"/><path d="M16.5 3.5v4h-4"/></svg>重新扫描';
     rescan.addEventListener('click', scan);
     const tip = document.createElement('div');
-    tip.className = 'mt-6 max-w-[380px] text-[11px] leading-[1.9] text-subtle';
-    tip.textContent = '当前页面：' + (currentUrl || '未知') + '。部分网站图片需滚动后才加载，可滚动到页面底部再重新扫描。';
+    tip.className = 'mt-6 max-w-[380px] text-[11px] leading-[1.9] text-secondary';
+    tip.textContent = '点下方「重新扫描」开始扫描当前页面；部分网站图片需滚动后才加载。';
     empty.appendChild(icon);
     empty.appendChild(label);
     empty.appendChild(rescan);
@@ -68,28 +68,28 @@ function render() {
     const originalIndex = images.indexOf(img);
     const chosen = selected.has(img.url);
     const card = document.createElement('div');
-    card.className = 'relative flex overflow-hidden rounded-card bg-white transition-colors hover:border-black/[0.12] '
-      + (chosen ? 'border-accent ring-2 ring-accent/15' : 'border-black/[0.06]')
-      + (isList ? ' flex-row items-center pr-2.5' : ' flex-col');
+    card.className = 'relative flex overflow-hidden rounded-card bg-surface transition-colors hover:border-separator/20 '
+      + (chosen ? 'border-blue ring-2 ring-blue/20' : 'border-separator/10')
+      + (isList ? ' flex-row items-center pr-3' : ' flex-col');
 
     const check = document.createElement('input');
     check.type = 'checkbox';
-    check.className = 'sf-check z-10 ' + (isList ? 'left-3 top-1/2 -translate-y-1/2' : 'left-2.5 top-2.5');
+    check.className = 'sf-check z-10 ' + (isList ? 'left-3 top-1/2 -translate-y-1/2' : 'left-3 top-3');
     check.checked = chosen;
     check.addEventListener('change', () => {
       if (check.checked) selected.add(img.url);
       else selected.delete(img.url);
-      card.classList.toggle('border-accent', check.checked);
+      card.classList.toggle('border-blue', check.checked);
       card.classList.toggle('ring-2', check.checked);
-      card.classList.toggle('ring-accent/15', check.checked);
+      card.classList.toggle('ring-blue/20', check.checked);
       updateSelectAllLabel();
     });
     card.appendChild(check);
 
     const thumb = document.createElement('div');
     thumb.className = isList
-      ? 'flex h-14 w-20 shrink-0 items-center justify-center overflow-hidden bg-canvas'
-      : 'flex h-24 items-center justify-center overflow-hidden bg-canvas';
+      ? 'flex h-14 w-20 shrink-0 items-center justify-center overflow-hidden bg-grouped'
+      : 'flex h-24 items-center justify-center overflow-hidden bg-grouped';
     const preview = document.createElement('img');
     preview.src = img.url;
     preview.loading = 'lazy';
@@ -101,14 +101,14 @@ function render() {
 
     const meta = document.createElement('div');
     meta.className = isList
-      ? 'min-w-0 flex-1 px-4 py-2.5 text-[11px] leading-[1.5]'
-      : 'min-w-0 flex-1 px-3 pb-9 pt-2.5 text-[11px] leading-[1.5]';
+      ? 'min-w-0 flex-1 px-4 py-3 text-[11px] leading-[1.5]'
+      : 'min-w-0 flex-1 px-3 pb-8 pt-3 text-[11px] leading-[1.5]';
     const dim = document.createElement('span');
-    dim.className = 'block truncate text-subtle';
+    dim.className = 'block truncate text-secondary';
     dim.textContent = img.width && img.height ? `${img.width} × ${img.height} · ${img.source}` : img.source;
     meta.appendChild(dim);
     const src = document.createElement('span');
-    src.className = 'mt-0.5 block truncate text-[10px] text-[#aeaeb2]';
+    src.className = 'mt-0.5 block truncate text-[10px] text-secondary';
     let host = img.url;
     try { host = new URL(img.url).hostname || img.url; } catch (e) { /* data URL */ }
     src.textContent = host;
@@ -117,8 +117,8 @@ function render() {
     card.appendChild(meta);
 
     const dl = document.createElement('button');
-    dl.className = 'h-6 shrink-0 rounded-[7px] border border-black/[0.06] bg-white px-2.5 text-[10px] text-ink transition-colors hover:bg-canvas '
-      + (isList ? '' : 'absolute bottom-2.5 right-2.5 bg-white/95');
+    dl.className = 'h-6 shrink-0 rounded-control border border-separator/10 bg-surface px-3 text-[10px] text-label transition-colors hover:bg-grouped '
+      + (isList ? '' : 'absolute bottom-3 right-3 bg-surface/95');
     dl.textContent = '下载';
     dl.title = '下载这张图片';
     dl.addEventListener('click', async () => {
@@ -492,4 +492,4 @@ function bindEvents() {
 }
 
 bindEvents();
-scan();
+render();

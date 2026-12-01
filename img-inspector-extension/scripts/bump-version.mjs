@@ -33,4 +33,19 @@ try {
   // 没有 manifest 就跳过
 }
 
+// content.js / background.js 内部的 VERSION 常量（用于重复注入判断与注入版本校验），
+// 必须与 manifest 保持一致
+for (const file of ['content.js', 'background.js']) {
+  const filePath = resolve(root, 'src', file);
+  try {
+    const text = await readFile(filePath, 'utf8');
+    await writeFile(
+      filePath,
+      text.replace(/const VERSION = '\d+\.\d+\.\d+'/, `const VERSION = '${newVer}'`)
+    );
+  } catch {
+    // 文件不存在就跳过
+  }
+}
+
 console.log(`[bump] ${oldVer} → ${newVer}`);

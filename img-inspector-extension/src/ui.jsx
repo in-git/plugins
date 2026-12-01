@@ -1,10 +1,15 @@
 import React, { useSyncExternalStore, useEffect, useRef, useState } from 'react';
 import { createRoot } from 'react-dom/client';
+import { AnimatePresence, motion } from 'framer-motion';
 import { Rnd } from 'react-rnd';
 import Cropper from 'cropperjs';
 import cropperCss from 'cropperjs/dist/cropper.css';
 
 const controller = () => window.__IMG_INSPECTOR_CONTROLLER__;
+
+// Apple 原生弹簧过渡：入场淡入 + 上移，退场反向
+const SWIFTUI_SMOOTH = { type: 'spring', stiffness: 300, damping: 20 };
+const SHEET_SPRING = { type: 'spring', stiffness: 320, damping: 30 };
 
 // 作者联系方式 + 版本号（与记事本扩展保持一致）
 const AUTHOR_URL = 'https://space.bilibili.com/3706965849016893';
@@ -24,12 +29,18 @@ const AUTHOR_ICON = (() => {
 })();
 
 const ICON_PATHS = {
+  photos: <><rect x="2.6" y="2.6" width="6.2" height="6.2" rx="1.4" /><rect x="11.2" y="2.6" width="6.2" height="6.2" rx="1.4" /><rect x="2.6" y="11.2" width="6.2" height="6.2" rx="1.4" /><rect x="11.2" y="11.2" width="6.2" height="6.2" rx="1.4" /></>,
+  sliders: <><path d="M3 5h5M12 5h5M3 10h11M18 10h-1M3 15h3M10 15h7" /><circle cx="10" cy="5" r="1.5" /><circle cx="16" cy="10" r="1.5" /><circle cx="8" cy="15" r="1.5" /></>,
+  back: <><path d="M12 4l-6 6 6 6" /></>,
   refresh: <><path d="M16.5 10a6.5 6.5 0 1 1-1.9-4.6" /><path d="M16.5 3.5v4h-4" /></>,
   close: <><path d="M5 5l10 10M15 5L5 15" /></>,
-  filter: <><path d="M3 5h14M6 10h8M8.5 15h3" /></>,
   check: <><path d="M4.5 10.5l3.5 3.5 7.5-8" /></>,
   crop: <><path d="M6 2.5v11.5a1.5 1.5 0 0 0 1.5 1.5H19" /><path d="M2.5 6H14a1.5 1.5 0 0 1 1.5 1.5V19" /></>,
   download: <><path d="M10 3v9" /><path d="M6.5 8.5L10 12l3.5-3.5" /><path d="M4 16h12" /></>,
+  more: <><path d="M5.5 8l4.5 4.5L14.5 8" /></>,
+  package: <><path d="M10 2.8l6 3.2v8l-6 3.2-6-3.2v-8l6-3.2z" /><path d="M4 6l6 3.2 6-3.2" /><path d="M10 9.2v8" /></>,
+  trash: <><path d="M3.5 5.5h13" /><path d="M7.8 5.5V4.2a1.2 1.2 0 0 1 1.2-1.2h2a1.2 1.2 0 0 1 1.2 1.2v1.3" /><path d="M5.2 5.5l.7 9.8a1.2 1.2 0 0 0 1.2 1.1h5.8a1.2 1.2 0 0 0 1.2-1.1l.7-9.8" /><path d="M8.4 8.6v4.8M11.6 8.6v4.8" /></>,
+  info: <><circle cx="10" cy="10" r="7.3" /><path d="M10 9.2v4.6" /><path d="M10 6.4v.01" /></>,
   bili: <><rect x="2.6" y="4.8" width="14.8" height="11.4" rx="3.2" /><path d="M6.6 4.6L5.1 3" /><path d="M13.4 4.6L14.9 3" /><path d="M7.4 9.6v1.5" /><path d="M12.6 9.6v1.5" /></>
 };
 
@@ -54,74 +65,12 @@ function EmptyIcon() {
   );
 }
 
-const FORMATS = [['jpg', 'JPG'], ['png', 'PNG'], ['webp', 'WebP'], ['gif', 'GIF'], ['svg', 'SVG'], ['other', '其他']];
-const SOURCES = [['img', 'img 标签'], ['background', '背景图'], ['other', '其他来源']];
-// 形状容差：允许图片宽高比与控制器宽高比存在一定偏差
-const TOLERANCES = [
-  { value: 0.1, label: '严格 ±10%' },
-  { value: 0.2, label: '适中 ±20%' },
-  { value: 0.35, label: '宽松 ±35%' }
-];
-
-const DEFAULT_STAGE = 200;
-const MAX_BOX = 400;
-// 控制器全局状态：关闭筛选器再打开、切换页面时都保留大小与坐标，不再自动居中
-const boxState = { w: 0, h: 0, x: null, y: null };
-const EDGE = 'rgba(0, 122, 255, .55)';
-
-// 四角拖拽点尺寸（含可点击热区）
-const CORNER = 18;
-
-// 四条边 + 四个角都可拖拽
-const HANDLE_STYLES = {
-  top: { height: 8, width: '100%', top: -4, left: 0, background: EDGE, borderRadius: 4, cursor: 'ns-resize' },
-  bottom: { height: 8, width: '100%', bottom: -4, left: 0, background: EDGE, borderRadius: 4, cursor: 'ns-resize' },
-  left: { width: 8, height: '100%', left: -4, top: 0, background: EDGE, borderRadius: 4, cursor: 'ew-resize' },
-  right: { width: 8, height: '100%', right: -4, top: 0, background: EDGE, borderRadius: 4, cursor: 'ew-resize' },
-  topLeft: { width: CORNER, height: CORNER, left: -CORNER / 2, top: -CORNER / 2, cursor: 'nwse-resize' },
-  topRight: { width: CORNER, height: CORNER, right: -CORNER / 2, top: -CORNER / 2, cursor: 'nesw-resize' },
-  bottomLeft: { width: CORNER, height: CORNER, left: -CORNER / 2, bottom: -CORNER / 2, cursor: 'nesw-resize' },
-  bottomRight: { width: CORNER, height: CORNER, right: -CORNER / 2, bottom: -CORNER / 2, cursor: 'nwse-resize' }
-};
-
-const HANDLE_CLASSES = {
-  top: 'ii-handle ii-handle-top',
-  right: 'ii-handle ii-handle-right',
-  bottom: 'ii-handle ii-handle-bottom',
-  left: 'ii-handle ii-handle-left',
-  topLeft: 'ii-handle ii-handle-corner ii-handle-top-left',
-  topRight: 'ii-handle ii-handle-corner ii-handle-top-right',
-  bottomLeft: 'ii-handle ii-handle-corner ii-handle-bottom-left',
-  bottomRight: 'ii-handle ii-handle-corner ii-handle-bottom-right'
-};
-
-const RESIZE_ENABLED = {
-  top: true, right: true, bottom: true, left: true,
-  topLeft: true, topRight: true, bottomLeft: true, bottomRight: true
-};
-
-const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
-
 // 文件大小展示：B / KB / MB
 function fmtBytes(n) {
   if (!n || n < 1) return '';
   if (n < 1024) return Math.round(n) + ' B';
   if (n < 1024 * 1024) return (n / 1024).toFixed(1) + ' KB';
   return (n / 1024 / 1024).toFixed(1) + ' MB';
-}
-
-// 按舞台尺寸收敛方框：始终保留已有坐标，只有首次出现（还没有坐标）时居中一次
-function fitBox(state, stage) {
-  const w = clamp(Math.round(state.w || 100), 10, Math.min(stage, MAX_BOX));
-  const h = clamp(Math.round(state.h || 100), 10, Math.min(stage, MAX_BOX));
-  const x = Number.isFinite(state.x) ? state.x : (stage - w) / 2;
-  const y = Number.isFinite(state.y) ? state.y : (stage - h) / 2;
-  return {
-    w,
-    h,
-    x: clamp(Math.round(x), 0, stage - w),
-    y: clamp(Math.round(y), 0, stage - h)
-  };
 }
 
 function Thumb({ url, height, children }) {
@@ -156,252 +105,55 @@ function Card({ item, chosen, actions, onCrop, notify }) {
     }
   };
   return (
-    <div className={'ii-card' + (chosen ? ' is-selected' : '')}
+    <motion.div
+      className={'ii-card' + (chosen ? ' is-selected' : '')}
       style={{ left: item.left, top: item.top, width: item.width, height: item.height }}
+      initial={{ opacity: 0, y: 8 }}
+      animate={{ opacity: 1, y: 0 }}
+      transition={{ ...SWIFTUI_SMOOTH, delay: Math.min(((item.index || 0) % 12) * 0.012, 0.12) }}
       onClick={() => actions.toggleSelect(item.index)}>
       <Thumb url={img.url} height={item.imgH}>
         {img.width && img.height ? (
           <span className="ii-res">{img.width} × {img.height}</span>
         ) : null}
-        <button type="button" title="选择这张图片"
+        <motion.button type="button" data-tip="选择这张图片" whileTap={{ scale: 0.88 }}
           className={'ii-pick' + (chosen ? ' is-on' : '')}
           onClick={(e) => { e.stopPropagation(); actions.toggleSelect(item.index); }}>
           <Icon name="check" size={13} strokeWidth={1.8} />
-        </button>
+        </motion.button>
         <div className="ii-meta">
           <span className="ii-size">{fmtBytes(img.bytes)}</span>
-          <button type="button" className="ii-icon-btn" title="裁剪后下载"
+          <motion.button type="button" whileTap={{ scale: 0.88 }} className="ii-icon-btn" data-tip="从列表移除"
+            onClick={(e) => { e.stopPropagation(); actions.removeImage(item.index); }}>
+            <Icon name="trash" size={14} />
+          </motion.button>
+          <motion.button type="button" whileTap={{ scale: 0.88 }} className="ii-icon-btn" data-tip="裁剪后下载"
             onClick={(e) => { e.stopPropagation(); onCrop(img); }}>
             <Icon name="crop" size={15} />
-          </button>
-          <button type="button" className={'ii-icon-btn' + (busy ? ' is-busy' : '')}
-            title={busy ? '下载中…' : '下载原图'} disabled={busy} onClick={download}>
+          </motion.button>
+          <motion.button type="button" whileTap={{ scale: 0.88 }} className={'ii-icon-btn' + (busy ? ' is-busy' : '')}
+            data-tip={busy ? '下载中…' : '下载原图'} disabled={busy} onClick={download}>
             {busy ? <span className="ii-spinner" /> : <Icon name="download" size={15} />}
-          </button>
+          </motion.button>
         </div>
       </Thumb>
-    </div>
-  );
-}
-
-function Chips({ items, active, onToggle }) {
-  return (
-    <div className="flex flex-wrap gap-1.5">
-      {items.map(([value, label]) => (
-        <button key={value} type="button"
-          className={'ii-chip' + (active.indexOf(value) >= 0 ? ' is-on' : '')}
-          onClick={() => onToggle(value)}>{label}</button>
-      ))}
-    </div>
-  );
-}
-
-function FilterPopover({ s, actions }) {
-  const cfg = s.cfg;
-  const stageRef = useRef(null);
-  // 舞台实际尺寸（左侧占 2/3，宽度随 popover 变化）
-  const [stage, setStage] = useState(DEFAULT_STAGE);
-  // 草稿镜像全局 boxState：拖拽/缩放立即写回全局，关闭再打开不丢坐标
-  const [box, setBox] = useState(() => {
-    if (!boxState.w || !boxState.h) {
-      boxState.w = cfg.boxW;
-      boxState.h = cfg.boxH;
-    }
-    return fitBox(boxState, DEFAULT_STAGE);
-  });
-  const maxBox = Math.min(stage, MAX_BOX);
-  const cfgSize = useRef({ w: cfg.boxW, h: cfg.boxH });
-
-  // 写入全局状态并同步本地镜像
-  const writeBox = (next) => {
-    const b = fitBox(next, stage);
-    boxState.w = b.w;
-    boxState.h = b.h;
-    boxState.x = b.x;
-    boxState.y = b.y;
-    setBox(b);
-  };
-
-  useEffect(() => {
-    const el = stageRef.current;
-    if (!el) return;
-    const sync = () => setStage(Math.max(120, Math.round(el.clientWidth || DEFAULT_STAGE)));
-    sync();
-    if (typeof ResizeObserver === 'undefined') return;
-    const ro = new ResizeObserver(sync);
-    ro.observe(el);
-    return () => ro.disconnect();
-  }, []);
-
-  // 舞台尺寸变化：保留当前坐标，只收敛到边界内
-  useEffect(() => {
-    setBox((d) => {
-      const b = fitBox({ w: d.w, h: d.h, x: boxState.x, y: boxState.y }, stage);
-      boxState.w = b.w;
-      boxState.h = b.h;
-      boxState.x = b.x;
-      boxState.y = b.y;
-      return b;
-    });
-  }, [stage]);
-
-  // 外部尺寸变化（应用尺寸 / 重置 / 恢复配置）后保持当前位置，不再重新居中
-  useEffect(() => {
-    if (cfg.boxW === cfgSize.current.w && cfg.boxH === cfgSize.current.h) return;
-    cfgSize.current = { w: cfg.boxW, h: cfg.boxH };
-    boxState.w = cfg.boxW;
-    boxState.h = cfg.boxH;
-    setBox(fitBox(boxState, stage));
-  }, [cfg.boxW, cfg.boxH]);
-
-  // 拖拽/缩放：写入全局坐标
-  const dragBox = (x, y) => writeBox({ w: box.w, h: box.h, x, y });
-  const sizeBox = (w, h, x, y) => writeBox({ w, h, x, y });
-
-  const setDim = (key, raw) => {
-    const n = clamp(Math.round(Number(raw) || 10), 10, maxBox);
-    writeBox({ w: key === 'w' ? n : box.w, h: key === 'h' ? n : box.h, x: box.x, y: box.y });
-  };
-
-  const applied = cfg.enabled && box.w === cfg.boxW && box.h === cfg.boxH;
-  const sizeMode = cfg.sizeMode === 'gte' || cfg.sizeMode === 'lte' ? cfg.sizeMode : 'any';
-  const tolerance = Number.isFinite(cfg.tolerance) ? cfg.tolerance : 0.2;
-
-  // 背景图跟随控制器形状；大小条件决定它比控制器大或小
-  const bgScale = sizeMode === 'lte' ? 1.32 : 0.76;
-  const bgW = Math.max(24, Math.min(stage, Math.round(box.w * bgScale)));
-  const bgH = Math.max(24, Math.min(stage, Math.round(box.h * bgScale)));
-  const bgLeft = clamp(Math.round(box.x + box.w / 2 - bgW / 2), 0, stage - bgW);
-  const bgTop = clamp(Math.round(box.y + box.h / 2 - bgH / 2), 0, stage - bgH);
-
-  return (
-    <div className="ii-pop" onClick={(e) => e.stopPropagation()}>
-      <div className="flex gap-6">
-        <div className="w-2/3 shrink-0">
-          <div className="mb-2 flex items-center justify-between">
-            <span className="ii-label">尺寸控制器</span>
-            <button type="button" title={cfg.enabled ? '停用筛选' : '启用筛选'}
-              className={'ii-switch' + (cfg.enabled ? ' is-on' : '')}
-              onClick={() => actions.toggleEnabled()} />
-          </div>
-          <div className="ii-stage" ref={stageRef}>
-            <div className="ii-stage-bg" style={{ left: bgLeft, top: bgTop, width: bgW, height: bgH }}>
-              <svg viewBox="0 0 100 100" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
-                <defs>
-                  <linearGradient id="ii-sky" x1="0" y1="0" x2="0" y2="1">
-                    <stop offset="0%" stopColor="#b9dcff" />
-                    <stop offset="100%" stopColor="#eef7ff" />
-                  </linearGradient>
-                </defs>
-                <rect width="100" height="100" fill="url(#ii-sky)" />
-                <circle cx="73" cy="24" r="8" fill="#ffd166" />
-                <path d="M0 72 L24 42 L44 68 L62 50 L100 84 L100 100 L0 100 Z" fill="#a8cbe6" />
-                <path d="M0 84 L20 62 L40 82 L60 58 L84 84 L100 70 L100 100 L0 100 Z" fill="#5f8fb2" />
-                <rect y="88" width="100" height="12" fill="#3c688a" />
-              </svg>
-            </div>
-            <Rnd
-              className="ii-box"
-              size={{ width: box.w, height: box.h }}
-              position={{ x: box.x, y: box.y }}
-              bounds="parent"
-              minWidth={10} minHeight={10} maxWidth={maxBox} maxHeight={maxBox}
-              enableResizing={RESIZE_ENABLED}
-              resizeHandleStyles={HANDLE_STYLES}
-              resizeHandleClasses={HANDLE_CLASSES}
-              onDrag={(e, data) => dragBox(data.x, data.y)}
-              onDragStop={(e, data) => dragBox(data.x, data.y)}
-              onResize={(e, dir, ref, delta, pos) => sizeBox(ref.offsetWidth, ref.offsetHeight, pos.x, pos.y)}
-              onResizeStop={(e, dir, ref, delta, pos) => sizeBox(ref.offsetWidth, ref.offsetHeight, pos.x, pos.y)}
-            />
-          </div>
-          <div className="mt-3 flex flex-wrap items-center gap-x-2 gap-y-1.5">
-            <span className="ii-label mr-1">形状容差</span>
-            {TOLERANCES.map((t) => (
-              <button key={t.label} type="button"
-                className={'ii-chip' + (Math.abs(tolerance - t.value) < 0.001 ? ' is-on' : '')}
-                onClick={() => actions.setCfg('tolerance', t.value)}>{t.label}</button>
-            ))}
-          </div>
-          <div className="mt-2 flex flex-wrap items-center gap-x-4 gap-y-1.5">
-            <span className="ii-label">大小</span>
-            <label className="ii-radio">
-              <input type="radio" name="ii-size" checked={sizeMode === 'any'}
-                onChange={() => actions.setCfg('sizeMode', 'any')} />
-              <span>不限</span>
-            </label>
-            <label className="ii-radio">
-              <input type="radio" name="ii-size" checked={sizeMode === 'gte'}
-                onChange={() => actions.setCfg('sizeMode', 'gte')} />
-              <span>大于控制器</span>
-            </label>
-            <label className="ii-radio">
-              <input type="radio" name="ii-size" checked={sizeMode === 'lte'}
-                onChange={() => actions.setCfg('sizeMode', 'lte')} />
-              <span>小于控制器</span>
-            </label>
-          </div>
-          <div className="mt-2 flex items-center gap-1.5">
-            <span className="ii-label">比例 1 :</span>
-            <input type="number" min="0.1" max="10" step="0.1" className="ii-field w-[64px]"
-              value={cfg.scale} title="1px 控制器对应的图片像素"
-              onChange={(e) => actions.setCfg('scale', Number(e.target.value))} />
-          </div>
-          <button type="button" className="ii-btn-primary mt-2 h-8 w-full px-3 text-[13px]"
-            disabled={applied} onClick={() => actions.setBoxSize(box.w, box.h)}>
-            {applied ? '已应用' : '应用'}
-          </button>
-        </div>
-
-        <div className="min-w-0 flex-1">
-          <div className="mt-3 space-y-2">
-            <div className="flex items-center gap-2">
-              <span className="ii-label w-[46px] shrink-0">方块</span>
-              <input type="number" min="10" max={maxBox} className="ii-field w-[54px]"
-                value={box.w} title="方块宽度"
-                onChange={(e) => setDim('w', e.target.value)} />
-              <span className="text-[13px] text-subtle">×</span>
-              <input type="number" min="10" max={maxBox} className="ii-field w-[54px]"
-                value={box.h} title="方块高度"
-                onChange={(e) => setDim('h', e.target.value)} />
-            </div>
-          </div>
-
-          <div className="ii-label mb-2 mt-4">属性</div>
-          <Chips items={FORMATS} active={cfg.formats} onToggle={actions.chipFormat} />
-          <div className="mt-1.5">
-            <Chips items={SOURCES} active={cfg.sources} onToggle={actions.chipSource} />
-          </div>
-
-          <div className="mt-4 border-t border-black/[0.05] pt-3">
-            <span className="block text-[13px] text-subtle">匹配 {s.matched} / {s.total} 张
-              {s.unknownCount ? ' · ' + s.unknownCount + ' 张尺寸未知' : ''}</span>
-            <button type="button" className="ii-btn mt-2 h-7 w-full px-2.5 text-[13px]"
-              onClick={actions.resetFilter}>重置</button>
-          </div>
-        </div>
-      </div>
-    </div>
+    </motion.div>
   );
 }
 
 function EmptyState({ s, actions }) {
-  const byFilter = s.total > 0 && s.matched === 0;
   return (
     <div className="ii-empty">
-      <div className="mb-6 text-[#d2d2d7]"><EmptyIcon /></div>
-      <div className="text-[14px] font-medium text-ink">
-        {byFilter ? '没有符合筛选条件的图片' : '没有找到图片'}
+      <div className="mb-6 text-secondary/50"><EmptyIcon /></div>
+      <div className="text-[14px] font-medium text-label">列表中还没有图片</div>
+      <div className="mt-3 flex max-w-[420px] items-start gap-1.5 text-left text-[11px] leading-[1.9] text-secondary">
+        <span className="mt-[3px] shrink-0 text-secondary/70"><Icon name="info" size={13} /></span>
+        <span>Alt + 左键加入到此列表，或把图片拖入面板</span>
       </div>
-      <div className="mt-3 max-w-[420px] text-[11px] leading-[1.9] text-subtle">
-        {byFilter
-          ? '调整筛选条件后重试。'
-          : '滚动页面后点「重扫」。'}
-      </div>
-      <button type="button" className="ii-btn-primary mt-7 gap-1.5"
-        onClick={byFilter ? actions.toggleFilter : actions.rescan}>
-        <Icon name={byFilter ? 'filter' : 'refresh'} />
-        {byFilter ? '打开筛选器' : '重新扫描'}
+      <button type="button" className="ii-btn-primary mt-7 gap-1.5" data-tip="扫描"
+        onClick={actions.rescan}>
+        <Icon name="refresh" />
+        扫描
       </button>
     </div>
   );
@@ -427,17 +179,15 @@ function cropFileName(image, ext) {
   return host + size + '-crop.' + ext;
 }
 
-function CropDialog({ image, actions, onClose, notify }) {
+function CropDialog({ image, actions, onClose }) {
   const imgRef = useRef(null);
   const cropperRef = useRef(null);
   const [src, setSrc] = useState('');
   const [error, setError] = useState('');
   const [saving, setSaving] = useState(false);
   const [ratio, setRatio] = useState('free');
-  // 已应用到裁剪框的比例：只有点「应用」后才真正生效，避免点一下比例就自动改裁剪区域
-  const [appliedRatio, setAppliedRatio] = useState('free');
+  const ratioRef = useRef('free');
   const [format, setFormat] = useState('png');
-  const [quality, setQuality] = useState(0.85);
 
   // 先在后台抓取图片字节，转成 data URL，避免跨域导致画布被污染
   useEffect(() => {
@@ -460,37 +210,44 @@ function CropDialog({ image, actions, onClose, notify }) {
     const cropper = new Cropper(imgRef.current, {
       viewMode: 1, autoCropArea: 0.82, background: false, responsive: true,
       movable: true, zoomable: true, rotatable: false, highlight: false,
-      aspectRatio: NaN
+      aspectRatio: ratioValue(ratioRef.current)
     });
     cropperRef.current = cropper;
     return () => { cropper.destroy(); cropperRef.current = null; };
   }, [src]);
 
   const current = CROP_FORMATS.find((f) => f.key === format) || CROP_FORMATS[0];
-  const applied = appliedRatio === ratio;
+  const ratioValue = (key) => {
+    const preset = CROP_RATIOS.find((r) => r.key === key);
+    return preset ? preset.value : NaN;
+  };
+  // 初始尺寸：屏幕宽 70%、高 80%，居中显示；之后可拖拽、缩放
+  const [initialBox] = useState(() => {
+    const w = Math.max(560, Math.round(window.innerWidth * 0.7));
+    const h = Math.max(420, Math.round(window.innerHeight * 0.8));
+    return { width: w, height: h, x: Math.round((window.innerWidth - w) / 2), y: Math.round((window.innerHeight - h) / 2) };
+  });
 
-  const applyRatio = () => {
-    const cropper = cropperRef.current;
-    if (!cropper) return;
-    const preset = CROP_RATIOS.find((r) => r.key === ratio);
-    cropper.setAspectRatio(preset ? preset.value : NaN);
-    setAppliedRatio(ratio);
+  // 选中比例立即生效，无需再点「应用」
+  const selectRatio = (key) => {
+    setRatio(key);
+    ratioRef.current = key;
+    if (cropperRef.current) cropperRef.current.setAspectRatio(ratioValue(key));
   };
 
   const save = async () => {
     const cropper = cropperRef.current;
-    if (!cropper || !applied) return;
+    if (!cropper) return;
     setSaving(true);
     setError('');
     try {
       const canvas = cropper.getCroppedCanvas({ maxWidth: 8192, maxHeight: 8192, imageSmoothingQuality: 'high' });
       if (!canvas) throw new Error('裁剪区域为空');
       const dataUrl = current.lossy
-        ? canvas.toDataURL(current.mime, quality)
+        ? canvas.toDataURL(current.mime, 0.85)
         : canvas.toDataURL(current.mime);
-      const res = await actions.saveCropped(dataUrl, cropFileName(image, current.ext));
-      if (!res || !res.ok) throw new Error((res && res.error) || '保存失败');
-      if (notify) notify('裁剪完成，已开始下载');
+      const res = await actions.addCropped(dataUrl, canvas.width, canvas.height, cropFileName(image, current.ext));
+      if (!res || !res.ok) throw new Error((res && res.error) || '加入队列失败');
       onClose();
     } catch (err) {
       setError('导出失败：' + (err.message || err));
@@ -500,79 +257,142 @@ function CropDialog({ image, actions, onClose, notify }) {
   };
 
   return (
-    <div className="ii-crop-mask">
-      <div className="ii-crop" onClick={(e) => e.stopPropagation()}>
-        <div className="flex items-center justify-between">
-          <span className="text-[14px] font-medium text-ink">裁剪图片</span>
-          <button type="button" title="关闭" className="ii-close" onClick={onClose}>
-            <Icon name="close" />
-          </button>
-        </div>
-
-        <div className="mt-3 flex items-center gap-3">
-          <span className="ii-label shrink-0">格式</span>
-          <select className="ii-field w-[96px] shrink-0" value={format}
-            onChange={(e) => setFormat(e.target.value)}>
-            {CROP_FORMATS.map((f) => <option key={f.key} value={f.key}>{f.label}</option>)}
-          </select>
-          <span className="ii-label ml-2 shrink-0">WebP 压缩</span>
-          <input type="range" className="ii-range min-w-0 flex-1" min="0.3" max="1" step="0.05"
-            value={quality} disabled={!current.lossy} title="压缩质量"
-            onChange={(e) => setQuality(Number(e.target.value))} />
-          <span className="w-[42px] shrink-0 text-right text-[13px] text-subtle">
-            {current.lossy ? Math.round(quality * 100) + '%' : '—'}
-          </span>
-        </div>
-
-        <div className="ii-crop-body">
-          <div className="ii-crop-stage">
-            {!src && !error && <span className="ii-spinner ii-spinner-dark" />}
-            {error && <div className="ii-crop-error">{error}</div>}
-            {src && <img ref={imgRef} className="ii-crop-img" src={src} alt="" />}
-          </div>
-          <div className="ii-crop-side">
-            <div className="ii-label mb-2">裁剪比例</div>
-            {CROP_RATIOS.map((r) => (
-              <button key={r.key} type="button"
-                className={'ii-ratio' + (ratio === r.key ? ' is-on' : '')}
-                onClick={() => setRatio(r.key)}>{r.label}</button>
-            ))}
-            <button type="button" className="ii-btn mt-3 h-7 w-full px-2 text-[13px]"
-              disabled={applied} onClick={applyRatio}>
-              {applied ? '已应用' : '应用'}
+    <motion.div className="ii-crop-mask"
+      initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}
+      transition={{ duration: 0.18 }}>
+      <Rnd className="ii-crop-rnd" default={initialBox}
+        minWidth={560} minHeight={420} bounds="parent"
+        dragHandleClassName="ii-crop-head" cancel=".ii-no-drag"
+        enableResizing={{ top: true, right: true, bottom: true, left: true, topLeft: true, topRight: true, bottomLeft: true, bottomRight: true }}
+        resizeHandleClasses={{
+          top: 'ii-rnd-handle ii-rnd-handle-top',
+          right: 'ii-rnd-handle ii-rnd-handle-right',
+          bottom: 'ii-rnd-handle ii-rnd-handle-bottom',
+          left: 'ii-rnd-handle ii-rnd-handle-left',
+          topLeft: 'ii-rnd-handle ii-rnd-handle-nw',
+          topRight: 'ii-rnd-handle ii-rnd-handle-ne',
+          bottomLeft: 'ii-rnd-handle ii-rnd-handle-sw',
+          bottomRight: 'ii-rnd-handle ii-rnd-handle-se'
+        }}
+        onResize={() => { if (cropperRef.current) cropperRef.current.resize(); }}
+        onResizeStop={() => { if (cropperRef.current) cropperRef.current.resize(); }}>
+        <div className="ii-crop" onClick={(e) => e.stopPropagation()}>
+          <div className="ii-crop-head flex cursor-move items-center justify-between" data-tip="拖拽标题栏移动窗口">
+            <span className="text-[15px] font-semibold text-label">裁剪图片</span>
+            <button type="button" data-tip="关闭裁剪窗口" className="ii-close ii-no-drag" onClick={onClose}>
+              <Icon name="close" />
             </button>
-            <div className="mt-4 text-[12px] leading-[1.7] text-[#b0b0b5]">
-              选择比例后点「应用」才会生效；自由裁剪可拖动边角调整。
+          </div>
+
+          <div className="ii-crop-body">
+            <div className="ii-crop-stage">
+              {!src && !error && <span className="ii-spinner ii-spinner-dark" />}
+              {error && <div className="ii-crop-error">{error}</div>}
+              {src && <img ref={imgRef} className="ii-crop-img" src={src} alt="" />}
+            </div>
+            <div className="ii-crop-side">
+              <div className="ii-label mb-2">裁剪比例</div>
+              {CROP_RATIOS.map((r) => (
+                <button key={r.key} type="button"
+                  className={'ii-ratio' + (ratio === r.key ? ' is-on' : '')}
+                  data-tip={'裁剪比例 ' + r.label}
+                  onClick={() => selectRatio(r.key)}>
+                  {ratio === r.key && (
+                    <motion.span layoutId="ii-crop-ratio" className="absolute inset-0 rounded-control bg-blue/10"
+                      transition={SWIFTUI_SMOOTH} />
+                  )}
+                  <span className="relative">{r.label}</span>
+                </button>
+              ))}
+              <div className="ii-label mb-2 mt-4">格式</div>
+              <select className="ii-field w-full" value={format} data-tip="选择导出格式"
+                onChange={(e) => setFormat(e.target.value)}>
+                {CROP_FORMATS.map((f) => <option key={f.key} value={f.key}>{f.label}</option>)}
+              </select>
             </div>
           </div>
-        </div>
 
-        <div className="mt-3 flex items-center justify-end gap-2">
-          <button type="button" className="ii-btn h-8 px-4 text-[13px]" onClick={onClose}>取消</button>
-          <button type="button" className="ii-btn-primary h-8 px-4 text-[13px]"
-            disabled={!src || saving || !applied}
-            title={applied ? '' : '请先点击「应用」'}
-            onClick={save}>
-            {saving ? '正在导出…' : '裁剪并下载'}
-          </button>
+          <div className="mt-3 flex shrink-0 items-center justify-end gap-2">
+            <button type="button" className="ii-btn h-8 px-4" data-tip="取消裁剪" onClick={onClose}>取消</button>
+            <button type="button" className="ii-btn-primary h-8 px-4"
+              disabled={!src || saving}
+              data-tip="裁剪"
+              onClick={save}>
+              {saving ? '正在导出…' : '裁剪'}
+            </button>
+          </div>
         </div>
+      </Rnd>
+    </motion.div>
+  );
+}
+
+function Library({ s, actions, onCrop, notify }) {
+  const scrollerRef = useRef(null);
+  const canvasRef = useRef(null);
+
+  useEffect(() => {
+    const scroller = scrollerRef.current;
+    const canvas = canvasRef.current;
+    if (!scroller || !canvas) return;
+    actions.onScroll(scroller.scrollTop, scroller.clientHeight, canvas.clientWidth);
+  }, [s.layout]);
+
+  // 画布宽度变化（窗口缩放、出现滚动条）或面板缩放时重新排版，避免瀑布流只铺在左侧
+  useEffect(() => {
+    const canvas = canvasRef.current;
+    const scroller = scrollerRef.current;
+    if (!canvas || !scroller || typeof ResizeObserver === 'undefined') return;
+    const observer = new ResizeObserver(() => {
+      actions.onScroll(scroller.scrollTop, scroller.clientHeight, canvas.clientWidth);
+    });
+    observer.observe(canvas);
+    observer.observe(scroller);
+    return () => observer.disconnect();
+  }, []);
+
+  return (
+    <div ref={scrollerRef} className="ii-scroll h-full min-h-0 overflow-y-auto px-4 pb-4 pt-4"
+      onScroll={(e) => actions.onScroll(e.currentTarget.scrollTop, e.currentTarget.clientHeight,
+        canvasRef.current ? canvasRef.current.clientWidth : 0)}>
+      <div ref={canvasRef} className="relative w-full" style={{ height: s.matched ? s.canvasHeight : 'auto' }}>
+        {s.matched === 0
+          ? <EmptyState s={s} actions={actions} />
+          : s.visible.map((idx) => {
+              const item = s.layout[idx];
+              if (!item) return null;
+              return <Card key={item.img.url} item={item} chosen={s.selected.has(item.img.url)}
+                actions={actions} onCrop={onCrop} notify={notify} />;
+            })}
       </div>
     </div>
   );
 }
 
-function Panel() {
+function Panel({ onCrop, cropOpen }) {
   const c = controller();
   const s = useSyncExternalStore(c.subscribe, c.getSnapshot, c.getSnapshot);
-  const scrollerRef = useRef(null);
-  const canvasRef = useRef(null);
-  const panelRef = useRef(null);
   const actions = c.actions;
-  const [cropTarget, setCropTarget] = useState(null);
   const [packing, setPacking] = useState(false);
   const [downloading, setDownloading] = useState(false);
   const [toast, setToast] = useState('');
+  const [dragging, setDragging] = useState(false);
+  const dragDepth = useRef(0);
   const toastTimer = useRef(null);
+  // 面板初始位置：页面最后一次点击处，靠边时收进视口；尺寸与旧样式一致
+  const [initialBox] = useState(() => {
+    const width = Math.max(320, Math.min(400, window.innerWidth - 24));
+    const height = Math.max(360, Math.min(700, window.innerHeight - 24));
+    const a = state.anchor;
+    const x = a && a.ready ? a.x : (window.innerWidth - width) / 2;
+    const y = a && a.ready ? a.y : (window.innerHeight - height) / 2;
+    return {
+      width,
+      height,
+      x: Math.max(12, Math.min(x, window.innerWidth - width - 12)),
+      y: Math.max(12, Math.min(y, window.innerHeight - height - 12))
+    };
+  });
   const notify = (msg) => {
     setToast(msg);
     clearTimeout(toastTimer.current);
@@ -580,165 +400,363 @@ function Panel() {
   };
   useEffect(() => () => clearTimeout(toastTimer.current), []);
 
-  // React 挂载后按真实视口高度锁定 80%（CSS 的 80vh 作为兜底）
-  useEffect(() => {
-    const p = panelRef.current;
-    if (!p) return;
-    const h = Math.round(window.innerHeight * 0.8);
-    p.style.height = h + 'px';
-    p.style.minHeight = h + 'px';
-    p.style.maxHeight = h + 'px';
-  }, []);
-
-  useEffect(() => {
-    if (scrollerRef.current) {
-      actions.onScroll(
-        scrollerRef.current.scrollTop,
-        scrollerRef.current.clientHeight,
-        canvasRef.current ? canvasRef.current.clientWidth : 0
-      );
+  // ---------- 拖拽放入图片 ----------
+  const DRAG_TYPES = ['Files', 'text/uri-list', 'text/html'];
+  const isImageDrag = (e) => {
+    const dt = e.dataTransfer;
+    if (!dt) return false;
+    const types = Array.from(dt.types || []);
+    return DRAG_TYPES.some((t) => types.indexOf(t) >= 0);
+  };
+  const onDragEnter = (e) => {
+    if (!isImageDrag(e)) return;
+    e.preventDefault();
+    e.stopPropagation();
+    dragDepth.current += 1;
+    setDragging(true);
+  };
+  const onDragOver = (e) => {
+    if (!isImageDrag(e)) return;
+    e.preventDefault();
+    e.stopPropagation();
+    try { e.dataTransfer.dropEffect = 'copy'; } catch (err) { /* 忽略 */ }
+    if (!dragging) setDragging(true);
+  };
+  const onDragLeave = () => {
+    // dragleave 阶段部分浏览器读不到 types，这里只做深度计数，避免提示层卡住
+    dragDepth.current = Math.max(0, dragDepth.current - 1);
+    if (dragDepth.current === 0) setDragging(false);
+  };
+  const onDrop = async (e) => {
+    e.preventDefault();
+    e.stopPropagation();
+    dragDepth.current = 0;
+    setDragging(false);
+    const dt = e.dataTransfer;
+    if (!dt) return;
+    const files = Array.from(dt.files || []).filter((f) => /^image\//i.test(f.type || ''));
+    if (files.length) {
+      const res = await actions.addFiles(files);
+      const count = (res && res.added) || 0;
+      notify(count ? '已加入 ' + count + ' 张图片' : '未识别到图片文件');
+      return;
     }
-  }, [s.layout]);
-
-  // 画布宽度变化（窗口缩放、出现滚动条）时重新排版，避免瀑布流只铺在左侧
-  useEffect(() => {
-    const canvas = canvasRef.current;
-    if (!canvas || typeof ResizeObserver === 'undefined') return;
-    const observer = new ResizeObserver(() => {
-      const scroller = scrollerRef.current;
-      if (!scroller) return;
-      actions.onScroll(scroller.scrollTop, scroller.clientHeight, canvas.clientWidth);
-    });
-    observer.observe(canvas);
-    return () => observer.disconnect();
-  }, []);
+    // 从其他页面拖来的图片：优先 uri-list，其次 HTML 里的 <img src>
+    let urls = [];
+    try {
+      const uri = dt.getData('text/uri-list') || dt.getData('text/plain') || '';
+      urls = uri.split(/\r?\n/).map((v) => v.trim()).filter((v) => v && v.charAt(0) !== '#');
+    } catch (err) { /* 忽略 */ }
+    if (!urls.length) {
+      try {
+        const m = /<img[^>]+src=["']([^"']+)["']/i.exec(dt.getData('text/html') || '');
+        if (m) urls = [m[1]];
+      } catch (err) { /* 忽略 */ }
+    }
+    if (!urls.length) { notify('请拖入图片文件'); return; }
+    const res = await actions.addUrls(urls);
+    const count = (res && res.added) || 0;
+    notify(count ? '已加入 ' + count + ' 张图片' : '未识别到图片链接');
+  };
 
   useEffect(() => {
     const onKey = (e) => {
-      if (e.key !== 'Escape') return;
-      if (cropTarget) { setCropTarget(null); e.stopPropagation(); return; }
-      if (s.filterOpen) { actions.toggleFilter(); e.stopPropagation(); return; }
-      actions.close();
+      if (e.key === 'Escape' && !cropOpen) actions.close();
     };
     document.addEventListener('keydown', onKey, true);
     return () => document.removeEventListener('keydown', onKey, true);
-  }, [s.filterOpen, cropTarget]);
+  }, [cropOpen]);
 
-  const onOverlayClick = (e) => {
-    if (s.filterOpen && !e.target.closest('.ii-pop') && !e.target.closest('[data-filter-btn]')) {
-      actions.toggleFilter();
+  const downloadSelected = async () => {
+    if (downloading || !s.selectedCount) return;
+    setDownloading(true);
+    try {
+      const res = await actions.downloadSelected();
+      if (res && res.ok) notify('已下载 ' + res.ok + ' 张' + (res.fail ? '，' + res.fail + ' 张失败' : ''));
+      else notify('下载失败，请重试');
+    } catch (err) {
+      notify('下载失败，请重试');
+    } finally {
+      setDownloading(false);
+    }
+  };
+
+  const downloadAll = async () => {
+    if (packing || downloading) return;
+    setPacking(true);
+    try {
+      await actions.downloadAll();
+    } finally {
+      setPacking(false);
     }
   };
 
   return (
-    <div className="fixed inset-0 flex items-center justify-center bg-canvas/70 backdrop-blur-[3px]"
-      onClick={onOverlayClick}>
-      <div ref={panelRef} className="ii-panel relative flex flex-col overflow-hidden rounded-modal bg-white font-sans text-ink antialiased shadow-[0_24px_80px_-16px_rgba(0,0,0,0.14),0_2px_8px_rgba(0,0,0,0.03)]">
-        <header className="flex shrink-0 items-center justify-between px-9 pb-5 pt-7">
-          <div className="flex items-baseline gap-3">
-            <h1 className="text-[17px] font-semibold tracking-[-0.01em] text-ink">文龙图片下载助手</h1>
-            <span className="max-w-[260px] truncate text-[11px] text-[#b8b8bd]" title={s.title}>{s.site}</span>
-          </div>
-          <div className="flex items-center gap-3">
-            <span className="rounded-full bg-canvas px-3 py-1 text-[11px] tracking-wide text-subtle">
-              {s.matched} 张 · 已选 {s.selectedCount}
-            </span>
-            <button type="button" title="关闭 (Esc)" className="ii-close" onClick={actions.close}>
-              <Icon name="close" strokeWidth={1.4} />
+    <motion.div className="pointer-events-none absolute inset-0 overflow-hidden"
+      initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}
+      transition={{ duration: 0.2 }}>
+      <Rnd className="pointer-events-auto"
+        default={initialBox}
+        minWidth={320} minHeight={360}
+        bounds="parent"
+        dragHandleClassName="ii-panel-head"
+        cancel=".ii-close"
+        enableResizing={{ top: true, right: true, bottom: true, left: true, topLeft: true, topRight: true, bottomLeft: true, bottomRight: true }}
+        resizeHandleClasses={{
+          top: 'ii-rnd-handle ii-rnd-handle-top',
+          right: 'ii-rnd-handle ii-rnd-handle-right',
+          bottom: 'ii-rnd-handle ii-rnd-handle-bottom',
+          left: 'ii-rnd-handle ii-rnd-handle-left',
+          topLeft: 'ii-rnd-handle ii-rnd-handle-nw',
+          topRight: 'ii-rnd-handle ii-rnd-handle-ne',
+          bottomLeft: 'ii-rnd-handle ii-rnd-handle-sw',
+          bottomRight: 'ii-rnd-handle ii-rnd-handle-se'
+        }}
+        onDragEnter={onDragEnter}
+        onDragOver={onDragOver}
+        onDragLeave={onDragLeave}
+        onDrop={onDrop}>
+        <motion.div className="ii-panel flex h-full w-full overflow-hidden font-sans text-label antialiased"
+          initial={{ opacity: 0, scale: 0.985 }}
+          animate={{ opacity: 1, scale: 1 }}
+          exit={{ opacity: 0, scale: 0.985 }}
+          transition={SHEET_SPRING}>
+
+        <div className="flex min-w-0 flex-1 flex-col">
+          <header className="ii-panel-head flex h-14 shrink-0 cursor-grab items-center justify-between gap-3 border-b border-separator/10 px-4 active:cursor-grabbing">
+            <div className="min-w-0">
+              <h1 className="text-[17px] font-semibold tracking-tight text-label">图片库</h1>
+            </div>
+            <div className="flex shrink-0 items-center gap-3">
+              <span className="rounded-full bg-grouped px-3 py-1 text-[11px] tabular-nums text-secondary">
+                {s.matched} 张 · 已选 {s.selectedCount}
+              </span>
+              <button type="button" data-tip="关闭 (Esc)" className="ii-close" onClick={actions.close}>
+                <Icon name="close" strokeWidth={1.4} />
+              </button>
+            </div>
+          </header>
+
+          <div className="relative z-10 flex shrink-0 items-center gap-1.5 border-b border-separator/10 px-3 py-2.5">
+            <button type="button" className="ii-tool" data-tip="重新扫描" aria-label="重新扫描"
+              onClick={actions.rescan}>
+              <Icon name="refresh" size={16} />
+            </button>
+            <button type="button" className="ii-tool" data-tip="加载更多"
+              aria-label="加载更多" onClick={actions.loadMore}>
+              <Icon name="more" size={16} />
+            </button>
+            <span className="flex-1" />
+            <button type="button" className={'ii-tool' + (s.allSelected ? ' is-active' : '')}
+              data-tip={s.allSelected ? '取消全选' : '全选'} aria-label={s.allSelected ? '取消全选' : '全选'}
+              disabled={!s.total} onClick={actions.selectAll}>
+              <Icon name="check" size={16} />
+            </button>
+            <button type="button" className="ii-tool" data-tip="清空列表" aria-label="清空列表"
+              disabled={!s.total} onClick={actions.clearAll}>
+              <Icon name="trash" size={16} />
+            </button>
+            <button type="button" className="ii-tool" aria-label="下载选中图片"
+              disabled={!s.selectedCount || downloading || packing}
+              data-tip="下载选中图片"
+              onClick={downloadSelected}>
+              {downloading ? <span className="ii-spinner ii-spinner-dark" /> : <Icon name="download" size={16} />}
+            </button>
+            <button type="button" className="ii-tool ii-tool-primary" aria-label="打包下载所有图片"
+              disabled={packing || downloading}
+              data-tip="打包下载所有图片"
+              onClick={downloadAll}>
+              {packing ? <span className="ii-spinner" /> : <Icon name="package" size={16} />}
             </button>
           </div>
-        </header>
 
+          <main className="min-h-0 flex-1 overflow-hidden">
+            <Library s={s} actions={actions} onCrop={onCrop} notify={notify} />
+          </main>
 
-        <div className="relative flex shrink-0 flex-wrap items-center gap-2 px-9 pb-7">
-          <button type="button" data-filter-btn className="ii-btn gap-1.5" title="可视化筛选"
-            onClick={(e) => { e.stopPropagation(); actions.toggleFilter(); }}>
-            <Icon name="filter" />可视化筛选
-          </button>
-          <button type="button" className="ii-btn gap-1.5" title="重新扫描当前页面" onClick={actions.rescan}>
-            <Icon name="refresh" />重新扫描
-          </button>
-          <button type="button" className="ii-btn" title="滚动网页触发懒加载后重新扫描" onClick={actions.loadMore}>
-            加载更多
-          </button>
-          <span className="flex-1" />
-          <button type="button" className="ii-btn" onClick={actions.selectAll}>{s.allSelected ? '取消全选' : '全选'}</button>
-          <button type="button" className="ii-btn" disabled={!s.selectedCount || downloading || packing}
-            title={s.selectedCount ? '' : '请先选择图片'}
-            onClick={async () => {
-              if (downloading || !s.selectedCount) return;
-              setDownloading(true);
-              try {
-                const res = await actions.downloadSelected();
-                if (res && res.ok) notify('已下载 ' + res.ok + ' 张' + (res.fail ? '，' + res.fail + ' 张失败' : ''));
-                else notify('下载失败，请重试');
-              } catch (e) {
-                notify('下载失败，请重试');
-              } finally {
-                setDownloading(false);
-              }
-            }}>
-            {downloading ? <><span className="ii-spinner" />下载中…</> : '下载选中'}
-          </button>
-          <button type="button" className="ii-btn-primary" disabled={packing || downloading}
-            onClick={async () => {
-              if (packing) return;
-              setPacking(true);
-              try { await actions.downloadAll(); } finally { setPacking(false); }
-            }}>
-            {packing ? <><span className="ii-spinner" />打包中…</> : '下载全部'}
-          </button>
-          {s.filterOpen && <FilterPopover s={s} actions={actions} />}
+          <footer className="flex shrink-0 items-center justify-between gap-2 border-t border-separator/10 px-4 py-2.5 text-[11px] text-secondary">
+            <span className={'flex min-w-0 flex-1 items-center gap-1.5' + (s.statusKind === 'error' ? ' text-[#b06a62]'
+              : s.statusKind === 'success' ? ' text-[#4b8b6a]' : '')} data-tip={s.status}>
+              <span className="shrink-0">
+                {s.statusKind === 'success' ? <Icon name="check" size={12} strokeWidth={2} />
+                  : s.statusKind === 'error' ? <Icon name="close" size={12} />
+                    : <Icon name="info" size={12} />}
+              </span>
+              <span className="truncate">{s.status}</span>
+            </span>
+            <div className="flex shrink-0 items-center gap-2">
+              <span className="ii-hint inline-flex cursor-help items-center" data-tip="ALT + 左键加入队列，或把图片拖入面板">
+                <Icon name="info" size={12} />
+              </span>
+              <a className="ii-author" href={AUTHOR_URL} target="_blank" rel="noopener noreferrer"
+                aria-label="联系作者：吴文龙">
+                <img src={AUTHOR_ICON} alt="B站" />
+                <span className="ii-author-tip">联系作者：吴文龙</span>
+              </a>
+              {APP_VERSION ? <span className="shrink-0 text-secondary">v{APP_VERSION}</span> : null}
+            </div>
+          </footer>
         </div>
 
-        <main ref={scrollerRef} className="ii-scroll min-h-0 flex-1 overflow-y-auto px-9 pb-8"
-          onScroll={(e) => actions.onScroll(e.currentTarget.scrollTop, e.currentTarget.clientHeight,
-            canvasRef.current ? canvasRef.current.clientWidth : 0)}>
-          <div ref={canvasRef} className="relative w-full" style={{ height: s.matched ? s.canvasHeight : 'auto' }}>
-            {s.matched === 0
-              ? <EmptyState s={s} actions={actions} />
-              : s.visible.map((idx) => {
-                const item = s.layout[idx];
-                if (!item) return null;
-                return <Card key={item.img.url} item={item} chosen={s.selected.has(item.img.url)}
-                  actions={actions} onCrop={setCropTarget} notify={notify} />;
-              })}
-          </div>
-        </main>
+        <AnimatePresence>
+          {dragging && (
+            <motion.div key="drop" className="ii-drop"
+              initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}
+              transition={{ duration: 0.15 }}>
+              <Icon name="photos" size={26} strokeWidth={1.3} />
+              <span>松开即可加入下载队列</span>
+            </motion.div>
+          )}
+        </AnimatePresence>
 
-        <footer className="flex shrink-0 items-center justify-between gap-4 border-t border-black/[0.05] px-9 py-4 text-[11px] text-subtle">
-          <div className="flex min-w-0 items-center gap-2.5">
-            <a className="ii-author" href={AUTHOR_URL} target="_blank" rel="noopener noreferrer"
-              aria-label="联系作者：吴文龙" onClick={(e) => e.stopPropagation()}>
-              <img src={AUTHOR_ICON} alt="B站" />
-              <span className="ii-author-tip">联系作者：吴文龙</span>
-            </a>
-            {APP_VERSION ? <span className="shrink-0 text-[#b8b8bd]">v{APP_VERSION}</span> : null}
-            <span className={s.statusKind === 'error' ? 'truncate text-[#b06a62]'
-              : s.statusKind === 'success' ? 'truncate text-[#4b8b6a]' : 'truncate'} title={s.status}>
-              {s.status}
-            </span>
-          </div>
-        </footer>
-        {toast && <div className="ii-toast">{toast}</div>}
-        {cropTarget && (
-          <CropDialog image={cropTarget} actions={actions} notify={notify}
-            onClose={() => setCropTarget(null)} />
-        )}
-      </div>
-    </div>
+        <AnimatePresence>
+          {toast && (
+            <motion.div key={toast} className="ii-toast"
+              style={{ x: '-50%' }}
+              initial={{ opacity: 0, y: 12, scale: 0.96 }}
+              animate={{ opacity: 1, y: 0, scale: 1 }}
+              exit={{ opacity: 0, y: 8, scale: 0.98 }}
+              transition={SHEET_SPRING}>
+              {toast}
+            </motion.div>
+          )}
+        </AnimatePresence>
+        </motion.div>
+      </Rnd>
+    </motion.div>
   );
 }
 
 // ---------- Shadow DOM 挂载 ----------
 
+// 全局 tooltip：任一元素带 data-tip 即可显示，统一由一个浮层渲染
+function createTipStore() {
+  let value = { text: '', x: 0, y: 0, below: false };
+  const listeners = new Set();
+  const emit = () => listeners.forEach((fn) => fn());
+  return {
+    subscribe(fn) { listeners.add(fn); return () => listeners.delete(fn); },
+    getSnapshot() { return value; },
+    show(text, rect) {
+      if (!text || !rect) return;
+      const below = rect.top < 46;
+      const half = 60;
+      const x = Math.min(Math.max(rect.left + rect.width / 2, half), Math.max(half, window.innerWidth - half));
+      const y = below ? rect.bottom + 8 : rect.top - 8;
+      if (value.text === text && value.x === x && value.y === y && value.below === below) return;
+      value = { text, x, y, below };
+      emit();
+    },
+    hide() {
+      if (!value.text) return;
+      value = { text: '', x: 0, y: 0, below: false };
+      emit();
+    }
+  };
+}
+const tip = globalThis.__IMG_INSPECTOR_TIP__ || (globalThis.__IMG_INSPECTOR_TIP__ = createTipStore());
+
+function GlobalTooltip() {
+  const t = useSyncExternalStore(tip.subscribe, tip.getSnapshot, tip.getSnapshot);
+  if (!t.text) return null;
+  return (
+    <div className="ii-tip" data-below={t.below ? '1' : '0'} style={{ left: t.x, top: t.y }}>
+      {t.text}
+    </div>
+  );
+}
+
+// 面板显隐状态：Root 与 open/close 共用；放全局避免重复注入后状态错乱
+function createVisibility() {
+  let value = false;
+  const listeners = new Set();
+  return {
+    subscribe(fn) { listeners.add(fn); return () => listeners.delete(fn); },
+    getSnapshot() { return value; },
+    set(next) {
+      if (value === next) return;
+      value = next;
+      listeners.forEach((fn) => fn());
+    }
+  };
+}
+const visibility = globalThis.__IMG_INSPECTOR_VISIBILITY__ ||
+  (globalThis.__IMG_INSPECTOR_VISIBILITY__ = createVisibility());
+
 // 每次点击图标都会重新注入 ui.js。挂载状态必须放在全局，
 // 否则重复注入会创建第二棵 React 树、页面上出现两个面板。
 const state = globalThis.__IMG_INSPECTOR_UI_STATE__ || (globalThis.__IMG_INSPECTOR_UI_STATE__ = {
-  host: null, shadow: null, reactRoot: null, savedOverflow: null
+  host: null, shadow: null, reactRoot: null, anchor: null, hideTimer: null
 });
 
+function Root() {
+  const open = useSyncExternalStore(visibility.subscribe, visibility.getSnapshot, visibility.getSnapshot);
+  const [cropTarget, setCropTarget] = useState(null);
+
+  // 面板关闭时一并关闭裁剪窗口
+  useEffect(() => { if (!open && cropTarget) setCropTarget(null); }, [open, cropTarget]);
+
+  useEffect(() => {
+    const onKey = (e) => {
+      if (e.key !== 'Escape' || !cropTarget) return;
+      setCropTarget(null);
+    };
+    document.addEventListener('keydown', onKey, true);
+    return () => document.removeEventListener('keydown', onKey, true);
+  }, [cropTarget]);
+
+  // 事件委托：任意带 data-tip 的元素悬停/聚焦时，统一由全局浮层显示提示
+  useEffect(() => {
+    const root = state.shadow;
+    if (!root) return undefined;
+    const pick = (e) => (e.target && e.target.closest ? e.target.closest('[data-tip]') : null);
+    const enter = (e) => {
+      const el = pick(e);
+      if (el) tip.show(el.getAttribute('data-tip'), el.getBoundingClientRect());
+    };
+    const leave = (e) => {
+      const el = pick(e);
+      if (!el) return;
+      if (e.relatedTarget && el.contains(e.relatedTarget)) return;
+      tip.hide();
+    };
+    const hide = () => tip.hide();
+    root.addEventListener('mouseover', enter, true);
+    root.addEventListener('mouseout', leave, true);
+    root.addEventListener('focusin', enter, true);
+    root.addEventListener('focusout', leave, true);
+    root.addEventListener('scroll', hide, true);
+    return () => {
+      root.removeEventListener('mouseover', enter, true);
+      root.removeEventListener('mouseout', leave, true);
+      root.removeEventListener('focusin', enter, true);
+      root.removeEventListener('focusout', leave, true);
+      root.removeEventListener('scroll', hide, true);
+      tip.hide();
+    };
+  }, []);
+
+  return (
+    <>
+      <AnimatePresence>
+        {open ? <Panel key="panel" onCrop={setCropTarget} cropOpen={!!cropTarget} /> : null}
+      </AnimatePresence>
+      <AnimatePresence>
+        {cropTarget ? (
+          <CropDialog key="crop" image={cropTarget} actions={controller().actions}
+            onClose={() => setCropTarget(null)} />
+        ) : null}
+      </AnimatePresence>
+      <GlobalTooltip />
+    </>
+  );
+}
+
 function ensureHost() {
+  // 清理游离的旧宿主，避免重复注入时页面上出现两个面板
+  document.querySelectorAll('#__img_inspector_host__').forEach((node) => {
+    if (node !== state.host) node.remove();
+  });
   if (state.host) return;
   const host = document.createElement('div');
   host.id = '__img_inspector_host__';
@@ -761,59 +779,52 @@ function ensureHost() {
   state.host = host;
   state.shadow = shadow;
   state.reactRoot = createRoot(shadow);
-  state.reactRoot.render(<Panel />);
+  state.reactRoot.render(<Root />);
 }
-
-function applyPanelSize() {
-  const panel = state.shadow && state.shadow.querySelector('.ii-panel');
-  if (!panel) return;
-  const h = Math.round(window.innerHeight * 0.8);
-  panel.style.height = h + 'px';
-  panel.style.minHeight = h + 'px';
-  panel.style.maxHeight = h + 'px';
-}
-
-const onResize = () => {
-  if (state.host && state.host.style.display !== 'none') applyPanelSize();
-};
 
 globalThis.__IMG_INSPECTOR_UI__ = {
   open() {
+    // 面板已打开时只确保宿主还在页面上，避免重复创建出第二个窗口
+    if (visibility.getSnapshot()) {
+      ensureHost();
+      if (state.host && !state.host.isConnected) {
+        (document.body || document.documentElement).appendChild(state.host);
+      }
+      return;
+    }
     ensureHost();
     const host = state.host;
+    clearTimeout(state.hideTimer);
     if (!host.isConnected) (document.body || document.documentElement).appendChild(host);
-    if (host.style.display === 'none' && state.savedOverflow === null) {
-      state.savedOverflow = document.documentElement.style.overflow;
-      document.documentElement.style.overflow = 'hidden';
-    }
+    const c = controller();
+    state.anchor = c && typeof c.getPoint === 'function' ? c.getPoint() : null;
     host.style.display = 'block';
-    applyPanelSize();
-    window.addEventListener('resize', onResize);
-    controller().actions.rescan();
+    host.style.pointerEvents = 'none';
+    visibility.set(true);
+    // 打开面板不自动扫描：列表保持为空，等待 Alt + 左键加入或手动扫描
   },
   close() {
+    if (!visibility.getSnapshot()) return;
+    visibility.set(false);
     const host = state.host;
-    if (!host || host.style.display === 'none') return;
-    host.style.display = 'none';
-    if (state.savedOverflow !== null) {
-      document.documentElement.style.overflow = state.savedOverflow;
-      state.savedOverflow = null;
+    if (host) {
+      host.style.pointerEvents = 'none';
+      clearTimeout(state.hideTimer);
+      state.hideTimer = setTimeout(() => {
+        if (!visibility.getSnapshot()) host.style.display = 'none';
+      }, 320);
     }
-    window.removeEventListener('resize', onResize);
-    controller().actions.closePopover();
     // 关闭面板时清空勾选，下次打开重新选择
     controller().actions.clearSelection();
   },
   isOpen() {
-    return !!state.host && state.host.style.display !== 'none';
-  },
-  dispose() {
-    try { if (state.reactRoot) state.reactRoot.unmount(); } catch (e) { /* 忽略 */ }
-    window.removeEventListener('resize', onResize);
+    return visibility.getSnapshot();
+  },  dispose() {
+    clearTimeout(state.hideTimer);
+    visibility.set(false);
+    try { if (state.reactRoot) state.reactRoot.unmount(); } catch (err) { /* 忽略 */ }
     if (state.host && state.host.parentNode) state.host.remove();
-    if (state.savedOverflow !== null) {
-      try { document.documentElement.style.overflow = state.savedOverflow; } catch (e) { /* 忽略 */ }
-    }
-    state.host = null; state.shadow = null; state.reactRoot = null; state.savedOverflow = null;
+    state.host = null; state.shadow = null; state.reactRoot = null;
+    state.anchor = null; state.hideTimer = null;
   }
 };
