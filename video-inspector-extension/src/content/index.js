@@ -1,10 +1,10 @@
-import { DL_RESUME_LIST, MUX_REQUEST, MUX_RESPONSE, RESOURCES, SCAN_RESULT } from './core/constants.js';
-import { currentItems, integratingScanId, lastContextTarget, pendingMux, picked, resumeJobs, setIntegratingScanId, setScanMode } from './core/state.js';
+import { DL_RESUME_LIST, MUX_REQUEST, MUX_RESPONSE, RESOURCES } from './core/constants.js';
+import { currentItems, lastContextTarget, pendingMux, picked, resumeJobs } from './core/state.js';
 import { refreshDownloadButtons } from './features/downloads.js';
 import { onContextMenu, onKeyDown, onMouseDown, onMouseMove, onMouseUp, onPageClick, openAllVideos, schedule, stopInspect } from './features/inspect.js';
-import { grid, modal, mountUi, scanModeInputs, selectAll, shadow } from './ui/mount.js';
-import { onShadowClick, openModal } from './features/modal.js';
-import { applyCapturedResources, blobToChunks, forwardManifest, integrateResources, runSearch, updateScanModeUi } from './features/discovery.js';
+import { grid, mountUi, selectAll, shadow } from './ui/mount.js';
+import { initDialogDrag, onShadowClick, openModal } from './features/modal.js';
+import { applyCapturedResources, blobToChunks, forwardManifest } from './features/discovery.js';
 import { findVideoRoot } from './core/utils.js';
 
 // content script 入口：守卫 + 挂载 Shadow DOM + 绑定事件
@@ -15,6 +15,7 @@ if (!window.__videoInspectorLoaded) {
 }
 
 function init() {
+  initDialogDrag();
   document.addEventListener(DL_RESUME_LIST, (event) => {
     let data;
     try { data = JSON.parse(event.detail); } catch (_) { return; }
@@ -37,14 +38,6 @@ function init() {
   window.addEventListener('resize', schedule);
 
   shadow.addEventListener('click', onShadowClick);
-  scanModeInputs.forEach((input) => {
-    input.addEventListener('change', () => {
-      if (!input.checked) return;
-      setScanMode(input.value || 'normal');
-      updateScanModeUi();
-      if (!modal.hidden) runSearch();
-    });
-  });
 
   if (selectAll) {
     selectAll.addEventListener('change', () => {
@@ -66,8 +59,6 @@ function init() {
       } else if (message.type === 'vi-open-last') {
         // 右键菜单只发到命中的 frame，iframe 里也要能打开，否则跨域播放器永远扫不到
         stopInspect();
-        setScanMode('normal');
-        updateScanModeUi();
         // 用右键命中的视频容器做扫描根；找不到再回退整页
         const root = (lastContextTarget && lastContextTarget.isConnected && findVideoRoot(lastContextTarget))
           || (picked && picked.isConnected && findVideoRoot(picked) ? picked : null)
@@ -93,15 +84,6 @@ function init() {
     try { data = JSON.parse(event.detail); } catch (_) { return; }
     if (!data || !Array.isArray(data.items)) return;
     applyCapturedResources(data.items);
-  });
-
-  document.addEventListener(SCAN_RESULT, (event) => {
-    let data;
-    try { data = JSON.parse(event.detail); } catch (_) { return; }
-    if (!data || !Array.isArray(data.items)) return;
-    if (!integratingScanId || data.id !== integratingScanId) return;
-    setIntegratingScanId('');
-    integrateResources(data.items);
   });
 
   document.addEventListener(MUX_REQUEST, async (event) => {

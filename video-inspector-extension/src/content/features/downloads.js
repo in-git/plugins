@@ -1,9 +1,9 @@
 import { capturedResources, counters, currentItems, downloadQueue, downloadTasks, refreshTimer, resumeJobs, setRefreshTimer } from '../core/state.js';
 import { DL_CANCEL, DL_PROGRESS, DL_REQUEST, DL_RESPONSE, DOWNLOAD_MAX_DURATION, DOWNLOAD_RESOURCE, DOWNLOAD_STALL_TIMEOUT, MAX_CONCURRENT_DOWNLOADS, MSE_DIRECT_PROGRESS, MSE_DIRECT_REQUEST, MSE_DIRECT_RESPONSE } from '../core/constants.js';
-import { qualitySelect, shadow } from '../ui/mount.js';
+import { shadow } from '../ui/mount.js';
 import { t } from '../core/i18n.js';
 import { candidateUrls, fileName, itemKey, jobKeyOf, resumeKeyOf } from '../core/utils.js';
-import { setButtonLoading } from './modal.js';
+import { setButtonLoading, setButtonText } from './modal.js';
 import { applyDownloadedSize } from './discovery.js';
 import { showAreaToast } from './inspect.js';
 
@@ -69,7 +69,6 @@ function requestDownload(url, filename, onProgress, task, options) {
       if (options.audioUrl) detail.audioUrl = options.audioUrl;
       if (options.pageUrl) detail.pageUrl = options.pageUrl;
       if (options.jobKey) detail.jobKey = options.jobKey;
-      if (qualitySelect && qualitySelect.value) detail.qualityId = qualitySelect.value;
       document.dispatchEvent(new CustomEvent(DL_REQUEST, { detail: JSON.stringify(detail) }));
     } catch (_) {
       finish({ ok: false, error: 'dispatch failed' });
@@ -412,16 +411,32 @@ function refreshDownloadButtons() {
         setButtonLoading(button, true, activeStatusText(task));
       } else {
         setButtonLoading(button, false);
-        if (task && task.phase === 'done') button.textContent = t('downloadDone');
-        else if (task && task.phase === 'queued') button.textContent = t('queuedText');
-        else if (task && task.phase === 'paused') {
-          button.textContent = t('resumeText', { percent: task.percent || 0 });
+        if (task && task.phase === 'done') {
+          const label = t('downloadDone');
+          setButtonText(button, label);
+          button.setAttribute('data-tip', label);
+          button.title = label;
+        } else if (task && task.phase === 'queued') {
+          const label = t('queuedText');
+          setButtonText(button, label);
+          button.setAttribute('data-tip', label);
+          button.title = label;
+        } else if (task && task.phase === 'paused') {
+          const label = t('resumeText', { percent: task.percent || 0 });
+          setButtonText(button, label);
+          button.setAttribute('data-tip', label);
+          button.title = label;
         } else if (task && task.phase === 'failed') {
-          button.textContent = t('downloadFailed');
+          const label = t('downloadFailed');
+          setButtonText(button, label);
+          button.setAttribute('data-tip', task.lastError || label);
           button.title = task.lastError || '';
         } else if (!task) {
           const job = resumeJobs.get(resumeKeyOf(item));
-          button.textContent = job ? t('resumeText', { percent: job.percent }) : t('download');
+          const label = job ? t('resumeText', { percent: job.percent }) : t('download');
+          setButtonText(button, label);
+          button.setAttribute('data-tip', label);
+          button.title = label;
         }
       }
     }

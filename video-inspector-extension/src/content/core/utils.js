@@ -1,4 +1,4 @@
-import { formatSelect, host, shadow } from '../ui/mount.js';
+import { host, shadow } from '../ui/mount.js';
 import { MAX_DEPTH } from './constants.js';
 
 function itemKey(item) {
@@ -68,15 +68,9 @@ function fileName(item, forceExt) {
   const raw = (item.customTitle || '').trim();
   const base = String(raw).replace(/[<>:"/\\|?*\x00-\x1f]/g, '_').replace(/\s+/g, ' ').trim().slice(0, 80) || 'video';
   if (forceExt) return base + '.' + forceExt;
-  const format = formatSelect ? formatSelect.value : 'mp4';
-  let ext;
-  if (format === 'mp4') ext = 'mp4';
-  else if (format === 'webm') ext = 'webm';
-  else {
-    const first = candidateUrls(item)[0] || '';
-    const match = first.split('?')[0].match(/\.(mp4|webm|ogv|mov|m4v|mkv|avi|flv)$/i);
-    ext = match ? match[1].toLowerCase() : (/webm/i.test(first) ? 'webm' : 'mp4');
-  }
+  const first = candidateUrls(item)[0] || '';
+  const match = first.split('?')[0].match(/\.(mp4|webm|ogv|mov|m4v|mkv|avi|flv)$/i);
+  const ext = match ? match[1].toLowerCase() : (/webm/i.test(first) ? 'webm' : 'mp4');
   return base + '.' + ext;
 }
 

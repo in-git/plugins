@@ -1,41 +1,95 @@
-import { boxes, grid, modal, numEl, selectAll, tip } from '../ui/mount.js';
-import { capturePollTimer, currentItems, deepScanTimer, downloadTasks, scanMode, setCache, setCapturePollTimer, setCurrentItems, setDeepScanTimer, setIntegratingScanId, setPicked, setScanLoading, sizeCache } from '../core/state.js';
-import { openNormalView, requestCapturedResources, requestQualities, requestResumeState, runSearch, startDeepView, updateScanModeUi } from './discovery.js';
-import { cleanPageTitle, copyText, describe, formatDuration, formatSize, itemKey, videoSrc } from '../core/utils.js';
+import { boxes, dialog, grid, head, modal, numEl, selectAll, tip } from '../ui/mount.js';
+import { capturePollTimer, currentItems, downloadTasks, setCache, setCapturePollTimer, setCurrentItems, setPicked, sizeCache } from '../core/state.js';
+import { openNormalView, requestCapturedResources, requestResumeState, runSearch } from './discovery.js';
+import { cleanPageTitle, copyText, describe, formatDuration, formatSize, isOwnEvent, itemKey, videoSrc } from '../core/utils.js';
 import { t } from '../core/i18n.js';
 import { FEEDBACK_URL } from '../core/constants.js';
 import { clearFinishedDownloads, pauseAllDownloads, retryFailedDownloads, startDownload, toggleQueuePanel } from './downloads.js';
+
+let dragState = null;
+let dragInitialized = false;
+let lastClickPosition = null;
+
+function rememberClickPosition(event) {
+  if (isOwnEvent(event)) return;
+  lastClickPosition = { x: event.clientX, y: event.clientY };
+}
+
+function positionDialogAt(point = lastClickPosition) {
+  if (!dialog) return;
+  const rect = dialog.getBoundingClientRect();
+  const width = rect.width || 400;
+  const height = rect.height || 650;
+  const x = point ? Math.min(Math.max(point.x, 0), Math.max(0, window.innerWidth - width)) : Math.max(0, (window.innerWidth - width) / 2);
+  const y = point ? Math.min(Math.max(point.y, 0), Math.max(0, window.innerHeight - height)) : Math.max(0, (window.innerHeight - height) / 2);
+  dialog.style.transform = 'none';
+  dialog.style.left = x + 'px';
+  dialog.style.top = y + 'px';
+}
+
+function onDragStart(event) {
+  if (!dialog || !head || event.button !== 0) return;
+  if (event.target instanceof Element && event.target.closest('.vi-x')) return;
+  const rect = dialog.getBoundingClientRect();
+  dragState = {
+    pointerId: event.pointerId,
+    target: event.currentTarget,
+    dx: event.clientX - rect.left,
+    dy: event.clientY - rect.top
+  };
+  try { event.currentTarget.setPointerCapture(event.pointerId); } catch (_) {}
+  event.preventDefault();
+}
+
+function onDragMove(event) {
+  if (!dialog || !dragState || dragState.pointerId !== event.pointerId) return;
+  const rect = dialog.getBoundingClientRect();
+  const maxX = Math.max(0, window.innerWidth - rect.width);
+  const maxY = Math.max(0, window.innerHeight - rect.height);
+  const x = Math.min(Math.max(event.clientX - dragState.dx, 0), maxX);
+  const y = Math.min(Math.max(event.clientY - dragState.dy, 0), maxY);
+  dialog.style.transform = 'none';
+  dialog.style.left = x + 'px';
+  dialog.style.top = y + 'px';
+}
+
+function onDragEnd(event) {
+  if (!dragState || dragState.pointerId !== event.pointerId) return;
+  try { dragState.target.releasePointerCapture(event.pointerId); } catch (_) {}
+  dragState = null;
+}
+
+export function initDialogDrag() {
+  if (dragInitialized) return;
+  dragInitialized = true;
+  document.addEventListener('pointerdown', rememberClickPosition, true);
+  if (!head || head.dataset.viDragReady) return;
+  head.dataset.viDragReady = '1';
+  head.addEventListener('pointerdown', onDragStart);
+  head.addEventListener('pointermove', onDragMove);
+  head.addEventListener('pointerup', onDragEnd);
+  head.addEventListener('pointercancel', onDragEnd);
+}
 
 function openModal(root) {
   if (!root || !root.isConnected) root = document.body || document.documentElement;
   setCache(new WeakMap());
   setPicked(root);
   modal.hidden = false;
+  positionDialogAt();
   if (numEl) numEl.textContent = '0';
   if (selectAll) selectAll.checked = true;
-  updateScanModeUi();
-
-  if (scanMode === 'deep') {
-    startDeepView();
-  } else {
-    openNormalView(root);
-  }
+  openNormalView(root);
 
   requestCapturedResources();
-  requestQualities();
   requestResumeState();
-  if (deepScanTimer) clearTimeout(deepScanTimer);
   if (capturePollTimer) clearInterval(capturePollTimer);
-  setDeepScanTimer(setTimeout(requestCapturedResources, 2500));
   setCapturePollTimer(setInterval(requestCapturedResources, 5000));
 }
 
 
 function closeModal() {
   modal.hidden = true;
-  setIntegratingScanId('');
-  setScanLoading(false);
-  if (deepScanTimer) clearTimeout(deepScanTimer);
   if (capturePollTimer) clearInterval(capturePollTimer);
   grid.querySelectorAll('.vi-thumb, video').forEach((el) => {
     try { el.pause && el.pause(); } catch (_) {}
@@ -73,7 +127,6 @@ function buildItem(item, index) {
 
 function renderGrid() {
   grid.replaceChildren();
-  grid.classList.toggle('vi-list-mode', scanMode === 'deep');
 
   if (!currentItems.length) {
     const empty = document.createElement('div');
@@ -88,86 +141,8 @@ function renderGrid() {
   }
 
   const frag = document.createDocumentFragment();
-  if (scanMode === 'deep') {
-    const header = document.createElement('div');
-    header.className = 'vi-list-header';
-    ['', '#', t('customTitle'), t('metaResolution'), t('metaSize'), t('source'), t('download')].forEach((label) => {
-      const cell = document.createElement('span');
-      cell.textContent = label;
-      header.appendChild(cell);
-    });
-    frag.appendChild(header);
-  }
-  currentItems.forEach((item) => frag.appendChild(scanMode === 'deep' ? createListRow(item) : createCard(item)));
+  currentItems.forEach((item) => frag.appendChild(createCard(item)));
   grid.appendChild(frag);
-}
-
-function listCell(className, text, strong) {
-  const cell = document.createElement('div');
-  cell.className = 'vi-list-cell' + (strong ? ' strong' : '') + (className ? ' ' + className : '');
-  cell.textContent = text;
-  cell.title = text;
-  return cell;
-}
-
-function createListRow(item) {
-  const row = document.createElement('article');
-  row.className = 'vi-list-row';
-  if (item.hasSize && item.hasResolution) row.classList.add('vi-row-complete');
-  row.setAttribute('data-index', String(item.index));
-  const key = itemKey(item);
-  const task = downloadTasks.get(key);
-
-  const check = document.createElement('input');
-  check.type = 'checkbox';
-  check.className = 'vi-list-check';
-  check.checked = !!item.selected;
-  check.title = t('selectAll');
-  check.addEventListener('change', () => {
-    item.selected = check.checked;
-    if (selectAll) selectAll.checked = currentItems.length > 0 && currentItems.every((i) => i.selected);
-  });
-  row.appendChild(check);
-
-  const index = document.createElement('span');
-  index.className = 'vi-list-index';
-  index.textContent = '#' + (item.index + 1);
-  row.appendChild(index);
-
-  const titleCell = document.createElement('div');
-  titleCell.className = 'vi-list-title-cell';
-  const titleText = item.label || (item.isResource ? t('resourcePreview') : 'video');
-  const titleInput = document.createElement('input');
-  titleInput.type = 'text';
-  titleInput.className = 'vi-list-title-input';
-  titleInput.placeholder = t('customTitlePlaceholder');
-  if (!item.customTitle) item.customTitle = cleanPageTitle();
-  titleInput.value = item.customTitle;
-  titleInput.title = titleText;
-  titleInput.setAttribute('data-index', String(item.index));
-  titleInput.addEventListener('input', () => { item.customTitle = titleInput.value; });
-  titleCell.appendChild(titleInput);
-  row.appendChild(titleCell);
-
-  row.appendChild(listCell('', item.resolution, item.hasResolution));
-  row.appendChild(listCell('', item.sizeText, item.hasSize));
-  row.appendChild(listCell('', '发现 · ' + (item.discoverySource || 'scan'), false));
-
-  const actions = document.createElement('div');
-  actions.className = 'vi-list-actions';
-  const downloadBtn = makeButton(t('download'), 'download', item.index, 'primary');
-  if (task && task.phase === 'downloading') {
-    setButtonLoading(downloadBtn, true, t('downloading'));
-  } else if (task && task.phase === 'done') {
-    downloadBtn.textContent = t('downloadDone');
-  } else if (task && (task.phase === 'failed' || task.phase === 'cancelled')) {
-    downloadBtn.textContent = t('downloadFailed');
-    downloadBtn.title = task.lastError || '';
-  }
-  actions.appendChild(downloadBtn);
-  row.appendChild(actions);
-
-  return row;
 }
 
 function createCard(item) {
@@ -199,6 +174,9 @@ function createCard(item) {
   });
   check.appendChild(checkBox);
   media.appendChild(check);
+
+  const body = document.createElement('div');
+  body.className = 'vi-body';
 
   const info = document.createElement('div');
   info.className = 'vi-info';
@@ -232,10 +210,7 @@ function createCard(item) {
     meta.appendChild(doneChip);
   }
   info.appendChild(meta);
-  media.appendChild(info);
-
-  const body = document.createElement('div');
-  body.className = 'vi-body';
+  body.appendChild(info);
 
   const titleRow = document.createElement('label');
   titleRow.className = 'vi-title-field';
@@ -257,13 +232,20 @@ function createCard(item) {
   const actions = document.createElement('div');
   actions.className = 'vi-card-actions';
   const downloadBtn = makeButton(t('download'), 'download', item.index, 'primary vi-card-download');
+  setButtonText(downloadBtn, t('download'));
+  downloadBtn.setAttribute('data-tip', t('download'));
+  downloadBtn.title = t('download');
   if (task && task.phase === 'downloading') {
     setButtonLoading(downloadBtn, true, t('downloading'));
+    downloadBtn.setAttribute('data-tip', t('downloading'));
   } else if (task && task.phase === 'done') {
-    downloadBtn.textContent = t('downloadDone');
+    setButtonText(downloadBtn, t('downloadDone'));
+    downloadBtn.setAttribute('data-tip', t('downloadDone'));
+    downloadBtn.title = t('downloadDone');
   } else if (task && (task.phase === 'failed' || task.phase === 'cancelled')) {
-    downloadBtn.textContent = t('downloadFailed');
-    downloadBtn.title = task.lastError || '';
+    setButtonText(downloadBtn, t('downloadFailed'));
+    downloadBtn.setAttribute('data-tip', task.lastError || t('downloadFailed'));
+    downloadBtn.title = task.lastError || t('downloadFailed');
   }
   actions.appendChild(downloadBtn);
 
@@ -274,6 +256,31 @@ function createCard(item) {
 
   card.append(media, body);
   return card;
+}
+
+function makeDownloadIcon() {
+  const ns = 'http://www.w3.org/2000/svg';
+  const svg = document.createElementNS(ns, 'svg');
+  svg.setAttribute('viewBox', '0 0 16 16');
+  svg.setAttribute('width', '14');
+  svg.setAttribute('height', '14');
+  svg.setAttribute('fill', 'none');
+  svg.setAttribute('stroke', 'currentColor');
+  svg.setAttribute('stroke-width', '1.5');
+  svg.setAttribute('stroke-linecap', 'round');
+  svg.setAttribute('stroke-linejoin', 'round');
+  svg.setAttribute('aria-hidden', 'true');
+  svg.classList.add('vi-btn-icon');
+  const arrow = document.createElementNS(ns, 'path');
+  arrow.setAttribute('d', 'M8 2.5v7m0 0 2.5-2.5M8 9.5 5.5 7');
+  const tray = document.createElementNS(ns, 'path');
+  tray.setAttribute('d', 'M3 11.5v1.25A1.25 1.25 0 0 0 4.25 14h7.5A1.25 1.25 0 0 0 13 12.75V11.5');
+  svg.append(arrow, tray);
+  return svg;
+}
+
+function setButtonText(button, text) {
+  button.replaceChildren(makeDownloadIcon(), document.createTextNode(text));
 }
 
 function makeButton(text, action, index, extra) {
@@ -334,11 +341,6 @@ function onShadowClick(event) {
   const target = event.target;
   if (!(target instanceof Element)) return;
 
-  if (target === modal) {
-    closeModal();
-    return;
-  }
-
   const actionEl = target.closest('[data-action]');
   if (!actionEl) return;
   const action = actionEl.getAttribute('data-action');
@@ -374,7 +376,7 @@ function onShadowClick(event) {
 
 function setButtonLoading(button, loading, loadingText) {
   if (!button || !button.isConnected) return;
-  if (button.dataset.viOriginalText === undefined) button.dataset.viOriginalText = button.textContent;
+  if (button.dataset.viOriginalHtml === undefined) button.dataset.viOriginalHtml = button.innerHTML;
   if (loading) {
     button.classList.add('vi-loading');
     button.disabled = true;
@@ -387,9 +389,9 @@ function setButtonLoading(button, loading, loadingText) {
   } else {
     button.classList.remove('vi-loading');
     button.disabled = false;
-    const original = button.dataset.viOriginalText;
-    delete button.dataset.viOriginalText;
-    button.textContent = original !== undefined ? original : t('download');
+    const original = button.dataset.viOriginalHtml;
+    delete button.dataset.viOriginalHtml;
+    button.innerHTML = original !== undefined ? original : t('download');
   }
 }
 
@@ -402,4 +404,4 @@ function flashButton(button, text) {
 }
 
 
-export { openModal, closeModal, buildItem, renderGrid, listCell, createListRow, createCard, makeButton, makePlaceholder, createPreview, onShadowClick, setButtonLoading, flashButton };
+export { openModal, closeModal, positionDialogAt, buildItem, renderGrid, createCard, makeButton, makePlaceholder, createPreview, onShadowClick, setButtonLoading, setButtonText, flashButton };

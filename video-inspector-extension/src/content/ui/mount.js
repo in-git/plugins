@@ -13,13 +13,11 @@ export let areaRect = null;
 export let areaTip = null;
 export let areaToast = null;
 export let modal = null;
+export let dialog = null;
+export let head = null;
 export let numEl = null;
 export let grid = null;
 export let selectAll = null;
-export let formatSelect = null;
-export let qualitySelect = null;
-export let scanModeInputs = [];
-export let modeNote = null;
 
 export function mountUi() {
   host = document.createElement('div');
@@ -36,11 +34,9 @@ export function mountUi() {
   areaTip = q('.vi-area-tip');
   areaToast = q('.vi-area-toast');
   modal = q('.vi-modal');
+  dialog = q('.vi-dialog');
+  head = q('.vi-head');
   numEl = q('.vi-count .num');
   grid = q('.vi-grid');
   selectAll = q('.vi-select-all');
-  formatSelect = q('.vi-format');
-  qualitySelect = q('.vi-quality');
-  scanModeInputs = Array.from(shadow.querySelectorAll('.vi-scan-mode input'));
-  modeNote = q('.vi-mode-note');
 }

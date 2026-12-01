@@ -1,23 +1,23 @@
-import { active, areaMode, areaStart, areaToastTimer, cache, currentItems, downloadTasks, hovered, lastContextTarget, mouse, picked, rafId, setActive, setAreaMode, setAreaStart, setAreaToastTimer, setCache, setCurrentItems, setHovered, setLastContextTarget, setMouse, setPicked, setRafId, setScanMode, setSuppressClick, suppressClick } from '../core/state.js';
-import { loadSizes, requestCapturedResources, requestQualities, updateScanModeUi } from './discovery.js';
-import { buildItem, closeModal, openModal, renderGrid } from './modal.js';
+import { active, areaMode, areaStart, areaToastTimer, cache, currentItems, downloadTasks, hovered, lastContextTarget, mouse, picked, rafId, setActive, setAreaMode, setAreaStart, setAreaToastTimer, setCache, setCurrentItems, setHovered, setLastContextTarget, setMouse, setPicked, setRafId, setSuppressClick, suppressClick } from '../core/state.js';
+import { loadSizes, requestCapturedResources } from './discovery.js';
+import { buildItem, closeModal, openModal, positionDialogAt, renderGrid } from './modal.js';
 import { t } from '../core/i18n.js';
 import { areaOverlay, areaRect, areaTip, areaToast, boxes, grid, host, modal, numEl, selectAll, shadow, tip } from '../ui/mount.js';
 import { collectVideos, deepestElement, describe, findVideoRoot, hitTest, isOwnEvent, itemKey } from '../core/utils.js';
 import { MAX_DEPTH, PREVIEW_LIMIT } from '../core/constants.js';
-import { refreshDownloadButtons } from './downloads.js';
+import { refreshDownloadButtons, startDownload } from './downloads.js';
+
+let highlightTimer = 0;
 
 function openAllVideos() {
-  setScanMode('normal');
-  updateScanModeUi();
   openModal(document.body || document.documentElement);
 }
 
 function startInspect() {
+  if (!modal.hidden) closeModal();
+  stopAreaMode();
   setActive(true);
   setPicked(null);
-  setScanMode('normal');
-  updateScanModeUi();
   // 进入探查后立即按最后鼠标位置给出高亮，和“审查元素”手感一致
   computeHover();
   showAreaToast(t('badgeInspecting'));
@@ -36,6 +36,22 @@ function showAreaToast(text) {
   areaToast.hidden = false;
   if (areaToastTimer) clearTimeout(areaToastTimer);
   setAreaToastTimer(setTimeout(() => { areaToast.hidden = true; }, 2600));
+}
+
+function highlightSelectedItems(items) {
+  boxes.replaceChildren();
+  items.forEach((item) => {
+    if (!item.el || !item.el.isConnected) return;
+    const rect = item.el.getBoundingClientRect();
+    addBox({
+      left: rect.left + (item.ox || 0),
+      top: rect.top + (item.oy || 0),
+      width: rect.width,
+      height: rect.height
+    }, 'video', '#' + (item.index + 1));
+  });
+  if (highlightTimer) clearTimeout(highlightTimer);
+  highlightTimer = setTimeout(() => boxes.replaceChildren(), 2600);
 }
 
 function startAreaMode() {
@@ -115,14 +131,17 @@ function finishAreaSelection() {
   setCache(new WeakMap());
   setPicked(document.body || document.documentElement);
   openAreaModal(videos);
+  const selected = currentItems.filter((item) => item.selected !== false);
+  selected.forEach((item) => startDownload(item));
+  highlightSelectedItems(selected);
+  showAreaToast(t('shortcutQueued', { count: selected.length }));
 }
 
 function openAreaModal(videos) {
   modal.hidden = false;
+  positionDialogAt();
   if (numEl) numEl.textContent = '0';
   if (selectAll) selectAll.checked = true;
-  setScanMode('normal');
-  updateScanModeUi();
   setCurrentItems(videos.map((item, index) => buildItem(item, index)));
   currentItems.forEach((item) => {
     const videoTask = downloadTasks.get(itemKey(item));
@@ -137,7 +156,6 @@ function openAreaModal(videos) {
   }
   loadSizes();
   requestCapturedResources();
-  requestQualities();
 }
 
 function schedule() {
@@ -245,12 +263,6 @@ function onKeyDown(event) {
   if (event.altKey && (event.key === 's' || event.key === 'S')) {
     event.preventDefault();
     event.stopPropagation();
-    if (areaMode) stopAreaMode();
-    if (active) {
-      stopInspect();
-      return;
-    }
-    if (!modal.hidden) closeModal();
     startInspect();
     return;
   }

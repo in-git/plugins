@@ -1,6 +1,6 @@
 {
   "name": "video-inspector-extension",
-  "version": "1.19.42",
+  "version": "1.19.49",
   "private": true,
   "type": "module",
   "description": "文龙视频下载助手 —— MV3 浏览器扩展",

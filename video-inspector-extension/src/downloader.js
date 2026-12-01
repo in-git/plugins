@@ -14,8 +14,6 @@
   const QUALITIES = '__video_inspector_qualities__';
   const RESUME_QUERY = '__video_inspector_resume_query__';
   const RESUME_LIST = '__video_inspector_resume_list__';
-  const SCAN_RESOURCES = '__video_inspector_scan_resources__';
-  const SCAN_RESULT = '__video_inspector_scan_result__';
   const MUX_REQUEST = '__video_inspector_mux_request__';
   const MUX_RESPONSE = '__video_inspector_mux_response__';
   const MSE_DIRECT_REQUEST = '__video_inspector_mse_direct_request__';
@@ -448,47 +446,6 @@
     }, opts || {}));
   }
 
-  // 从页面内嵌 JSON / DOM 属性 / 网络记录里枚举候选。
-  function collectPageResources() {
-    try {
-      document.querySelectorAll('script:not([src])').forEach((script) => {
-        const text = script.textContent || '';
-        if (text.length < 20) return;
-        (text.match(/https?:\/\/[^"'\s<>\\`]+/g) || []).forEach((url) => addPageResource(url, { source: 'script' }));
-      });
-    } catch (_) {}
-
-    try {
-      document.querySelectorAll('*').forEach((el) => {
-        ['src', 'data-src', 'data-url', 'data-video', 'data-video-url', 'href'].forEach((attr) => {
-          const value = el.getAttribute && el.getAttribute(attr);
-          if (value) addPageResource(value, { source: 'dom' });
-        });
-      });
-    } catch (_) {}
-
-    try {
-      (performance.getEntriesByType('resource') || []).forEach((entry) => {
-        addPageResource(entry && entry.name, { source: 'performance' });
-      });
-    } catch (_) {}
-
-    vault.forEach((entry) => {
-      if (!entry || !entry.url) return;
-      addPageResource(entry.url, {
-        source: entry.source || 'network',
-        size: entry.size || 0,
-        videoUrl: entry.videoUrl || '',
-        audioUrl: entry.audioUrl || '',
-        kind: entry.kind || 'direct',
-        title: entry.label || '',
-        score: Math.max(75, mediaScore(entry.url))
-      });
-    });
-
-    return Array.from(pageResourceEntries.values());
-  }
-
   // ===== webRequest 嗅探到的 manifest 入库 =====
   const sniffedManifests = new Set();
   document.addEventListener(MANIFEST_FOUND, (event) => {
@@ -886,40 +843,6 @@
   }
 
   // ===== 事件响应 =====
-  document.addEventListener(SCAN_RESOURCES, (event) => {
-    let data;
-    try { data = JSON.parse(event.detail); } catch (_) { data = {}; }
-    const id = (data && data.id) || '';
-    (async () => {
-      let items = collectPageResources();
-      // Layer 3：平台 adapter 从页面数据提取结构化资源（标题/封面/音轨配对）。
-      if (engine && typeof engine.extractFromPage === 'function') {
-        try {
-          const extra = await engine.extractFromPage(data.pageUrl || location.href, null);
-          if (Array.isArray(extra)) {
-            const byKey = new Map(items.map((item) => [item.key, item]));
-            extra.forEach((entry) => {
-              if (!entry || !entry.url) return;
-              const url = normalizeResourceUrl(entry.url);
-              if (!url) return;
-              const key = resourceKey(url);
-              const base = byKey.get(key) || {
-                id: 'page-' + key, key, url, source: 'adapter', score: 80,
-                kind: /\.m3u8(\?|#|$)/i.test(url) ? 'hls' : /\.mpd(\?|#|$)/i.test(url) ? 'dash' : 'direct',
-                title: '', poster: '', videoUrl: '', audioUrl: '', width: 0, height: 0, duration: 0, size: 0
-              };
-              const merged = Object.assign({}, base, entry, { url, key, score: Math.max(base.score || 0, entry.score || 80) });
-              byKey.set(key, merged);
-            });
-            items = Array.from(byKey.values());
-          }
-        } catch (e) {
-        }
-      }
-      fire(SCAN_RESULT, { id, items: items.slice(0, 300) });
-    })();
-  });
-
   document.addEventListener(GET_RESOURCES, () => {
     fire(RESOURCES, {
       items: vault.map((entry) => ({
