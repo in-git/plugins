@@ -19,7 +19,7 @@ export const PAGE_BATCH_MAX_CHARS = 1500;
 export const PAGE_BATCH_CONCURRENCY = 2;
 
 export const DEFAULT_SETTINGS = {
-  // 是否允许 Alt+T 快捷键翻译选中文本；默认开启
+  // 是否允许 Alt+Z 快捷键翻译选中文本；默认开启
   selectionEnabled: true,
   // 整页译文的文字颜色，可在设置页调整
   translationColor: '#5a77ed',
@@ -54,7 +54,7 @@ export const LANGUAGE_MAP = LANGUAGES.reduce((map, item) => {
   return map;
 }, {});
 
-// 内置黑名单（精确域名或子域名），命中后不触发整页翻译；Alt+T 选区快捷键仍可用
+// 内置黑名单（精确域名或子域名），命中后不触发整页翻译；Alt+Z 选区快捷键仍可用
 export const BUILTIN_BLACKLIST = [
   'mail.google.com',
   'outlook.live.com',

@@ -77,7 +77,7 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
 });
 
 // 快捷键：转发命令给当前标签页的 content 脚本
-// Alt+T 翻译选区；Alt+Shift+Z 切换整页翻译
+// Alt+Z 翻译选区；Alt+Shift+Z 切换整页翻译 / 隐藏译文
 chrome.commands.onCommand.addListener(async (command) => {
   const type =
     command === 'translate-selection'

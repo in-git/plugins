@@ -7,14 +7,20 @@ import { errorMessage } from '../shared/error-codes.js';
 import { getSettings, onSettingsChanged, updateSettings } from '../shared/storage.js';
 import { reportColorScheme } from '../shared/theme.js';
 import { MAX_TEXT_LENGTH } from '../shared/constants.js';
-import { isBlacklisted, readSelection } from './selection.js';
+import { isBlacklisted } from './selection.js';
 import {
   cleanupStaleArtifacts,
   disposePageTranslate,
-  notify,
+  hideTopHint,
   setPageTranslationColor,
+  showTopHint,
   togglePageTranslate,
 } from './page-translate.js';
+import {
+  cancelElementPicker,
+  isElementPickerActive,
+  startElementPicker,
+} from './element-picker.js';
 
 const HOST_ID = 'edge-translate-panel-host';
 const HOST_TAG = 'edge-translate-panel';
@@ -64,6 +70,7 @@ function renderPanel() {
       translationColor={settings.translationColor}
       onColorChange={(color) => updateSettings({ translationColor: color })}
       onClose={hidePanel}
+      onTranslatePage={requestPageTranslate}
     />
   );
 }
@@ -114,7 +121,7 @@ function isInsidePanel(target) {
   return Boolean(host && target && (target === host || host.contains(target)));
 }
 
-async function translateSelection(info) {
+async function translateText(info) {
   showPanel(info);
   const seq = ++requestSeq;
   const targetLang = settings.targetLang;
@@ -158,7 +165,7 @@ function handleMouseDown(event) {
 }
 
 function handleMouseUp(event) {
-  // 划词不再自动弹窗翻译：选中文字后需按 Alt+T 才触发
+  // 划词不再自动弹窗翻译：选中文字后需按 Alt+Z 才触发
   if (isInsidePanel(event.target)) return;
   if (visible) hidePanel();
 }
@@ -178,15 +185,13 @@ function handleScroll(event) {
 }
 
 function requestPageTranslate() {
+  if (isElementPickerActive()) cancelElementPicker();
   // 浏览器命令与页内兜底可能同时触发，短时间内的重复请求只处理一次
   const now = Date.now();
   if (now - lastPageToggleAt < 200) return;
   lastPageToggleAt = now;
 
-  if (isBlacklisted(location.hostname)) {
-    notify('当前站点已禁用翻译');
-    return;
-  }
+  if (isBlacklisted(location.hostname)) return;
   // 整页翻译与划词面板互不干扰，开始前先收起面板
   hidePanel();
   togglePageTranslate({
@@ -213,17 +218,28 @@ function handleRuntimeMessage(message) {
   }
 
   if (message.type !== MSG_TYPE.TRIGGER_TRANSLATE) return;
-  // Alt+T 开关：已打开时再按一次即关闭
+  // Alt+Z 进入审查元素模式；再按一次取消
+  if (isElementPickerActive()) {
+    cancelElementPicker();
+    return;
+  }
   if (visible) {
     hidePanel();
     return;
   }
-  // 快捷键翻译开关关闭时不响应
   if (!settings.selectionEnabled) return;
-  // 快捷键是明确的用户意图，不受黑名单限制
-  const info = readSelection();
-  if (!info) return;
-  translateSelection(info);
+
+  showTopHint('Alt+Z 取消');
+  startElementPicker({
+    onSelect(element) {
+      hideTopHint();
+      const rect = element.getBoundingClientRect();
+      const text = (element.innerText || element.textContent || '').trim();
+      if (!text) return;
+      translateText({ text, rect });
+    },
+    onCancel: hideTopHint,
+  });
 }
 
 async function init() {
@@ -245,6 +261,7 @@ async function init() {
   document.addEventListener('keydown', handlePageShortcutKey, true);
   window.addEventListener('scroll', handleScroll, { capture: true, passive: true });
   window.addEventListener('pagehide', () => {
+    cancelElementPicker();
     hidePanel();
     disposePageTranslate();
     if (root) {

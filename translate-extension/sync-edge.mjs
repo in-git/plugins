@@ -49,7 +49,7 @@ function findLoadedTarget() {
           : [path.join(profileDir, 'Extensions', entry.path), path.join(profileDir, entry.path)];
         const hit = candidates.find((dir) => {
           const manifest = readManifest(dir);
-          return manifest && manifest.name === '极简翻译';
+          return manifest && manifest.name === '文龙翻译';
         });
         if (hit) return path.resolve(hit);
       }
@@ -76,7 +76,7 @@ if (!fs.existsSync(dist)) {
 const target = findLoadedTarget();
 
 if (!target) {
-  console.log('[sync] 未在 Edge 中找到已加载的「极简翻译」，跳过同步');
+  console.log('[sync] 未在 Edge 中找到已加载的「文龙翻译」，跳过同步');
 } else if (path.resolve(target) === path.resolve(dist)) {
   console.log('[sync] Edge 当前直接加载 dist，构建产物已同步');
 } else {

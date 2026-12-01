@@ -1,25 +1,25 @@
-# translate-extension（极简翻译）
+# translate-extension（文龙翻译）
 
-一个面向 Chromium 内核浏览器（Chrome / Edge）的翻译扩展，Manifest V3 架构。选中文字按快捷键弹出译文，或一键把整页正文译成目标语言。项目结构与本仓库其它扩展一致：根目录构建脚本 + `src/` 源码与静态资源。
+一个面向 Chromium 内核浏览器（Chrome / Edge）的翻译扩展，Manifest V3 架构。按 `Alt+Z` 进入审查元素模式，点击页面元素后翻译该元素；按 `Alt+Shift+Z` 一键翻译整页正文。项目结构与本仓库其它扩展一致：根目录构建脚本 + `src/` 源码与静态资源。
 
 ## 功能
 
-- **选区翻译**：选中文字后按 `Alt+T` 弹出译文面板，再按一次关闭。面板用 Shadow DOM 隔离，不受网页样式影响。
-- **整页翻译**：按 `Alt+Shift+Z` 翻译页面正文，译文显示在原文下方；再按一次完整恢复原文。
+- **审查元素翻译**：按 `Alt+Z` 进入审查模式，鼠标悬停高亮 DOM 元素，点击后在该元素旁弹出译文面板；再按一次 `Alt+Z` 或按 `Esc` 取消。审查期间顶部仅显示 `Alt+Z 取消`，无其他提示。
+- **整页翻译**：按 `Alt+Shift+Z`，或点击划词面板底部的「整页翻译」按钮，翻译页面正文；译文显示在原文下方，再按一次取消。页面顶部仅显示 `Alt+Shift+Z 取消`，无其他状态提示。
   - 普通段落：译文以块级文本插在原文下方，独占一行。
   - 按钮 / 链接：译文直接替换原文文字，关闭时还原。
   - 输入框 / 文本域的 `placeholder` 一并翻译。
   - 找不到译文或翻译失败时保留原文，不会清空内容。
 - **目标语言**：16 种（简体中文、英语、日语、韩语、法语、德语、西班牙语、俄语、葡萄牙语、意大利语、泰语、越南语、阿拉伯语、印尼语、马来语、印地语），源语言自动检测。
-- **设置项**：Popup 提供快捷开关（Alt+T 启用、目标语言、译文颜色），Options 页提供完整说明与「反馈交流」入口（关注作者 B 站空间）。
-- **站点黑名单**：邮箱、网银、电商、Notion/Figma 等内置域名不自动触发整页翻译，选区快捷键仍可用。
+- **设置项**：Popup 提供快捷开关（Alt+Z 审查元素翻译启用、目标语言、译文颜色），Options 页提供完整说明与「反馈交流」入口（关注作者 B 站空间）。
+- **站点黑名单**：邮箱、网银、电商、Notion/Figma 等内置域名不自动触发整页翻译，审查元素快捷键仍可用。
 
 ## 快捷键
 
 | 快捷键 | 功能 |
 | --- | --- |
-| `Alt+T` | 翻译当前选中的文字（开关，再按一次关闭） |
-| `Alt+Shift+Z` | 整页翻译 / 恢复原文 |
+| `Alt+Z` | 进入审查元素模式，点击元素后翻译；再按一次取消 |
+| `Alt+Shift+Z` | 整页翻译 / 隐藏译文（恢复原文） |
 
 快捷键可在 `edge://extensions/shortcuts`（Chrome 为 `chrome://extensions/shortcuts`）中重新绑定。
 
@@ -39,7 +39,7 @@ npm run pack       # 递增版本 + 构建 + 生成 releases/translate-extension
 
 1. 在 `edge://extensions` / `chrome://extensions` 打开「开发人员模式」。
 2. 选择「加载已解压的扩展程序」，选中 `dist/` 或 `releases/translate-extension/` 目录；或将 `releases/translate-extension.zip` 拖入扩展页面。
-3. 到 `edge://extensions/shortcuts` 确认 `Alt+T` 和 `Alt+Shift+Z` 已绑定。
+3. 到 `edge://extensions/shortcuts` 确认 `Alt+Z` 和 `Alt+Shift+Z` 已绑定。
 
 ## 翻译接口
 
@@ -51,7 +51,7 @@ npm run pack       # 递增版本 + 构建 + 生成 releases/translate-extension
 
 - 划词与整页翻译的文本会发送到上述两个第三方接口。
 - 不保存翻译历史，不做本地持久化缓存；译文只在当前页面会话内复用。
-- 权限仅申请 `storage` 与两个翻译接口的 host 权限，无远程代码。
+- 权限仅申请 `storage`，不申请主机权限，无远程代码。
 
 ## 目录结构
 
