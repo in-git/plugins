@@ -1,13 +1,13 @@
 {
   "manifest_version": 3,
-  "name": "文龙主页",
-  "version": "1.0.24",
+  "name": "文龙办公主页",
+  "version": "1.0.36",
   "description": "简洁高效的 Edge 新标签页，支持桌面文件夹、收藏夹与壁纸管理。",
   "chrome_url_overrides": {
     "newtab": "index.html"
   },
   "action": {
-    "default_title": "打开文龙主页"
+    "default_title": "打开文龙办公主页"
   },
   "background": {
     "service_worker": "background.js"

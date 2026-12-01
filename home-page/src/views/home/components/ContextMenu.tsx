@@ -72,14 +72,14 @@ export const ContextMenu: React.FC<ContextMenuProps> = ({
     <div
       ref={menuRef}
       style={{ left: adjustedLeft, top: adjustedTop }}
-      className="fixed z-50 w-52 py-1.5 rounded-2xl border border-slate-200/80 dark:border-white/15 bg-white/95 dark:bg-slate-900/95 backdrop-blur-2xl shadow-2xl text-slate-800 dark:text-slate-100 text-xs"
+      className="fixed z-50 w-52 py-1.5 rounded-2xl border border-slate-200/80 dark:border-[var(--app-dark-border)] bg-white/95 dark:bg-[var(--app-dark-surface-strong)] backdrop-blur-2xl shadow-2xl text-slate-800 dark:text-[var(--app-dark-text)] text-xs"
     >
       {target.kind === 'desktop' ? (
         <>
           <HintTooltip label="在桌面创建新文件夹" side="right">
             <Button
               variant="ghost"
-              className="w-full h-auto justify-start gap-2.5 px-3.5 py-2 text-xs font-normal text-slate-800 dark:text-slate-100"
+              className="w-full h-auto justify-start gap-2.5 px-3.5 py-2 text-xs font-normal text-slate-800 dark:text-[var(--app-dark-text)]"
               onClick={() => {
                 onCreateFolder();
                 onClose();
@@ -95,19 +95,19 @@ export const ContextMenu: React.FC<ContextMenuProps> = ({
               onOpenFavorites();
               onClose();
             }}
-            className="w-full flex items-center gap-2.5 px-3.5 py-2 hover:bg-slate-100 dark:hover:bg-white/10 transition-colors text-left"
+            className="w-full flex items-center gap-2.5 px-3.5 py-2 hover:bg-slate-100 dark:hover:bg-[var(--app-dark-surface-soft)] transition-colors text-left"
           >
             <Bookmark className="w-3.5 h-3.5 opacity-70" />
             <span>打开收藏夹</span>
           </button>
-          <div className="my-1 border-t border-slate-200/70 dark:border-white/10" />
+          <div className="my-1 border-t border-slate-200/70 dark:border-[var(--app-dark-border)]" />
           <button
             type="button"
             onClick={() => {
               onOpenSettings();
               onClose();
             }}
-            className="w-full flex items-center gap-2.5 px-3.5 py-2 hover:bg-slate-100 dark:hover:bg-white/10 transition-colors text-left"
+            className="w-full flex items-center gap-2.5 px-3.5 py-2 hover:bg-slate-100 dark:hover:bg-[var(--app-dark-surface-soft)] transition-colors text-left"
           >
             <SlidersHorizontal className="w-3.5 h-3.5 opacity-70" />
             <span>主页设置</span>
@@ -121,7 +121,7 @@ export const ContextMenu: React.FC<ContextMenuProps> = ({
               onOpenFolder(target.item.id);
               onClose();
             }}
-            className="w-full flex items-center gap-2.5 px-3.5 py-2 hover:bg-slate-100 dark:hover:bg-white/10 transition-colors text-left"
+            className="w-full flex items-center gap-2.5 px-3.5 py-2 hover:bg-slate-100 dark:hover:bg-[var(--app-dark-surface-soft)] transition-colors text-left"
           >
             <FolderOpen className="w-3.5 h-3.5 opacity-70" />
             <span>打开并编辑文件夹</span>
@@ -132,14 +132,14 @@ export const ContextMenu: React.FC<ContextMenuProps> = ({
               onDissolveFolder(target.item.id);
               onClose();
             }}
-            className="w-full flex items-center gap-2.5 px-3.5 py-2 hover:bg-slate-100 dark:hover:bg-white/10 transition-colors text-left"
+            className="w-full flex items-center gap-2.5 px-3.5 py-2 hover:bg-slate-100 dark:hover:bg-[var(--app-dark-surface-soft)] transition-colors text-left"
           >
             <FolderMinus className="w-3.5 h-3.5 opacity-70" />
             <span>解散文件夹</span>
           </button>
           {folders.filter((f) => f.id !== target.item.id).length > 0 && (
             <>
-              <div className="my-1 border-t border-slate-200/70 dark:border-white/10" />
+              <div className="my-1 border-t border-slate-200/70 dark:border-[var(--app-dark-border)]" />
               <div className="px-3.5 py-1 text-[11px] text-slate-400 dark:text-slate-500">
                 移动到文件夹
               </div>
@@ -153,7 +153,7 @@ export const ContextMenu: React.FC<ContextMenuProps> = ({
                       onMoveSiteToFolder(target.item.id, folder.id);
                       onClose();
                     }}
-                    className="w-full flex items-center gap-2.5 px-3.5 py-1.5 hover:bg-slate-100 dark:hover:bg-white/10 transition-colors text-left"
+                    className="w-full flex items-center gap-2.5 px-3.5 py-1.5 hover:bg-slate-100 dark:hover:bg-[var(--app-dark-surface-soft)] transition-colors text-left"
                   >
                     <FolderInput className="w-3.5 h-3.5 opacity-60 shrink-0" />
                     <span className="truncate">{folder.name}</span>
@@ -161,7 +161,7 @@ export const ContextMenu: React.FC<ContextMenuProps> = ({
                 ))}
             </>
           )}
-          <div className="my-1 border-t border-slate-200/70 dark:border-white/10" />
+          <div className="my-1 border-t border-slate-200/70 dark:border-[var(--app-dark-border)]" />
           <button
             type="button"
             onClick={() => {
@@ -182,7 +182,7 @@ export const ContextMenu: React.FC<ContextMenuProps> = ({
               if (target.item.type === 'site') onOpenSite(target.item.url);
               onClose();
             }}
-            className="w-full flex items-center gap-2.5 px-3.5 py-2 hover:bg-slate-100 dark:hover:bg-white/10 transition-colors text-left"
+            className="w-full flex items-center gap-2.5 px-3.5 py-2 hover:bg-slate-100 dark:hover:bg-[var(--app-dark-surface-soft)] transition-colors text-left"
           >
             <ExternalLink className="w-3.5 h-3.5 opacity-70" />
             <span>打开网页</span>
@@ -193,7 +193,7 @@ export const ContextMenu: React.FC<ContextMenuProps> = ({
               if (target.item.type === 'site') onEditSite(target.item);
               onClose();
             }}
-            className="w-full flex items-center gap-2.5 px-3.5 py-2 hover:bg-slate-100 dark:hover:bg-white/10 transition-colors text-left"
+            className="w-full flex items-center gap-2.5 px-3.5 py-2 hover:bg-slate-100 dark:hover:bg-[var(--app-dark-surface-soft)] transition-colors text-left"
           >
             <Pencil className="w-3.5 h-3.5 opacity-70" />
             <span>编辑网页</span>
@@ -201,7 +201,7 @@ export const ContextMenu: React.FC<ContextMenuProps> = ({
 
           {folders.length > 0 && (
             <>
-              <div className="my-1 border-t border-slate-200/70 dark:border-white/10" />
+              <div className="my-1 border-t border-slate-200/70 dark:border-[var(--app-dark-border)]" />
               <div className="px-3.5 py-1 text-[11px] text-slate-400 dark:text-slate-500">
                 移动到文件夹
               </div>
@@ -213,7 +213,7 @@ export const ContextMenu: React.FC<ContextMenuProps> = ({
                     onMoveSiteToFolder(target.item.id, folder.id);
                     onClose();
                   }}
-                  className="w-full flex items-center gap-2.5 px-3.5 py-1.5 hover:bg-slate-100 dark:hover:bg-white/10 transition-colors text-left"
+                  className="w-full flex items-center gap-2.5 px-3.5 py-1.5 hover:bg-slate-100 dark:hover:bg-[var(--app-dark-surface-soft)] transition-colors text-left"
                 >
                   <FolderInput className="w-3.5 h-3.5 opacity-60 shrink-0" />
                   <span className="truncate">{folder.name}</span>
@@ -222,7 +222,7 @@ export const ContextMenu: React.FC<ContextMenuProps> = ({
             </>
           )}
 
-          <div className="my-1 border-t border-slate-200/70 dark:border-white/10" />
+          <div className="my-1 border-t border-slate-200/70 dark:border-[var(--app-dark-border)]" />
           <button
             type="button"
             onClick={() => {

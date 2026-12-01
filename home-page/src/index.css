@@ -3,9 +3,20 @@
 
 @layer base {
   :root {
+    color-scheme: light;
     font-family: "Plus Jakarta Sans", "Noto Sans SC", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
     -webkit-font-smoothing: antialiased;
     -moz-osx-font-smoothing: grayscale;
+  }
+
+  .dark {
+    color-scheme: dark;
+    --app-dark-surface-strong: rgba(15, 23, 42, 0.95);
+    --app-dark-surface-soft: rgba(255, 255, 255, 0.1);
+    --app-dark-border: rgba(255, 255, 255, 0.15);
+    --app-dark-border-strong: rgba(255, 255, 255, 0.35);
+    --app-dark-text: #f1f5f9;
+    --app-dark-muted: #94a3b8;
   }
 
   html,

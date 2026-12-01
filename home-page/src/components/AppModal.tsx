@@ -8,7 +8,7 @@ import { HintTooltip } from './ui/tooltip';
 export type AppModalSize = 'xs' | 'sm' | 'md' | 'lg' | 'xl' | 'cover' | 'full';
 
 export const APP_MODAL_DIALOG_CLASS =
-  'w-full max-w-[76vh] h-[896px] max-h-[90vh] flex flex-col rounded-3xl border border-slate-200/80 dark:border-white/15 bg-white/95 dark:bg-slate-900/95 backdrop-blur-2xl shadow-2xl overflow-hidden text-slate-900 dark:text-slate-100';
+  'w-full max-w-[76vh] h-[896px] max-h-[90vh] flex flex-col rounded-3xl border border-slate-200/80 dark:border-[var(--app-dark-border)] bg-white/95 dark:bg-[var(--app-dark-surface-strong)] backdrop-blur-2xl shadow-2xl overflow-hidden text-slate-900 dark:text-[var(--app-dark-text)]';
 
 const SIZE_CLASS: Record<AppModalSize, string> = {
   xs: 'sm:max-w-[360px]',
@@ -76,7 +76,7 @@ export const AppModal: React.FC<AppModalProps> = ({
 
         <div
           className={cn(
-            'flex items-center justify-between gap-3 px-6 py-4 border-b border-slate-200/80 dark:border-white/10 shrink-0',
+            'flex items-center justify-between gap-3 px-6 py-4 border-b border-slate-200/80 dark:border-[var(--app-dark-border)] shrink-0',
             headerClassName
           )}
         >
@@ -84,14 +84,14 @@ export const AppModal: React.FC<AppModalProps> = ({
             {header ?? (
               <>
                 {icon && (
-                  <div className="w-9 h-9 rounded-xl bg-slate-100 dark:bg-white/10 text-slate-700 dark:text-slate-200 flex items-center justify-center shrink-0">
+                  <div className="w-9 h-9 rounded-xl bg-slate-100 dark:bg-[var(--app-dark-surface-soft)] text-slate-700 dark:text-[var(--app-dark-text)] flex items-center justify-center shrink-0">
                     {icon}
                   </div>
                 )}
                 <div className="min-w-0">
                   <h2 className="text-base font-semibold tracking-tight truncate">{title}</h2>
                   {description && (
-                    <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5 truncate">
+                    <p className="text-xs text-slate-500 dark:text-[var(--app-dark-muted)] mt-0.5 truncate">
                       {description}
                     </p>
                   )}
@@ -108,7 +108,7 @@ export const AppModal: React.FC<AppModalProps> = ({
                 variant="ghost"
                 aria-label={closeLabel}
                 onClick={onClose}
-                className="shrink-0 text-slate-500 dark:text-slate-400"
+                className="shrink-0 text-slate-500 dark:text-[var(--app-dark-muted)]"
               >
                 <X className="w-4 h-4" />
               </Button>
@@ -129,7 +129,7 @@ export const AppModal: React.FC<AppModalProps> = ({
         {footer && (
           <div
             className={cn(
-              'flex items-center justify-end gap-2 px-6 py-4 border-t border-slate-200/80 dark:border-white/10 bg-slate-50/60 dark:bg-black/20 shrink-0',
+              'flex items-center justify-end gap-2 px-6 py-4 border-t border-slate-200/80 dark:border-[var(--app-dark-border)] bg-slate-50/60 dark:bg-[var(--app-dark-surface-soft)] shrink-0',
               footerClassName
             )}
           >

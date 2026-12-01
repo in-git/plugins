@@ -289,7 +289,7 @@ export function useHomePageController() {
         const { nextItems, removed } = removeItemById(prev, itemId);
         if (!removed || removed.type === 'action') return prev;
         const label = removed.type === 'folder' ? removed.name : removed.title;
-        showToast(`已将「${label}」移出到桌面`);
+        showToast(`已将「${label}」发送到桌面`);
         return [...nextItems, removed];
       });
     },

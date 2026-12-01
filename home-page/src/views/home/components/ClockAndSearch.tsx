@@ -213,10 +213,10 @@ export const ClockAndSearch: React.FC<ClockAndSearchProps> = ({
       )}
 
       {showSearchBar && (
-        <div ref={searchBarRef} className="relative w-full">
+        <div ref={searchBarRef} className="relative z-30 w-full">
           <form
             onSubmit={handleSubmit}
-            className={`relative flex items-center w-full h-12 rounded-2xl border backdrop-blur-xl transition-all duration-150 ${
+            className={`relative z-40 flex items-center w-full h-12 rounded-2xl border backdrop-blur-xl transition-all duration-150 ${
               isLightSurface
                 ? 'bg-white/80 border-slate-900/10 text-slate-900 shadow-lg shadow-slate-900/5 focus-within:bg-white/95 focus-within:border-blue-500/50'
                 : 'bg-slate-900/55 border-white/15 text-white shadow-xl shadow-black/20 focus-within:bg-slate-900/75 focus-within:border-white/30'

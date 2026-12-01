@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { motion } from 'motion/react';
 import {
   Bookmark,
@@ -35,6 +35,9 @@ type DropTarget = {
   id: string;
   mode: 'before' | 'after' | 'inside';
 } | null;
+
+const LONG_PRESS_MS = 450;
+const LONG_PRESS_MOVE_TOLERANCE = 6;
 
 const DENSITY_GRID: Record<GridDensity, string> = {
   compact: 'grid-cols-6 xl:grid-cols-8 gap-x-4 gap-y-5',
@@ -75,6 +78,76 @@ export const DesktopGrid: React.FC<DesktopGridProps> = ({
   const [draggedId, setDraggedId] = useState<string | null>(null);
   const [dropTarget, setDropTarget] = useState<DropTarget>(null);
 
+  const pressTimerRef = useRef<number | null>(null);
+  const suppressTimerRef = useRef<number | null>(null);
+  const pressStartRef = useRef<{ x: number; y: number } | null>(null);
+  const longPressArmedRef = useRef(false);
+  const suppressClickRef = useRef(false);
+
+  const clearPressTimer = () => {
+    if (pressTimerRef.current !== null) {
+      window.clearTimeout(pressTimerRef.current);
+      pressTimerRef.current = null;
+    }
+  };
+
+  const clearSuppressTimer = () => {
+    if (suppressTimerRef.current !== null) {
+      window.clearTimeout(suppressTimerRef.current);
+      suppressTimerRef.current = null;
+    }
+  };
+
+  useEffect(
+    () => () => {
+      if (pressTimerRef.current !== null) window.clearTimeout(pressTimerRef.current);
+      if (suppressTimerRef.current !== null) window.clearTimeout(suppressTimerRef.current);
+    },
+    [],
+  );
+
+  const handlePointerDown = (e: React.PointerEvent) => {
+    if (e.button !== 0) return;
+    if ((e.target as HTMLElement).closest('[data-no-drag]')) return;
+    clearPressTimer();
+    clearSuppressTimer();
+    suppressClickRef.current = false;
+    longPressArmedRef.current = false;
+    pressStartRef.current = { x: e.clientX, y: e.clientY };
+    pressTimerRef.current = window.setTimeout(() => {
+      longPressArmedRef.current = true;
+      suppressClickRef.current = true;
+      pressTimerRef.current = null;
+    }, LONG_PRESS_MS);
+  };
+
+  const handlePointerMove = (e: React.PointerEvent) => {
+    if (!pressStartRef.current || longPressArmedRef.current) return;
+    const dx = e.clientX - pressStartRef.current.x;
+    const dy = e.clientY - pressStartRef.current.y;
+    if (Math.sqrt(dx * dx + dy * dy) > LONG_PRESS_MOVE_TOLERANCE) {
+      clearPressTimer();
+      suppressClickRef.current = true;
+    }
+  };
+
+  const handlePointerUp = () => {
+    clearPressTimer();
+    pressStartRef.current = null;
+    longPressArmedRef.current = false;
+  };
+
+  const handlePointerLeave = () => {
+    clearPressTimer();
+    pressStartRef.current = null;
+    if (!draggedId) longPressArmedRef.current = false;
+  };
+
+  const handlePointerCancel = () => {
+    clearPressTimer();
+    pressStartRef.current = null;
+  };
+
   const draggedItem = items.find((it) => it.id === draggedId) || null;
 
   const handleOpenSite = (site: WebSiteItem) => {
@@ -87,6 +160,11 @@ export const DesktopGrid: React.FC<DesktopGridProps> = ({
   };
 
   const handleDragStart = (e: React.DragEvent, item: DesktopItem) => {
+    if (!longPressArmedRef.current) {
+      e.preventDefault();
+      return;
+    }
+    clearPressTimer();
     setDraggedId(item.id);
     e.dataTransfer.effectAllowed = 'move';
     e.dataTransfer.setData('text/plain', item.id);
@@ -150,6 +228,12 @@ export const DesktopGrid: React.FC<DesktopGridProps> = ({
   const handleDragEnd = () => {
     setDraggedId(null);
     setDropTarget(null);
+    longPressArmedRef.current = false;
+    clearSuppressTimer();
+    suppressTimerRef.current = window.setTimeout(() => {
+      suppressClickRef.current = false;
+      suppressTimerRef.current = null;
+    }, 250);
   };
 
   const labelTextClass = isLightSurface
@@ -205,6 +289,11 @@ export const DesktopGrid: React.FC<DesktopGridProps> = ({
   };
 
   const handleItemClick = (item: DesktopItem) => {
+    if (suppressClickRef.current) {
+      suppressClickRef.current = false;
+      clearSuppressTimer();
+      return;
+    }
     if (item.type === 'folder') {
       onOpenFolder(item.id);
     } else if (item.type === 'site') {
@@ -229,6 +318,11 @@ export const DesktopGrid: React.FC<DesktopGridProps> = ({
               layout
               transition={{ type: 'spring', stiffness: 460, damping: 34 }}
               draggable
+              onPointerDown={handlePointerDown}
+              onPointerMove={handlePointerMove}
+              onPointerUp={handlePointerUp}
+              onPointerLeave={handlePointerLeave}
+              onPointerCancel={handlePointerCancel}
               onDragStart={(e) => handleDragStart(e as unknown as React.DragEvent, item)}
               onDragOver={(e) => handleDragOver(e as unknown as React.DragEvent, item)}
               onDrop={(e) => handleDrop(e as unknown as React.DragEvent, item)}
@@ -240,7 +334,7 @@ export const DesktopGrid: React.FC<DesktopGridProps> = ({
                   onContextMenuItem(e, item);
                 }
               }}
-              className={`group relative flex flex-col items-center w-24 cursor-pointer active:cursor-grabbing transition-opacity duration-150 ${
+              className={`group relative flex flex-col items-center w-24 cursor-pointer select-none active:cursor-grabbing transition-opacity duration-150 ${
                 isDragging ? 'opacity-35 scale-95' : 'opacity-100'
               }`}
             >
@@ -287,6 +381,7 @@ export const DesktopGrid: React.FC<DesktopGridProps> = ({
                 {item.type !== 'action' && (
                   <button
                     type="button"
+                    data-no-drag
                     onClick={(e) => {
                       e.stopPropagation();
                       onMoreClickItem(e, item);

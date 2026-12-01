@@ -68,16 +68,16 @@ export const SiteEditModal: React.FC<SiteEditModalProps> = ({
         exit={{ opacity: 0, scale: 0.96, y: 6 }}
         transition={{ duration: 0.18, ease: [0.16, 1, 0.3, 1] }}
         onClick={(e) => e.stopPropagation()}
-        className="w-full max-w-md rounded-3xl border border-slate-200/80 dark:border-white/15 bg-white/95 dark:bg-slate-900/95 backdrop-blur-2xl shadow-2xl overflow-hidden text-slate-900 dark:text-slate-100"
+        className="w-full max-w-md rounded-3xl border border-slate-200/80 dark:border-[var(--app-dark-border)] bg-white/95 dark:bg-[var(--app-dark-surface-strong)] backdrop-blur-2xl shadow-2xl overflow-hidden text-slate-900 dark:text-[var(--app-dark-text)]"
       >
-        <div className="flex items-center justify-between px-5 py-4 border-b border-slate-200/80 dark:border-white/10">
+        <div className="flex items-center justify-between px-5 py-4 border-b border-slate-200/80 dark:border-[var(--app-dark-border)]">
           <div className="flex items-center gap-2.5">
             <div className="w-9 h-9 rounded-xl bg-blue-600/12 text-blue-600 dark:text-blue-400 flex items-center justify-center">
               <Pencil className="w-4 h-4" />
             </div>
             <div>
               <h2 className="text-sm font-semibold tracking-tight">编辑网页</h2>
-              <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5">
+              <p className="text-[11px] text-slate-500 dark:text-[var(--app-dark-muted)] mt-0.5">
                 修改网站名称、地址或存放位置
               </p>
             </div>
@@ -85,7 +85,7 @@ export const SiteEditModal: React.FC<SiteEditModalProps> = ({
           <button
             type="button"
             onClick={onClose}
-            className="p-1.5 rounded-lg text-slate-500 dark:text-slate-400 hover:bg-slate-200/70 dark:hover:bg-white/10 transition-colors"
+            className="p-1.5 rounded-lg text-slate-500 dark:text-[var(--app-dark-muted)] hover:bg-slate-200/70 dark:hover:bg-[var(--app-dark-surface-soft)] transition-colors"
             aria-label="关闭弹窗"
           >
             <X className="w-4 h-4" />
@@ -95,7 +95,7 @@ export const SiteEditModal: React.FC<SiteEditModalProps> = ({
         <form onSubmit={handleSubmit}>
           <div className="p-5 space-y-4">
             <div>
-              <label className="block text-[11px] font-medium text-slate-500 dark:text-slate-400 mb-1.5">
+              <label className="block text-[11px] font-medium text-slate-500 dark:text-[var(--app-dark-muted)] mb-1.5">
                 网站名称
               </label>
               <input
@@ -105,12 +105,12 @@ export const SiteEditModal: React.FC<SiteEditModalProps> = ({
                 value={title}
                 onChange={(e) => setTitle(e.target.value)}
                 placeholder="例如：GitHub"
-                className="w-full h-10 px-3 rounded-xl border border-slate-200 dark:border-white/15 bg-slate-50 dark:bg-white/5 text-xs outline-none focus:border-blue-500"
+                className="w-full h-10 px-3 rounded-xl border border-slate-200 dark:border-[var(--app-dark-border)] bg-slate-50 dark:bg-[var(--app-dark-surface-soft)] text-xs outline-none focus:border-blue-500"
               />
             </div>
 
             <div>
-              <label className="block text-[11px] font-medium text-slate-500 dark:text-slate-400 mb-1.5">
+              <label className="block text-[11px] font-medium text-slate-500 dark:text-[var(--app-dark-muted)] mb-1.5">
                 网页地址
               </label>
               <input
@@ -119,19 +119,19 @@ export const SiteEditModal: React.FC<SiteEditModalProps> = ({
                 value={url}
                 onChange={(e) => setUrl(e.target.value)}
                 placeholder="https://github.com"
-                className="w-full h-10 px-3 rounded-xl border border-slate-200 dark:border-white/15 bg-slate-50 dark:bg-white/5 text-xs outline-none focus:border-blue-500"
+                className="w-full h-10 px-3 rounded-xl border border-slate-200 dark:border-[var(--app-dark-border)] bg-slate-50 dark:bg-[var(--app-dark-surface-soft)] text-xs outline-none focus:border-blue-500"
               />
             </div>
 
             {folderOptions.length > 0 && (
               <div>
-                <label className="block text-[11px] font-medium text-slate-500 dark:text-slate-400 mb-1.5">
+                <label className="block text-[11px] font-medium text-slate-500 dark:text-[var(--app-dark-muted)] mb-1.5">
                   存放位置
                 </label>
                 <select
                   value={targetFolderId}
                   onChange={(e) => setTargetFolderId(e.target.value)}
-                  className="w-full h-10 px-3 rounded-xl border border-slate-200 dark:border-white/15 bg-slate-50 dark:bg-white/5 text-xs outline-none focus:border-blue-500"
+                  className="w-full h-10 px-3 rounded-xl border border-slate-200 dark:border-[var(--app-dark-border)] bg-slate-50 dark:bg-[var(--app-dark-surface-soft)] text-xs outline-none focus:border-blue-500"
                 >
                   <option value="">桌面根目录</option>
                   {folderOptions.map(({ folder, pathLabel }) => (
@@ -144,11 +144,11 @@ export const SiteEditModal: React.FC<SiteEditModalProps> = ({
             )}
           </div>
 
-          <div className="flex items-center justify-end gap-2 px-5 py-3.5 border-t border-slate-200/80 dark:border-white/10 bg-slate-50/60 dark:bg-black/20">
+          <div className="flex items-center justify-end gap-2 px-5 py-3.5 border-t border-slate-200/80 dark:border-[var(--app-dark-border)] bg-slate-50/60 dark:bg-[var(--app-dark-surface-soft)]">
             <button
               type="button"
               onClick={onClose}
-              className="px-4 py-2 rounded-xl text-xs font-medium text-slate-600 dark:text-slate-300 hover:bg-slate-200/70 dark:hover:bg-white/10 transition-colors"
+              className="px-4 py-2 rounded-xl text-xs font-medium text-slate-600 dark:text-[var(--app-dark-muted)] hover:bg-slate-200/70 dark:hover:bg-[var(--app-dark-surface-soft)] transition-colors"
             >
               取消
             </button>

@@ -21,6 +21,7 @@ import { BookmarkEntry, FolderItem, WebSiteItem } from '../../../types';
 import { TrashBookmarkEntry } from '../../../services/browserBookmarks';
 import { createId, extractDomain, getDeterministicColor, normalizeUrl } from '../../../utils/url';
 import { SiteIcon } from '../../../components/SiteIcon';
+import { ItemTileActionButton, ItemTileCard } from '../../../components/ItemTileCard';
 
 interface FavoritesModalProps {
   bookmarks: BookmarkEntry[];
@@ -322,7 +323,7 @@ export const FavoritesModal: React.FC<FavoritesModalProps> = ({
             className={`group flex items-center rounded-xl text-xs font-medium transition-colors ${
               active
                 ? 'bg-blue-600 text-white'
-                : 'text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-white/10'
+                : 'text-slate-600 dark:text-[var(--app-dark-muted)] hover:bg-slate-100 dark:hover:bg-[var(--app-dark-surface-soft)]'
             }`}
           >
             <button
@@ -359,7 +360,7 @@ export const FavoritesModal: React.FC<FavoritesModalProps> = ({
                 className={`mr-1.5 p-1 rounded-md opacity-0 transition-all group-hover:opacity-100 focus-visible:opacity-100 ${
                   active
                     ? 'text-white/90 hover:bg-white/15'
-                    : 'text-slate-400 hover:bg-slate-200 dark:hover:bg-white/10 hover:text-blue-600 dark:hover:text-blue-400'
+                    : 'text-slate-400 hover:bg-slate-200 dark:hover:bg-[var(--app-dark-surface-soft)] hover:text-blue-600 dark:hover:text-blue-400'
                 }`}
               >
                 <Plus className="w-3.5 h-3.5" />
@@ -448,7 +449,7 @@ export const FavoritesModal: React.FC<FavoritesModalProps> = ({
               </button>
               <ArrowUpRight className="w-3.5 h-3.5 opacity-0 group-hover:opacity-60 transition-opacity shrink-0" />
             </div>
-            <div className="flex items-center gap-1.5 text-xs text-slate-500 dark:text-slate-400 mt-1 truncate">
+            <div className="flex items-center gap-1.5 text-xs text-slate-500 dark:text-[var(--app-dark-muted)] mt-1 truncate">
               <span className="truncate">{extractDomain(bm.url)}</span>
               <span aria-hidden="true">·</span>
               <span className="shrink-0">{bm.category}</span>
@@ -467,51 +468,40 @@ export const FavoritesModal: React.FC<FavoritesModalProps> = ({
     ));
 
   const renderBookmarkGrid = () => (
-    <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-3 py-4">
+    <div className="grid grid-cols-5 gap-5 py-4">
       {filteredBookmarks.map((bm) => (
-        <div
+        <ItemTileCard
           key={bm.id}
           draggable
-          title="点击打开链接，拖拽到弹窗外即可添加到桌面"
+          title={bm.title}
+          subtitle={extractDomain(bm.url)}
+          tooltip="点击打开链接，拖拽到弹窗外即可添加到桌面"
+          icon={<SiteIcon title={bm.title} url={bm.url} size="md" />}
           onClick={() => handleBookmarkClick(bm.url)}
+          onOpen={() => handleBookmarkClick(bm.url)}
           onDragStart={(e) => handleBookmarkDragStart(e, bm)}
           onDragEnd={() => {
             dragEndAtRef.current = Date.now();
             setDraggingBookmark(false);
           }}
-          className="group flex min-w-0 flex-col rounded-2xl border border-slate-200/80 dark:border-white/10 bg-white/70 dark:bg-white/5 p-3.5 transition-colors hover:border-blue-500/60 cursor-pointer active:cursor-grabbing"
-        >
-          <div className="flex items-start gap-2.5 min-w-0">
-            <SiteIcon title={bm.title} url={bm.url} size="sm" />
-            <div className="min-w-0 flex-1">
-              <button
-                type="button"
-                onClick={(e) => {
-                  e.stopPropagation();
-                  handleBookmarkClick(bm.url);
-                }}
-                className="w-full cursor-pointer text-sm font-medium hover:text-blue-600 transition-colors truncate text-left"
+          actions={
+            <>
+              <ItemTileActionButton
+                label="添加到桌面"
+                onClick={() => onAddToDesktop(bm, null)}
               >
-                {bm.title}
-              </button>
-              <div className="text-xs text-slate-500 dark:text-slate-400 truncate mt-0.5">
-                {extractDomain(bm.url)}
-              </div>
-            </div>
-          </div>
-          <p className="mt-2 text-xs text-slate-500 dark:text-slate-400 line-clamp-2 min-h-[2rem]">
-            {bm.description || bm.category}
-          </p>
-          <div className="mt-3 flex items-center justify-between gap-2 pt-2 border-t border-slate-200/70 dark:border-white/10">
-            <span className="text-[11px] text-slate-400 truncate">{bm.category}</span>
-            <div
-              className="flex items-center gap-1 shrink-0"
-              onClick={(e) => e.stopPropagation()}
-            >
-              {renderBookmarkActions(bm)}
-            </div>
-          </div>
-        </div>
+                <FolderInput className="w-4 h-4" />
+              </ItemTileActionButton>
+              <ItemTileActionButton
+                label="移入回收站"
+                tone="danger"
+                onClick={() => setBookmarkToDelete(bm)}
+              >
+                <Trash2 className="w-4 h-4" />
+              </ItemTileActionButton>
+            </>
+          }
+        />
       ))}
     </div>
   );
@@ -548,15 +538,15 @@ export const FavoritesModal: React.FC<FavoritesModalProps> = ({
         onClick={(e) => e.stopPropagation()}
         onDragOver={(e) => e.stopPropagation()}
         onDrop={(e) => e.stopPropagation()}
-        className="w-full max-w-[1180px] h-[896px] max-h-[90vh] flex flex-col rounded-3xl border border-slate-200/80 dark:border-white/15 bg-white/95 dark:bg-slate-900/95 backdrop-blur-2xl shadow-2xl overflow-hidden text-slate-900 dark:text-slate-100"
+        className="w-full max-w-[1180px] h-[896px] max-h-[90vh] flex flex-col rounded-3xl border border-slate-200/80 dark:border-[var(--app-dark-border)] bg-white/95 dark:bg-[var(--app-dark-surface-strong)] backdrop-blur-2xl shadow-2xl overflow-hidden text-slate-900 dark:text-[var(--app-dark-text)]"
       >
-        <div className="flex items-center justify-between px-6 py-4 border-b border-slate-200/80 dark:border-white/10 shrink-0">
+        <div className="flex items-center justify-between px-6 py-4 border-b border-slate-200/80 dark:border-[var(--app-dark-border)] shrink-0">
           <div className="flex items-center gap-3">
             <div className="w-9 h-9 rounded-xl bg-blue-600/12 text-blue-600 dark:text-blue-400 flex items-center justify-center">
               <Bookmark className="w-4 h-4" />
             </div>
             <div>
-              <h2 className="text-base font-semibold tracking-tight">文龙主页收藏夹</h2>
+              <h2 className="text-base font-semibold tracking-tight">文龙办公主页收藏夹</h2>
            
             </div>
           </div>
@@ -566,7 +556,7 @@ export const FavoritesModal: React.FC<FavoritesModalProps> = ({
               variant="ghost"
               aria-label="关闭收藏夹"
               onClick={onClose}
-              className="text-slate-500 dark:text-slate-400"
+              className="text-slate-500 dark:text-[var(--app-dark-muted)]"
             >
               <X className="w-4 h-4" />
             </Button>
@@ -576,9 +566,9 @@ export const FavoritesModal: React.FC<FavoritesModalProps> = ({
         <div className="flex-1 flex min-h-0">
           <aside
             style={{ width: sidebarWidth }}
-            className="shrink-0 border-r border-slate-200/80 dark:border-white/10 p-4 overflow-y-auto desk-scroll"
+            className="shrink-0 border-r border-slate-200/80 dark:border-[var(--app-dark-border)] p-4 overflow-y-auto desk-scroll"
           >
-            <div className="mb-2 text-[11px] font-medium text-slate-500 dark:text-slate-400">
+            <div className="mb-2 text-[11px] font-medium text-slate-500 dark:text-[var(--app-dark-muted)]">
               收藏目录 ({folderCount})
             </div>
 
@@ -589,21 +579,21 @@ export const FavoritesModal: React.FC<FavoritesModalProps> = ({
                 className={`w-full flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-medium transition-colors ${
                   selectedKey === ALL_KEY
                     ? 'bg-blue-600 text-white'
-                    : 'text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-white/10'
+                    : 'text-slate-600 dark:text-[var(--app-dark-muted)] hover:bg-slate-100 dark:hover:bg-[var(--app-dark-surface-soft)]'
                 }`}
               >
                 <Bookmark className="w-3.5 h-3.5 shrink-0 opacity-75" />
                 <span className="truncate text-left">全部收藏 ({bookmarks.length})</span>
               </button>
               {renderTreeNodes(bookmarkTree, 0)}
-              <div className="my-1 border-t border-slate-200/70 dark:border-white/10" />
+              <div className="my-1 border-t border-slate-200/70 dark:border-[var(--app-dark-border)]" />
               <button
                 type="button"
                 onClick={() => setSelectedKey(TRASH_KEY)}
                 className={`w-full flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-medium transition-colors ${
                   selectedKey === TRASH_KEY
                     ? 'bg-blue-600 text-white'
-                    : 'text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-white/10'
+                    : 'text-slate-600 dark:text-[var(--app-dark-muted)] hover:bg-slate-100 dark:hover:bg-[var(--app-dark-surface-soft)]'
                 }`}
               >
                 <Trash2 className="w-3.5 h-3.5 shrink-0 opacity-75" />
@@ -619,11 +609,11 @@ export const FavoritesModal: React.FC<FavoritesModalProps> = ({
             onPointerMove={handleResizeMove}
             onPointerUp={handleResizeEnd}
             onPointerCancel={handleResizeEnd}
-            className="w-1 shrink-0 cursor-col-resize touch-none bg-slate-200/70 dark:bg-white/10 hover:bg-blue-500/60 transition-colors"
+            className="w-1 shrink-0 cursor-col-resize touch-none bg-slate-200/70 dark:bg-[var(--app-dark-surface-soft)] hover:bg-blue-500/60 transition-colors"
           />
 
           <div className="flex-1 flex flex-col min-w-0">
-            <div className="p-4 border-b border-slate-200/80 dark:border-white/10 shrink-0">
+            <div className="p-4 border-b border-slate-200/80 dark:border-[var(--app-dark-border)] shrink-0">
               <div className="flex items-center gap-2">
                 <div className="relative flex-1 min-w-0 flex items-center">
                   <Search className="w-3.5 h-3.5 text-slate-400 absolute left-3.5 pointer-events-none" />
@@ -632,7 +622,7 @@ export const FavoritesModal: React.FC<FavoritesModalProps> = ({
                     value={searchQuery}
                     onChange={(e) => setSearchQuery(e.target.value)}
                     placeholder="搜索收藏的网站标题、域名或备注..."
-                    className="w-full h-10 pl-10 pr-9 rounded-xl border border-slate-200 dark:border-white/15 bg-slate-50 dark:bg-white/5 text-xs outline-none focus:border-blue-500 placeholder:text-slate-400 dark:placeholder:text-slate-500"
+                    className="w-full h-10 pl-10 pr-9 rounded-xl border border-slate-200 dark:border-[var(--app-dark-border)] bg-slate-50 dark:bg-[var(--app-dark-surface-soft)] text-xs outline-none focus:border-blue-500 placeholder:text-slate-400 dark:placeholder:text-slate-500"
                   />
                   {searchQuery && (
                     <HintTooltip label="清空搜索" side="bottom">
@@ -657,7 +647,7 @@ export const FavoritesModal: React.FC<FavoritesModalProps> = ({
                     variant="ghost"
                     aria-label={viewMode === 'grid' ? '切换为列表视图' : '切换为网格视图'}
                     onClick={() => setViewMode((prev) => (prev === 'grid' ? 'list' : 'grid'))}
-                    className="text-slate-500 dark:text-slate-400"
+                    className="text-slate-500 dark:text-[var(--app-dark-muted)]"
                   >
                     {viewMode === 'grid' ? (
                       <List className="w-3.5 h-3.5" />
@@ -672,7 +662,7 @@ export const FavoritesModal: React.FC<FavoritesModalProps> = ({
                     variant="ghost"
                     aria-label="重新读取浏览器收藏夹"
                     onClick={onReloadBookmarks}
-                    className="text-slate-500 dark:text-slate-400"
+                    className="text-slate-500 dark:text-[var(--app-dark-muted)]"
                   >
                     <RefreshCw className={`w-3.5 h-3.5 ${bookmarksLoading ? 'animate-spin' : ''}`} />
                   </Button>
@@ -689,7 +679,7 @@ export const FavoritesModal: React.FC<FavoritesModalProps> = ({
             >
               {selectedKey === TRASH_KEY ? (
                 trashEntries.length === 0 ? (
-                  <div className="py-16 text-center text-xs text-slate-500 dark:text-slate-400">
+                  <div className="py-16 text-center text-xs text-slate-500 dark:text-[var(--app-dark-muted)]">
                     回收站为空
                   </div>
                 ) : (
@@ -702,7 +692,7 @@ export const FavoritesModal: React.FC<FavoritesModalProps> = ({
                         <SiteIcon title={entry.title} url={entry.url} size="sm" />
                         <div className="min-w-0">
                           <div className="text-sm font-medium truncate">{entry.title}</div>
-                          <div className="text-xs text-slate-500 dark:text-slate-400 truncate mt-0.5">
+                          <div className="text-xs text-slate-500 dark:text-[var(--app-dark-muted)] truncate mt-0.5">
                             {entry.path?.length ? entry.path.join(' / ') : '根目录'}
                             {' · '}
                             {new Date(entry.deletedAt).toLocaleString('zh-CN')}
@@ -740,7 +730,7 @@ export const FavoritesModal: React.FC<FavoritesModalProps> = ({
                   ))
                 )
               ) : bookmarksLoading ? (
-                <div className="py-16 text-center text-xs text-slate-500 dark:text-slate-400">
+                <div className="py-16 text-center text-xs text-slate-500 dark:text-[var(--app-dark-muted)]">
                   正在读取浏览器收藏夹...
                 </div>
               ) : bookmarksError ? (
@@ -755,7 +745,7 @@ export const FavoritesModal: React.FC<FavoritesModalProps> = ({
                   </button>
                 </div>
               ) : filteredBookmarks.length === 0 ? (
-                <div className="py-16 text-center text-xs text-slate-500 dark:text-slate-400">
+                <div className="py-16 text-center text-xs text-slate-500 dark:text-[var(--app-dark-muted)]">
                   没有找到符合条件的收藏网页
                 </div>
               ) : viewMode === 'grid' ? (

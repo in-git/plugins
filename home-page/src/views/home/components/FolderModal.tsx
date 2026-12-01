@@ -12,6 +12,7 @@ import {
 import { FolderItem, WebSiteItem } from '../../../types';
 import { extractDomain, normalizeUrl } from '../../../utils/url';
 import { SiteIcon } from '../../../components/SiteIcon';
+import { ItemTileActionButton, ItemTileCard } from '../../../components/ItemTileCard';
 
 interface FolderModalProps {
   folder: FolderItem;
@@ -114,11 +115,11 @@ export const FolderModal: React.FC<FolderModalProps> = ({
         exit={{ opacity: 0, scale: 0.96, y: 6 }}
         transition={{ duration: 0.18, ease: [0.16, 1, 0.3, 1] }}
         onClick={(e) => e.stopPropagation()}
-        className="w-full max-w-5xl rounded-3xl border border-slate-200/80 dark:border-white/15 bg-white/95 dark:bg-slate-900/95 backdrop-blur-2xl shadow-2xl overflow-hidden text-slate-900 dark:text-slate-100 flex flex-col max-h-[86vh]"
+        className="w-full max-w-5xl rounded-3xl border border-slate-200/80 dark:border-[var(--app-dark-border)] bg-white/95 dark:bg-[var(--app-dark-surface-strong)] backdrop-blur-2xl shadow-2xl overflow-hidden text-slate-900 dark:text-[var(--app-dark-text)] flex flex-col max-h-[86vh]"
       >
-        <div className="px-6 py-4 border-b border-slate-200/70 dark:border-white/10 shrink-0">
+        <div className="px-6 py-4 border-b border-slate-200/70 dark:border-[var(--app-dark-border)] shrink-0">
           {breadcrumbs.length > 1 && (
-            <div className="flex items-center gap-1 text-xs text-slate-500 dark:text-slate-400 mb-3 overflow-x-auto">
+            <div className="flex items-center gap-1 text-xs text-slate-500 dark:text-[var(--app-dark-muted)] mb-3 overflow-x-auto">
               {breadcrumbs.map((crumb, idx) => {
                 const isLast = idx === breadcrumbs.length - 1;
                 return (
@@ -130,7 +131,7 @@ export const FolderModal: React.FC<FolderModalProps> = ({
                       onClick={() => onSelectFolder(crumb.id)}
                       className={`truncate max-w-[160px] ${
                         isLast
-                          ? 'font-medium text-slate-800 dark:text-slate-100 cursor-default'
+                          ? 'font-medium text-slate-800 dark:text-[var(--app-dark-text)] cursor-default'
                           : 'hover:text-blue-600 transition-colors'
                       }`}
                     >
@@ -159,7 +160,7 @@ export const FolderModal: React.FC<FolderModalProps> = ({
                       }
                     }}
                     maxLength={24}
-                    className="px-3 py-1.5 text-lg font-semibold rounded-lg bg-slate-100 dark:bg-white/10 border border-blue-500/60 outline-none w-56"
+                    className="px-3 py-1.5 text-lg font-semibold rounded-lg bg-slate-100 dark:bg-[var(--app-dark-surface-soft)] border border-blue-500/60 outline-none w-56"
                   />
                   <button
                     type="button"
@@ -181,7 +182,7 @@ export const FolderModal: React.FC<FolderModalProps> = ({
                   <Pencil className="w-3.5 h-3.5 opacity-0 group-hover:opacity-60 transition-opacity shrink-0" />
                 </button>
               )}
-              <span className="text-xs text-slate-500 dark:text-slate-400 tabular-nums shrink-0">
+              <span className="text-xs text-slate-500 dark:text-[var(--app-dark-muted)] tabular-nums shrink-0">
                 · {folder.items.length} 项
               </span>
             </div>
@@ -189,7 +190,7 @@ export const FolderModal: React.FC<FolderModalProps> = ({
             <button
               type="button"
               onClick={onClose}
-              className="p-1.5 rounded-lg text-slate-500 dark:text-slate-400 hover:bg-slate-200/70 dark:hover:bg-white/10 transition-colors"
+              className="p-1.5 rounded-lg text-slate-500 dark:text-[var(--app-dark-muted)] hover:bg-slate-200/70 dark:hover:bg-[var(--app-dark-surface-soft)] transition-colors"
               aria-label="关闭文件夹"
             >
               <X className="w-4 h-4" />
@@ -200,12 +201,12 @@ export const FolderModal: React.FC<FolderModalProps> = ({
         <div className="flex-1 min-h-0 overflow-y-auto desk-scroll p-6">
           {folder.items.length === 0 ? (
             <div className="py-20 text-center">
-              <p className="text-xs text-slate-500 dark:text-slate-400">
+              <p className="text-xs text-slate-500 dark:text-[var(--app-dark-muted)]">
                 当前文件夹为空，你可以从桌面拖入网页或文件夹。
               </p>
             </div>
           ) : (
-            <div className="grid grid-cols-4 gap-4 sm:grid-cols-5 xl:grid-cols-6">
+            <div className="grid grid-cols-4 gap-10 sm:grid-cols-5 xl:grid-cols-6">
               {folder.items.map((entry) => {
                 const isDragging = draggedId === entry.id;
                 const isTarget = dropTarget?.id === entry.id;
@@ -254,90 +255,71 @@ export const FolderModal: React.FC<FolderModalProps> = ({
                       setDraggedId(null);
                       setDropTarget(null);
                     }}
-                    className={`group relative flex flex-col items-center p-3 rounded-2xl border transition-colors cursor-grab active:cursor-grabbing ${
-                      isInsideTarget
-                        ? 'border-blue-500 bg-blue-500/15 ring-2 ring-blue-500/30'
-                        : 'border-slate-200/70 dark:border-white/10 bg-slate-50/70 dark:bg-white/5 hover:bg-slate-100/90 dark:hover:bg-white/10'
-                    } ${isDragging ? 'opacity-35 scale-95' : ''}`}
+                    className={`group relative ${isDragging ? 'opacity-35 scale-95' : ''}`}
                   >
-                    {isTarget && dropTarget?.mode === 'before' && (
-                      <div className="absolute -left-1.5 top-1 bottom-1 w-1 rounded-full bg-blue-500 pointer-events-none" />
-                    )}
-                    {isTarget && dropTarget?.mode === 'after' && (
-                      <div className="absolute -right-1.5 top-1 bottom-1 w-1 rounded-full bg-blue-500 pointer-events-none" />
-                    )}
-
-                    <button
-                      type="button"
-                      onClick={() =>
+                    <ItemTileCard
+                      title={entry.type === 'folder' ? entry.name : entry.title}
+                      subtitle={entry.type === 'folder' ? `${entry.items.length} 项` : extractDomain(entry.url)}
+                      icon={
+                        entry.type === 'folder' ? (
+                          <div className="w-12 h-12 rounded-2xl bg-blue-600/12 text-blue-600 dark:text-blue-400 flex items-center justify-center">
+                            <Folder className="w-6 h-6" />
+                          </div>
+                        ) : (
+                          <SiteIcon
+                            title={entry.title}
+                            url={entry.url}
+                            accentColor={entry.accentColor}
+                            size="md"
+                          />
+                        )
+                      }
+                      onOpen={() =>
                         entry.type === 'folder'
                           ? onSelectFolder(entry.id)
                           : handleOpenSite(entry)
                       }
-                      className="flex flex-col items-center w-full mt-1 focus-visible:outline-none"
-                    >
-                      {entry.type === 'folder' ? (
-                        <div className="w-12 h-12 rounded-2xl bg-blue-600/12 text-blue-600 dark:text-blue-400 flex items-center justify-center">
-                          <Folder className="w-6 h-6" />
-                        </div>
-                      ) : (
-                        <SiteIcon
-                          title={entry.title}
-                          url={entry.url}
-                          accentColor={entry.accentColor}
-                          size="md"
-                        />
-                      )}
-                      <span className="mt-2.5 text-xs font-medium truncate w-full text-center">
-                        {entry.type === 'folder' ? entry.name : entry.title}
-                      </span>
-                      <span className="mt-0.5 text-[11px] text-slate-400 dark:text-slate-500 truncate w-full text-center tabular-nums">
-                        {entry.type === 'folder'
-                          ? `${entry.items.length} 项`
-                          : extractDomain(entry.url)}
-                      </span>
-                    </button>
-
-                    <div className="mt-3 w-full flex items-center justify-center gap-1 border-t border-slate-200/70 dark:border-white/10 pt-2 opacity-0 group-hover:opacity-100 focus-within:opacity-100 transition-opacity">
-                      <button
-                        type="button"
-                        onClick={(e) => {
-                          e.stopPropagation();
-                          onMoveItemOutToDesktop(entry.id);
-                        }}
-                        title="移出到桌面"
-                        aria-label="移出到桌面"
-                        className="p-1.5 rounded-md text-slate-500 dark:text-slate-400 hover:bg-slate-200/80 dark:hover:bg-white/15 hover:text-slate-900 dark:hover:text-white transition-colors"
-                      >
-                        <ArrowUpFromLine className="w-3.5 h-3.5" />
-                      </button>
-                      {entry.type === 'site' && (
-                        <button
-                          type="button"
-                          onClick={(e) => {
-                            e.stopPropagation();
-                            onEditSite(entry, folder.id);
-                          }}
-                          title="编辑网页"
-                          aria-label="编辑网页"
-                          className="p-1.5 rounded-md text-slate-500 dark:text-slate-400 hover:bg-slate-200/80 dark:hover:bg-white/15 hover:text-slate-900 dark:hover:text-white transition-colors"
-                        >
-                          <Pencil className="w-3.5 h-3.5" />
-                        </button>
-                      )}
-                      <button
-                        type="button"
-                        onClick={(e) => {
-                          e.stopPropagation();
-                          onDeleteItemInFolder(folder.id, entry.id);
-                        }}
-                        title={entry.type === 'folder' ? '删除子文件夹' : '删除网页'}
-                        aria-label={entry.type === 'folder' ? '删除子文件夹' : '删除网页'}
-                        className="p-1.5 rounded-md text-slate-500 dark:text-slate-400 hover:bg-slate-200/80 dark:hover:bg-white/15 hover:text-red-600 dark:hover:text-red-400 transition-colors"
-                      >
-                        <Trash2 className="w-3.5 h-3.5" />
-                      </button>
-                    </div>
+                      indicators={
+                        <>
+                          {isTarget && dropTarget?.mode === 'before' && (
+                            <div className="absolute -left-1.5 top-1 bottom-1 w-1 rounded-full bg-blue-500 pointer-events-none" />
+                          )}
+                          {isTarget && dropTarget?.mode === 'after' && (
+                            <div className="absolute -right-1.5 top-1 bottom-1 w-1 rounded-full bg-blue-500 pointer-events-none" />
+                          )}
+                        </>
+                      }
+                      className={`cursor-grab active:cursor-grabbing ${
+                        isInsideTarget
+                          ? 'border-blue-500 bg-blue-500/15 ring-2 ring-blue-500/30'
+                          : ''
+                      }`}
+                      actions={
+                        <>
+                          <ItemTileActionButton
+                            label="发送到桌面"
+                            onClick={() => onMoveItemOutToDesktop(entry.id)}
+                          >
+                            <ArrowUpFromLine className="w-4 h-4" />
+                          </ItemTileActionButton>
+                          {entry.type === 'site' && (
+                            <ItemTileActionButton
+                              label="编辑网页"
+                              onClick={() => onEditSite(entry, folder.id)}
+                            >
+                              <Pencil className="w-4 h-4" />
+                            </ItemTileActionButton>
+                          )}
+                          <ItemTileActionButton
+                            label={entry.type === 'folder' ? '删除子文件夹' : '删除网页'}
+                            tone="danger"
+                            onClick={() => onDeleteItemInFolder(folder.id, entry.id)}
+                          >
+                            <Trash2 className="w-4 h-4" />
+                          </ItemTileActionButton>
+                        </>
+                      }
+                    />
                   </motion.div>
                 );
               })}
