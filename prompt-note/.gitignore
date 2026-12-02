@@ -8,3 +8,9 @@ coverage/
 !.env.example
 data/*.db
 data/*.db-*
+
+# 插件目录中的构建产物（manifest / content / background / options 仍受版本控制）
+extension/index.html
+extension/admin.html
+extension/assets/
+extension/src/

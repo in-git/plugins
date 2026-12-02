@@ -8,6 +8,7 @@
     "dev:web": "vite --port=3030 --host=0.0.0.0",
     "dev:api": "tsx watch server/index.ts",
     "build": "vite build",
+    "build:extension": "vite build && node scripts/build-extension.mjs",
     "preview": "vite preview",
     "clean": "rm -rf dist data/promptnote.db*",
     "lint": "tsc --noEmit"

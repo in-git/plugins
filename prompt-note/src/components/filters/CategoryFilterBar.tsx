@@ -80,12 +80,12 @@ export function CategoryFilterBar({
     <section aria-label="分类筛选与搜索" className="mb-6 sm:mb-8 space-y-4">
       <div className="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4">
         {/* Single-category Interactive Filter Strip */}
-        <div className="flex items-center gap-2 overflow-x-auto no-scrollbar pb-1 lg:pb-0">
+        <div className="flex flex-wrap items-center gap-2 pb-1">
           <button
             type="button"
             onClick={() => onSelectCategory(null)}
             aria-pressed={isAllActive}
-            className={`relative px-4 py-2 rounded-full text-[13px] font-medium whitespace-nowrap shrink-0 transition-colors duration-200 cursor-pointer ${
+            className={`relative px-3 py-1.5 rounded-full text-[12px] sm:px-4 sm:py-2 sm:text-[13px] font-medium whitespace-nowrap shrink-0 transition-colors duration-200 cursor-pointer ${
               isAllActive
                 ? 'text-white'
                 : 'bg-white text-[#6E6E73] hover:text-[#1D1D1F] border border-black/[0.06]'
@@ -110,7 +110,7 @@ export function CategoryFilterBar({
                 whileTap={{ scale: 0.95 }}
                 onClick={() => onSelectCategory(isActive ? null : category)}
                 aria-pressed={isActive}
-                className={`px-4 py-2 rounded-full text-[13px] font-medium whitespace-nowrap shrink-0 transition-all duration-200 cursor-pointer border ${
+                className={`px-3 py-1.5 rounded-full text-[12px] sm:px-4 sm:py-2 sm:text-[13px] font-medium whitespace-nowrap shrink-0 transition-all duration-200 cursor-pointer border ${
                   isActive
                     ? 'bg-[#1D1D1F] text-white border-[#1D1D1F] shadow-[0_2px_8px_rgba(0,0,0,0.12)]'
                     : 'bg-white text-[#6E6E73] hover:text-[#1D1D1F] border-black/[0.06] hover:border-black/[0.12]'

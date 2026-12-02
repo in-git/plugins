@@ -300,6 +300,26 @@ function requireAdmin(
 }
 
 const app = express();
+
+// 浏览器扩展的 iframe 来自 chrome-extension:// 源，需要允许其跨源访问本地 API
+app.use((req, res, next) => {
+  const origin = req.headers.origin;
+  const allowedLocalOrigin = origin
+    ? /^https?:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/.test(origin)
+    : false;
+  if (origin && (allowedLocalOrigin || origin.startsWith('chrome-extension://'))) {
+    res.setHeader('Access-Control-Allow-Origin', origin);
+    res.setHeader('Vary', 'Origin');
+    res.setHeader('Access-Control-Allow-Headers', 'Content-Type, Authorization');
+    res.setHeader('Access-Control-Allow-Methods', 'GET, POST, PUT, PATCH, DELETE, OPTIONS');
+  }
+  if (req.method === 'OPTIONS') {
+    res.status(204).end();
+    return;
+  }
+  next();
+});
+
 app.use(express.json({ limit: '2mb' }));
 
 // 清理过期会话（启动 + 每小时）
