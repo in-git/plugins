@@ -97,9 +97,9 @@ export const ImageEditorWorkspace: React.FC = () => {
   const [mode, setMode] = useState<EditorMode>(EditorMode.VIEW);
   const [panel, setPanel] = usePersistentState<InspectorPanel>(
     'image-editor:panel',
-    'crop'
+    'compress'
   );
-  const [isDark, setIsDark] = usePersistentState('image-editor:theme', false);
+  const [isDark, setIsDark] = usePersistentState('image-editor:theme', true);
   const [zoom, setZoom] = useState(1);
   const [fitMode, setFitMode] = useState(true);
   const [copied, setCopied] = useState(false);
@@ -337,6 +337,17 @@ export const ImageEditorWorkspace: React.FC = () => {
     setCustomCropSize(null);
     setMode(EditorMode.VIEW);
   }, [editState.crop, editState.aspectRatio, editState.cropPresetKey]);
+
+  const handlePanelChange = useCallback(
+    (nextPanel: InspectorPanel) => {
+      setPanel(nextPanel);
+      // 切换到其他模式时退出裁剪模式
+      if (nextPanel !== 'crop' && mode === EditorMode.CROP) {
+        handleCancelCrop();
+      }
+    },
+    [handleCancelCrop, mode, setPanel]
+  );
 
   const handleResetCrop = useCallback(() => {
     if (!documentState) return;
@@ -614,6 +625,23 @@ export const ImageEditorWorkspace: React.FC = () => {
     showToast('已重置为原图状态');
   }, [documentState, history, showToast]);
 
+  const handleRemoveImage = useCallback(() => {
+    if (!documentState) return;
+    setDocumentState((prev) => {
+      if (prev?.objectUrl) URL.revokeObjectURL(prev.objectUrl);
+      return null;
+    });
+    resetHistory(INITIAL_EDIT_STATE);
+    setDraftCrop({ ...DEFAULT_CROP });
+    setDraftAspectRatio('free');
+    setSizePresetKey('custom');
+    setCustomCropSize(null);
+    setMode(EditorMode.VIEW);
+    setFitMode(true);
+    setZoom(1);
+    showToast('已删除当前图片');
+  }, [documentState, resetHistory, showToast]);
+
   // Target Size Auto Optimizer
   const handleOptimizeToTargetSize = useCallback(async () => {
     if (!documentState || !compression.targetSizeKB) return;
@@ -749,7 +777,7 @@ export const ImageEditorWorkspace: React.FC = () => {
         }}
       />
 
-      <main className="flex min-h-0 flex-1 flex-col md:flex-row">
+      <main className="relative flex min-h-0 flex-1 flex-col md:flex-row">
         <EditorCanvas
           document={documentState}
           mode={mode}
@@ -782,7 +810,7 @@ export const ImageEditorWorkspace: React.FC = () => {
           onUndo={history.undo}
           onRedo={history.redo}
           onResetAll={handleResetAll}
-          onPanelChange={setPanel}
+          onPanelChange={handlePanelChange}
           onDropFile={handleFileLoad}
           onUploadClick={() => fileInputRef.current?.click()}
         />
@@ -828,6 +856,7 @@ export const ImageEditorWorkspace: React.FC = () => {
             isDark={isDark}
             onUploadClick={() => fileInputRef.current?.click()}
             onToggleTheme={() => setIsDark((d) => !d)}
+            onRemoveImage={handleRemoveImage}
             onToggleCropMode={handleToggleCropMode}
             onSelectAspectRatio={handleSelectAspectRatio}
             onSelectSizePreset={handleSelectSizePreset}

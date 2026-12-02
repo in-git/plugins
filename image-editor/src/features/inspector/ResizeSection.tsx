@@ -6,7 +6,6 @@ import {
   SectionBlock,
   SliderControl,
 } from '@/src/components';
-import { SCALE_PRESETS } from '@/src/constants/editorPresets';
 import { ResizeConfig } from '@/src/types/editor';
 
 export interface ResizeSectionProps {
@@ -124,28 +123,6 @@ export const ResizeSection: React.FC<ResizeSectionProps> = ({
           disabled={disabled}
           onChange={onScalePercentChange}
         />
-
-        {/* Quick Scale Presets */}
-        <div className="grid grid-cols-4 gap-2">
-          {SCALE_PRESETS.map((pct) => {
-            const isActive = currentPercent === pct;
-            return (
-              <button
-                key={pct}
-                type="button"
-                disabled={disabled}
-                onClick={() => onScalePercentChange(pct)}
-                className={`font-mono-tabular h-10 rounded-xl text-[13px] font-medium transition-all duration-150 ease-[cubic-bezier(0.16,1,0.3,1)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#007AFF] disabled:pointer-events-none disabled:opacity-40 ${
-                  isActive
-                    ? 'bg-[#007AFF]/12 text-[#007AFF] ring-1 ring-[#007AFF]/30 dark:bg-[#0A84FF]/18 dark:text-[#0A84FF] dark:ring-[#0A84FF]/40'
-                    : 'bg-black/[0.045] text-[#3A3A3C] hover:bg-black/[0.08] dark:bg-white/[0.07] dark:text-[#D1D1D6] dark:hover:bg-white/[0.13]'
-                }`}
-              >
-                {pct}%
-              </button>
-            );
-          })}
-        </div>
       </div>
     </SectionBlock>
   );

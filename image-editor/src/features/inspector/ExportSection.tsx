@@ -1,25 +1,25 @@
-import React from 'react';
-import { Check, Copy, Download } from 'lucide-react';
-import { IconButton, SegmentedControl } from '@/src/components';
+import React, { useState } from 'react';
+import { Download, Plus } from 'lucide-react';
+import { SegmentedControl } from '@/src/components';
 import { FORMAT_OPTIONS } from '@/src/constants/editorPresets';
 import { ExportFormat } from '@/src/types/editor';
 import {
   formatBytes,
+  formatSavings,
   getExtensionForFormat,
-  sanitizeFilename,
 } from '@/src/utils/formatters';
 
 export interface ExportSectionProps {
   disabled: boolean;
   filename: string;
   format: ExportFormat;
+  originalBytes: number;
   estimatedBytes: number;
+  isEstimating: boolean;
   outputWidth: number;
   outputHeight: number;
-  copied: boolean;
   onFormatChange: (format: ExportFormat) => void;
   onFilenameChange: (name: string) => void;
-  onCopyImage: () => void;
   onExport: () => void;
 }
 
@@ -27,22 +27,73 @@ export const ExportSection: React.FC<ExportSectionProps> = ({
   disabled,
   filename,
   format,
+  originalBytes,
   estimatedBytes,
+  isEstimating,
   outputWidth,
   outputHeight,
-  copied,
   onFormatChange,
   onFilenameChange,
-  onCopyImage,
   onExport,
 }) => {
   const ext = getExtensionForFormat(format);
-  const fullPreviewName = `${sanitizeFilename(filename)}.${ext}`;
-  const selectedFormatMeta = FORMAT_OPTIONS.find((opt) => opt.value === format);
+  const savings = formatSavings(originalBytes, estimatedBytes);
+  const pendingSize = disabled || isEstimating || originalBytes <= 0;
+  const [isSizeExpanded, setIsSizeExpanded] = useState(false);
 
   return (
     <div className="mt-auto border-t border-black/[0.07] bg-white/65 px-5 py-4 backdrop-blur-xl dark:border-white/[0.08] dark:bg-[#1C1C1E]/65">
       <div className="space-y-3.5">
+        {/* File Size Summary */}
+        <div className="space-y-2">
+          <div className="flex h-7 items-center justify-between">
+            <span className="text-[13px] font-medium text-[#3A3A3C] dark:text-[#E5E5EA]">
+              文件体积
+            </span>
+            <div className="flex items-center gap-1.5">
+              <span
+                className={`font-mono-tabular text-[13px] font-semibold ${
+                  savings.isSmaller
+                    ? 'text-[#16A34A] dark:text-[#34C759]'
+                    : 'text-[#D97706] dark:text-[#FF9F0A]'
+                }`}
+              >
+                {pendingSize ? '—' : savings.label}
+              </span>
+              <button
+                type="button"
+                aria-label={isSizeExpanded ? '收起体积详情' : '展开体积详情'}
+                aria-expanded={isSizeExpanded}
+                onClick={() => setIsSizeExpanded((expanded) => !expanded)}
+                className="flex h-7 w-7 items-center justify-center rounded-md text-[#8E8E93] transition-colors duration-150 hover:bg-black/[0.06] hover:text-[#3A3A3C] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#007AFF] dark:hover:bg-white/[0.08] dark:hover:text-[#D1D1D6]"
+              >
+                <Plus
+                  className={`h-3.5 w-3.5 transition-transform duration-200 ease-[cubic-bezier(0.16,1,0.3,1)] ${
+                    isSizeExpanded ? 'rotate-45' : ''
+                  }`}
+                />
+              </button>
+            </div>
+          </div>
+
+          {isSizeExpanded && (
+            <div className="space-y-2">
+              <div className="flex items-center justify-between text-[13px]">
+                <span className="text-[#6E6E73] dark:text-[#AEAEB2]">原始文件</span>
+                <span className="font-mono-tabular font-medium text-[#3A3A3C] dark:text-[#D1D1D6]">
+                  {disabled ? '—' : formatBytes(originalBytes)}
+                </span>
+              </div>
+              <div className="flex items-center justify-between text-[13px]">
+                <span className="text-[#6E6E73] dark:text-[#AEAEB2]">预计导出</span>
+                <span className="font-mono-tabular font-semibold text-[#1D1D1F] dark:text-[#F5F5F7]">
+                  {pendingSize ? '—' : formatBytes(estimatedBytes)}
+                </span>
+              </div>
+            </div>
+          )}
+        </div>
+
         {/* Format Selector */}
         <div className="space-y-2">
           <span className="block text-[13px] font-medium text-[#3A3A3C] dark:text-[#E5E5EA]">
@@ -58,11 +109,6 @@ export const ExportSection: React.FC<ExportSectionProps> = ({
             value={format}
             onChange={onFormatChange}
           />
-          {selectedFormatMeta && (
-            <p className="px-0.5 text-[12px] leading-relaxed text-[#8E8E93]">
-              {selectedFormatMeta.hint}
-            </p>
-          )}
         </div>
 
         {/* Custom Filename Input */}
@@ -90,44 +136,22 @@ export const ExportSection: React.FC<ExportSectionProps> = ({
           </div>
         </label>
 
-        {/* Export & Copy Actions */}
-        <div className="flex items-center gap-2.5">
-          <IconButton
-            icon={
-              copied ? (
-                <Check className="h-4 w-4 text-[#16A34A] dark:text-[#34C759]" />
-              ) : (
-                <Copy className="h-4 w-4" />
-              )
-            }
-            tooltip={copied ? '已复制到剪贴板' : '复制处理后图片到剪贴板'}
-            tooltipPlacement="top"
-            variant="secondary"
-            size="lg"
-            className="h-11 w-11 rounded-xl"
-            disabled={disabled}
-            onClick={onCopyImage}
-          />
-
+        {/* Export Action */}
+        <div className="flex flex-col items-center gap-2 py-1">
           <button
             type="button"
             disabled={disabled}
             onClick={onExport}
-            className="inline-flex h-11 flex-1 items-center justify-center gap-2 rounded-xl bg-[#007AFF] px-4 text-[13px] font-medium text-white shadow-[0_6px_18px_rgba(0,122,255,0.28)] transition-all duration-150 ease-[cubic-bezier(0.16,1,0.3,1)] hover:bg-[#0066D6] active:scale-[0.98] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#007AFF] disabled:pointer-events-none disabled:opacity-40 dark:bg-[#0A84FF] dark:hover:bg-[#409CFF]"
+            aria-label="导出图片"
+            title="导出图片"
+            className="inline-flex h-24 w-24 items-center justify-center rounded-full bg-[#007AFF] text-white shadow-[0_16px_40px_rgba(0,122,255,0.38)] ring-4 ring-[#007AFF]/12 transition-all duration-200 ease-[cubic-bezier(0.16,1,0.3,1)] hover:bg-[#0066D6] hover:ring-[#007AFF]/22 active:scale-[0.96] focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#007AFF] disabled:pointer-events-none disabled:opacity-40 dark:bg-[#0A84FF] dark:shadow-[0_16px_44px_rgba(10,132,255,0.42)] dark:ring-[#0A84FF]/15 dark:hover:bg-[#409CFF]"
           >
-            <Download className="h-4 w-4 shrink-0" />
-            <span className="truncate">
-              导出 {estimatedBytes > 0 ? `(${formatBytes(estimatedBytes)})` : ''}
-            </span>
+            <Download className="h-9 w-9" />
           </button>
+          <span className="font-mono-tabular text-[12px] font-medium text-[#6E6E73] dark:text-[#AEAEB2]">
+            {pendingSize ? '—' : formatBytes(estimatedBytes)}
+          </span>
         </div>
-
-        <p
-          title={fullPreviewName}
-          className="font-mono-tabular truncate text-center text-[12px] text-[#8E8E93]"
-        >
-          输出：{fullPreviewName}
-        </p>
       </div>
     </div>
   );

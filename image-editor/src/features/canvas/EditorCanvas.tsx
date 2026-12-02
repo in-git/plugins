@@ -5,7 +5,6 @@ import {
   FlipHorizontal2,
   FlipVertical2,
   Gauge,
-  ImagePlus,
   Maximize2,
   Redo2,
   RefreshCw,
@@ -40,9 +39,9 @@ const PANEL_NAV: {
   label: string;
   icon: React.ElementType;
 }[] = [
-  { value: 'crop', label: '裁剪', icon: Crop },
-  { value: 'resize', label: '缩放', icon: Scaling },
   { value: 'compress', label: '压缩', icon: Gauge },
+  { value: 'resize', label: '缩放', icon: Scaling },
+  { value: 'crop', label: '裁剪', icon: Crop },
 ];
 
 export interface EditorCanvasProps {
@@ -339,31 +338,86 @@ export const EditorCanvas: React.FC<EditorCanvasProps> = ({
       )}
       {/* Empty Dropzone State */}
       {!document && (
-        <div className="w-full max-w-[460px] px-6">
+        <div className="flex h-[70%] w-[70%] items-center justify-center p-6">
           <div
-            className={`flex flex-col items-center rounded-3xl border-2 border-dashed px-8 py-14 text-center transition-colors duration-200 ${
+            className={`flex h-full w-full flex-col items-center justify-center rounded-[32px] border-2 border-dashed px-10 text-center transition-colors duration-200 ${
               isDraggingFile
                 ? 'border-[#007AFF] bg-[#007AFF]/[0.06] dark:border-[#0A84FF] dark:bg-[#0A84FF]/[0.08]'
-                : 'border-black/[0.12] bg-white/70 backdrop-blur-xl dark:border-white/[0.14] dark:bg-white/[0.04]'
+                : 'border-black/[0.14] bg-white/70 backdrop-blur-xl dark:border-white/[0.16] dark:bg-white/[0.04]'
             }`}
           >
-            <div className="flex h-14 w-14 items-center justify-center rounded-full bg-[#007AFF]/10 text-[#007AFF] ring-8 ring-[#007AFF]/[0.06] dark:bg-[#0A84FF]/15 dark:text-[#0A84FF] dark:ring-[#0A84FF]/[0.08]">
-              <ImagePlus className="h-6 w-6" />
+            <div className="relative flex h-20 w-20 items-center justify-center rounded-full bg-[#007AFF]/10 text-[#007AFF] ring-[10px] ring-[#007AFF]/[0.06] dark:bg-[#0A84FF]/15 dark:text-[#0A84FF] dark:ring-[#0A84FF]/[0.08]">
+              <span
+                aria-hidden="true"
+                className="import-icon-halo pointer-events-none absolute inset-0 rounded-full bg-[#007AFF]/15 dark:bg-[#0A84FF]/20"
+              />
+              <svg
+                viewBox="0 0 48 48"
+                fill="none"
+                aria-hidden="true"
+                className="relative h-10 w-10"
+              >
+                {/* 相框 */}
+                <rect
+                  x="6.5"
+                  y="9.5"
+                  width="35"
+                  height="29"
+                  rx="7.5"
+                  stroke="currentColor"
+                  strokeWidth="2"
+                  opacity="0.5"
+                />
+                {/* 照片内容：太阳与山峦 */}
+                <circle cx="17.5" cy="18.5" r="2.8" fill="currentColor" opacity="0.35" />
+                <path
+                  d="M10.5 33.5l7.6-8a2 2 0 0 1 2.9 0l4.2 4.4"
+                  stroke="currentColor"
+                  strokeWidth="2"
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                  opacity="0.28"
+                />
+                <path
+                  d="M24.5 33.5l4.4-4.7a2 2 0 0 1 2.9 0l5.7 6"
+                  stroke="currentColor"
+                  strokeWidth="2"
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                  opacity="0.28"
+                />
+                {/* 上传箭头 */}
+                <g className="import-icon-arrow">
+                  <path
+                    d="M24 35V23.5"
+                    stroke="currentColor"
+                    strokeWidth="2.4"
+                    strokeLinecap="round"
+                  />
+                  <path
+                    d="M18.8 28.6 24 23.4l5.2 5.2"
+                    stroke="currentColor"
+                    strokeWidth="2.4"
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                  />
+                </g>
+              </svg>
             </div>
-            <h2 className="mt-5 font-display text-[17px] font-semibold tracking-[-0.01em] text-[#1D1D1F] dark:text-[#F5F5F7]">
+            <h2 className="mt-8 font-display text-[28px] font-semibold tracking-[-0.02em] text-[#1D1D1F] dark:text-[#F5F5F7]">
               导入图片
             </h2>
-            <p className="mt-2 max-w-[300px] text-[13px] leading-relaxed text-[#6E6E73] dark:text-[#AEAEB2]">
+            <p className="mt-4 max-w-[420px] text-[16px] leading-relaxed text-[#6E6E73] dark:text-[#AEAEB2]">
               拖放图片到此处，或粘贴剪贴板图片
             </p>
             <button
               type="button"
               onClick={onUploadClick}
-              className="mt-6 inline-flex h-10 items-center gap-2 rounded-xl bg-[#007AFF] px-5 text-[13px] font-medium text-white shadow-[0_6px_18px_rgba(0,122,255,0.28)] transition-all duration-150 ease-[cubic-bezier(0.16,1,0.3,1)] hover:bg-[#0066D6] active:scale-[0.98] dark:bg-[#0A84FF] dark:hover:bg-[#409CFF]"
+              className="mt-10 inline-flex h-12 items-center gap-2.5 rounded-2xl bg-[#007AFF] px-8 text-[16px] font-semibold text-white shadow-[0_8px_24px_rgba(0,122,255,0.28)] transition-all duration-150 ease-[cubic-bezier(0.16,1,0.3,1)] hover:bg-[#0066D6] active:scale-[0.98] dark:bg-[#0A84FF] dark:hover:bg-[#409CFF]"
             >
               选择本地图片
             </button>
-            <p className="mt-4 text-[12px] text-[#8E8E93]">
+            <p className="mt-6 text-[14px] text-[#8E8E93]">
               支持 JPG、PNG、WebP、GIF、BMP、AVIF · ⌘O 打开
             </p>
           </div>

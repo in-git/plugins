@@ -249,11 +249,55 @@ export function downloadBlob(blob: Blob, fullFilename: string): void {
 export async function copyBlobToClipboard(
   canvas: HTMLCanvasElement
 ): Promise<void> {
-  if (!navigator.clipboard || typeof ClipboardItem === 'undefined') {
-    throw new Error('当前浏览器不支持复制图片到剪贴板');
-  }
   const pngBlob = await canvasToBlob(canvas, ExportFormat.PNG);
-  await navigator.clipboard.write([
-    new ClipboardItem({ 'image/png': pngBlob }),
-  ]);
+
+  // Preferred: async Clipboard API (requires a secure context: HTTPS or localhost)
+  if (navigator.clipboard?.write && typeof ClipboardItem !== 'undefined') {
+    try {
+      await navigator.clipboard.write([
+        new ClipboardItem({ 'image/png': pngBlob }),
+      ]);
+      return;
+    } catch {
+      // Fall through to the selection-based copy for non-secure contexts
+    }
+  }
+
+  await copyImageViaSelection(pngBlob);
+}
+
+async function copyImageViaSelection(pngBlob: Blob): Promise<void> {
+  const url = URL.createObjectURL(pngBlob);
+  const container = document.createElement('div');
+  container.contentEditable = 'true';
+  container.style.cssText =
+    'position:fixed;left:-9999px;top:0;width:1px;height:1px;overflow:hidden;';
+
+  const image = document.createElement('img');
+  image.src = url;
+  container.appendChild(image);
+  document.body.appendChild(container);
+
+  try {
+    await new Promise<void>((resolve, reject) => {
+      image.onload = () => resolve();
+      image.onerror = () => reject(new Error('图片准备失败，请重试'));
+    });
+
+    const selection = window.getSelection();
+    const range = document.createRange();
+    range.selectNodeContents(container);
+    selection?.removeAllRanges();
+    selection?.addRange(range);
+
+    const succeeded = document.execCommand('copy');
+    selection?.removeAllRanges();
+
+    if (!succeeded) {
+      throw new Error('当前浏览器无法复制图片，请改用导出下载');
+    }
+  } finally {
+    document.body.removeChild(container);
+    URL.revokeObjectURL(url);
+  }
 }

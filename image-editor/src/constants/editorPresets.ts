@@ -21,7 +21,6 @@ export interface FormatOption {
   label: string;
   extension: string;
   supportsLossyQuality: boolean;
-  hint: string;
 }
 
 export const FORMAT_OPTIONS: FormatOption[] = [
@@ -30,21 +29,18 @@ export const FORMAT_OPTIONS: FormatOption[] = [
     label: 'WebP',
     extension: 'webp',
     supportsLossyQuality: true,
-    hint: '现代网页优选，体积最小且支持透明通道',
   },
   {
     value: ExportFormat.JPEG,
     label: 'JPG',
     extension: 'jpg',
     supportsLossyQuality: true,
-    hint: '通用照片格式，高压缩比，不支持透明通道',
   },
   {
     value: ExportFormat.PNG,
     label: 'PNG',
     extension: 'png',
     supportsLossyQuality: false,
-    hint: '100% 为无损画质；调低画质将启用色彩量化压缩体积',
   },
 ];
 

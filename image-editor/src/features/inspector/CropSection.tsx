@@ -1,8 +1,21 @@
-import React from 'react';
+import React, { useState } from 'react';
 import { Crop, RotateCcw } from 'lucide-react';
-import { IconButton, NumberInput, SectionBlock } from '@/src/components';
+import {
+  IconButton,
+  NumberInput,
+  SectionBlock,
+  SegmentedControl,
+} from '@/src/components';
 import { ASPECT_RATIO_OPTIONS, CROP_SIZE_PRESETS } from '@/src/constants/editorPresets';
 import { AspectRatioKey, EditorMode } from '@/src/types/editor';
+
+type CropTab = 'scenario' | 'custom' | 'ratio';
+
+const CROP_TABS: { value: CropTab; label: string }[] = [
+  { value: 'scenario', label: '应用场景' },
+  { value: 'custom', label: '自定义尺寸' },
+  { value: 'ratio', label: '比例裁剪' },
+];
 
 export interface CropSectionProps {
   disabled: boolean;
@@ -45,6 +58,11 @@ export const CropSection: React.FC<CropSectionProps> = ({
   onResetCrop,
 }) => {
   const inCropMode = mode === EditorMode.CROP;
+  const [tab, setTab] = useState<CropTab>(() => {
+    if (sizePresetKey !== 'custom') return 'scenario';
+    if (aspectRatio !== 'free') return 'ratio';
+    return 'custom';
+  });
 
   return (
     <SectionBlock
@@ -77,8 +95,17 @@ export const CropSection: React.FC<CropSectionProps> = ({
       }
     >
       <div className="space-y-4">
+        <SegmentedControl
+          ariaLabel="裁剪方式"
+          size="lg"
+          options={CROP_TABS}
+          value={tab}
+          onChange={setTab}
+        />
+
         {/* Visual Size Presets */}
-        <div role="radiogroup" aria-label="平台尺寸预设" className="grid grid-cols-2 gap-2">
+        {tab === 'scenario' && (
+          <div role="radiogroup" aria-label="平台尺寸预设" className="grid grid-cols-2 gap-2">
           {CROP_SIZE_PRESETS.map((preset) => {
             const isActive = sizePresetKey === preset.key;
             const preview = getPreviewSize(preset.width, preset.height);
@@ -117,10 +144,12 @@ export const CropSection: React.FC<CropSectionProps> = ({
               </button>
             );
           })}
-        </div>
+          </div>
+        )}
 
         {/* Custom Crop Size */}
-        <div className="grid grid-cols-2 gap-2">
+        {tab === 'custom' && (
+          <div className="grid grid-cols-2 gap-2">
           <NumberInput
             label="宽度"
             value={disabled ? null : Math.max(1, Math.round(cropWidth))}
@@ -143,10 +172,12 @@ export const CropSection: React.FC<CropSectionProps> = ({
               if (value !== null) onCropSizeChange('height', value);
             }}
           />
-        </div>
+          </div>
+        )}
 
         {/* Aspect Ratio Grid */}
-        <div className="grid grid-cols-4 gap-2">
+        {tab === 'ratio' && (
+          <div className="grid grid-cols-4 gap-2">
           {ASPECT_RATIO_OPTIONS.map((opt) => {
             const isActive = sizePresetKey === 'custom' && aspectRatio === opt.key;
             return (
@@ -165,7 +196,8 @@ export const CropSection: React.FC<CropSectionProps> = ({
               </button>
             );
           })}
-        </div>
+          </div>
+        )}
       </div>
     </SectionBlock>
   );
