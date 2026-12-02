@@ -446,6 +446,36 @@ app.post('/api/categories', requireAdmin, (req, res) => {
   res.status(201).json({ id, name, sortOrder: maxOrder + 1, usageCount: 0 });
 });
 
+// 调整分类标签顺序：接收完整 id 顺序，持久化到 sort_order
+app.put('/api/categories/reorder', requireAdmin, (req, res) => {
+  const ids: string[] = Array.isArray(req.body?.ids)
+    ? (req.body.ids as unknown[]).filter((id): id is string => typeof id === 'string')
+    : [];
+  const existingIds = (db.prepare('SELECT id FROM categories').all() as { id: string }[]).map(
+    (row) => row.id
+  );
+  const existingSet = new Set(existingIds);
+  if (
+    ids.length !== existingIds.length ||
+    new Set(ids).size !== ids.length ||
+    !ids.every((id) => existingSet.has(id))
+  ) {
+    res.status(400).json({ error: '分类标签顺序参数无效。' });
+    return;
+  }
+
+  const update = db.prepare('UPDATE categories SET sort_order = ? WHERE id = ?');
+  db.exec('BEGIN');
+  try {
+    ids.forEach((id, index) => update.run(index, id));
+    db.exec('COMMIT');
+  } catch (error) {
+    db.exec('ROLLBACK');
+    throw error;
+  }
+  res.json({ ok: true });
+});
+
 // 重命名分类：同步更新所有卡片上的标签
 app.put('/api/categories/:id', requireAdmin, (req, res) => {
   const name = normalizeCategoryName(req.body?.name);
