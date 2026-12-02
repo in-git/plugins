@@ -1,12 +1,14 @@
 import { Search, X } from 'lucide-react';
 import { motion } from 'motion/react';
-import { PROMPT_CATEGORIES } from '../../constants/cardStyles';
 import { PromptCategory } from '../../types/prompt';
 
 interface CategoryFilterBarProps {
-  selectedCategories: PromptCategory[];
-  onToggleCategory: (category: PromptCategory) => void;
-  onClearCategories: () => void;
+  /** 由调用方传入当前页面可用的标签，统一来自分类接口与卡片数据 */
+  categories: PromptCategory[];
+  /** 当前选中的单个标签；null 表示全部 */
+  selectedCategory: PromptCategory | null;
+  /** 点击已选中标签时传 null，表示取消选择 */
+  onSelectCategory: (category: PromptCategory | null) => void;
   searchQuery: string;
   onSearchChange: (value: string) => void;
   totalCount: number;
@@ -63,26 +65,27 @@ function ColumnSegmentedControl({
 }
 
 export function CategoryFilterBar({
-  selectedCategories,
-  onToggleCategory,
-  onClearCategories,
+  categories,
+  selectedCategory,
+  onSelectCategory,
   searchQuery,
   onSearchChange,
   totalCount,
   columnCount,
   onColumnCountChange,
 }: CategoryFilterBarProps) {
-  const isAllActive = selectedCategories.length === 0;
+  const isAllActive = selectedCategory === null;
 
   return (
     <section aria-label="分类筛选与搜索" className="mb-6 sm:mb-8 space-y-4">
       <div className="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4">
-        {/* Multi-category Interactive Filter Strip */}
-        <div className="flex items-center gap-2 overflow-x-auto no-scrollbar pb-1 lg:pb-0">
+        {/* Single-category Interactive Filter Strip */}
+        <div className="flex flex-wrap items-center gap-2 pb-1">
           <button
             type="button"
-            onClick={onClearCategories}
-            className={`relative px-4 py-2 rounded-full text-[13px] font-medium whitespace-nowrap shrink-0 transition-colors duration-200 cursor-pointer ${
+            onClick={() => onSelectCategory(null)}
+            aria-pressed={isAllActive}
+            className={`relative px-3 py-1.5 rounded-full text-[12px] sm:px-4 sm:py-2 sm:text-[13px] font-medium whitespace-nowrap shrink-0 transition-colors duration-200 cursor-pointer ${
               isAllActive
                 ? 'text-white'
                 : 'bg-white text-[#6E6E73] hover:text-[#1D1D1F] border border-black/[0.06]'
@@ -98,16 +101,16 @@ export function CategoryFilterBar({
             <span className="relative z-10">全部灵感</span>
           </button>
 
-          {PROMPT_CATEGORIES.map((category) => {
-            const isActive = selectedCategories.includes(category);
+          {categories.map((category) => {
+            const isActive = selectedCategory === category;
             return (
               <motion.button
                 key={category}
                 type="button"
                 whileTap={{ scale: 0.95 }}
-                onClick={() => onToggleCategory(category)}
+                onClick={() => onSelectCategory(isActive ? null : category)}
                 aria-pressed={isActive}
-                className={`px-4 py-2 rounded-full text-[13px] font-medium whitespace-nowrap shrink-0 transition-all duration-200 cursor-pointer border ${
+                className={`px-3 py-1.5 rounded-full text-[12px] sm:px-4 sm:py-2 sm:text-[13px] font-medium whitespace-nowrap shrink-0 transition-all duration-200 cursor-pointer border ${
                   isActive
                     ? 'bg-[#1D1D1F] text-white border-[#1D1D1F] shadow-[0_2px_8px_rgba(0,0,0,0.12)]'
                     : 'bg-white text-[#6E6E73] hover:text-[#1D1D1F] border-black/[0.06] hover:border-black/[0.12]'
@@ -151,13 +154,13 @@ export function CategoryFilterBar({
       <div className="flex items-center justify-between gap-3 text-[12px] text-[#86868B] px-1">
         <div className="flex items-center gap-2 flex-wrap">
           <span className="tabular-nums">共 {totalCount} 张提示词卡片</span>
-          {selectedCategories.length > 0 && (
+          {selectedCategory && (
             <>
               <span aria-hidden="true">·</span>
-              <span>已筛选：{selectedCategories.join(' / ')}</span>
+              <span>已筛选：{selectedCategory}</span>
               <button
                 type="button"
-                onClick={onClearCategories}
+                onClick={() => onSelectCategory(null)}
                 className="text-[#0071E3] hover:underline ml-1 cursor-pointer"
               >
                 重置

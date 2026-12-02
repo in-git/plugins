@@ -8,6 +8,7 @@
     "dev:web": "vite --port=3030 --host=0.0.0.0",
     "dev:api": "tsx watch server/index.ts",
     "build": "vite build",
+    "build:extension": "vite build && node scripts/build-extension.mjs",
     "preview": "vite preview",
     "clean": "rm -rf dist data/promptnote.db*",
     "lint": "tsc --noEmit"
@@ -31,7 +32,7 @@
     "@types/react": "^19.3.0",
     "@types/react-dom": "^19.3.0",
     "autoprefixer": "^10.4.21",
-    "esbuild": "^0.25.0",
+    "esbuild": "^0.28.2",
     "tailwindcss": "^4.3.3",
     "tsx": "^4.21.0",
     "typescript": "^7.0.2",

@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
 import { motion } from 'motion/react';
-import { Check, Pencil, Plus, Trash2, X } from 'lucide-react';
+import { Check, GripVertical, Pencil, Plus, Trash2, X } from 'lucide-react';
 import { toast } from 'sonner';
 
 export interface CategoryItem {
@@ -24,6 +24,8 @@ export function CategoryManager({ token, onClose, onChanged }: CategoryManagerPr
   const [renamingId, setRenamingId] = useState<string | null>(null);
   const [renameValue, setRenameValue] = useState('');
   const [deleteTarget, setDeleteTarget] = useState<CategoryItem | null>(null);
+  const [draggingId, setDraggingId] = useState<string | null>(null);
+  const [dragOverId, setDragOverId] = useState<string | null>(null);
 
   const load = useCallback(() => {
     setLoading(true);
@@ -121,6 +123,36 @@ export function CategoryManager({ token, onClose, onChanged }: CategoryManagerPr
     }
   };
 
+  const handleReorder = async (sourceId: string, targetId: string) => {
+    if (sourceId === targetId || saving) return;
+    const from = categories.findIndex((c) => c.id === sourceId);
+    const target = categories.findIndex((c) => c.id === targetId);
+    if (from < 0 || target < 0) return;
+
+    const next = [...categories];
+    const [moved] = next.splice(from, 1);
+    next.splice(target, 0, moved);
+
+    setCategories(next.map((cat, index) => ({ ...cat, sortOrder: index })));
+    setSaving(true);
+    try {
+      const res = await fetch('/api/categories/reorder', {
+        method: 'PUT',
+        headers: authHeaders,
+        body: JSON.stringify({ ids: next.map((cat) => cat.id) }),
+      });
+      const data = (await res.json().catch(() => null)) as { error?: string } | null;
+      if (!res.ok) throw new Error(data?.error || '排序失败');
+      toast.success('标签顺序已更新，前台筛选顺序已同步');
+      onChanged?.();
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : '排序失败');
+      load();
+    } finally {
+      setSaving(false);
+    }
+  };
+
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center p-4 sm:p-6">
       <div className="absolute inset-0 bg-black/35 backdrop-blur-md" onClick={onClose} />
@@ -130,7 +162,7 @@ export function CategoryManager({ token, onClose, onChanged }: CategoryManagerPr
         className="relative z-10 w-full max-w-xl max-h-[88vh] overflow-y-auto rounded-[24px] bg-white shadow-[0_24px_80px_rgba(0,0,0,0.22)] p-6 sm:p-7"
       >
         <div className="flex items-start justify-between mb-5">
-          <h2 className="text-[20px] font-bold text-[#1D1D1F]">分类管理</h2>
+          <h2 className="text-[20px] font-bold text-[#1D1D1F]">分类标签管理</h2>
           <button
             type="button"
             onClick={onClose}
@@ -140,7 +172,11 @@ export function CategoryManager({ token, onClose, onChanged }: CategoryManagerPr
           </button>
         </div>
 
-        {/* 新增分类 */}
+        <p className="mb-4 text-[12px] text-[#86868B] leading-[1.6]">
+          拖动左侧手柄调整标签顺序，前台筛选标签会按此顺序显示。
+        </p>
+
+        {/* 新增分类标签 */}
         <div className="flex items-center gap-2 mb-5">
           <input
             type="text"
@@ -162,7 +198,7 @@ export function CategoryManager({ token, onClose, onChanged }: CategoryManagerPr
           </button>
         </div>
 
-        {/* 分类列表 */}
+        {/* 分类标签列表 */}
         {loading ? (
           <div className="py-10 text-center text-[13px] text-[#86868B]">加载中…</div>
         ) : (
@@ -170,8 +206,40 @@ export function CategoryManager({ token, onClose, onChanged }: CategoryManagerPr
             {categories.map((cat) => (
               <div
                 key={cat.id}
-                className="flex items-center gap-3 px-3.5 py-2.5 rounded-xl bg-[#F5F5F7]/70 border border-black/[0.03]"
+                onDragOver={(event) => {
+                  if (!draggingId || draggingId === cat.id) return;
+                  event.preventDefault();
+                  event.dataTransfer.dropEffect = 'move';
+                  setDragOverId(cat.id);
+                }}
+                onDragLeave={() => setDragOverId((prev) => (prev === cat.id ? null : prev))}
+                onDrop={(event) => {
+                  event.preventDefault();
+                  const sourceId = event.dataTransfer.getData('text/plain') || draggingId;
+                  if (sourceId && sourceId !== cat.id) void handleReorder(sourceId, cat.id);
+                  setDraggingId(null);
+                  setDragOverId(null);
+                }}
+                className={`flex items-center gap-2 px-3 py-2.5 rounded-xl bg-[#F5F5F7]/70 border transition-all ${
+                  draggingId === cat.id ? 'opacity-40' : ''
+                } ${dragOverId === cat.id ? 'ring-2 ring-[#0071E3]/60 border-transparent' : 'border-black/[0.03]'}`}
               >
+                <span
+                  draggable={renamingId !== cat.id}
+                  onDragStart={(event) => {
+                    event.dataTransfer.setData('text/plain', cat.id);
+                    event.dataTransfer.effectAllowed = 'move';
+                    setDraggingId(cat.id);
+                  }}
+                  onDragEnd={() => {
+                    setDraggingId(null);
+                    setDragOverId(null);
+                  }}
+                  title="拖动排序"
+                  className="h-7 w-5 shrink-0 flex items-center justify-center text-[#AEAEB2] hover:text-[#6E6E73] cursor-grab active:cursor-grabbing"
+                >
+                  <GripVertical className="w-4 h-4" />
+                </span>
                 {renamingId === cat.id ? (
                   <>
                     <input
