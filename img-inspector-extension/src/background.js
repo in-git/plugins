@@ -3,7 +3,7 @@
 // 浏览器自身会带上该站点的 Cookie / Referer，不受 CORS 限制，也不需要先 fetch。
 // 只有打包 ZIP 才需要抓取字节。
 
-const VERSION = '1.0.63';
+const VERSION = '1.0.64';
 const PANEL_PAGE = 'popup.html';
 const WIDTH = 560;
 const HEIGHT = 620;

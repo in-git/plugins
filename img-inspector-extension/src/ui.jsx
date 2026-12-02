@@ -431,6 +431,7 @@ function FolderPickerDialog({ actions, onClose }) {
     setLoadError('');
     try {
       const res = await actions.fetchFolders();
+      console.log('[图片探查器] 获取到后端文件夹信息', res);
       if (!res || !res.ok) throw new Error((res && res.error) || '读取目录失败');
       const list = Array.isArray(res.folders) ? res.folders : [];
       setFolders(list);
@@ -520,7 +521,6 @@ function FolderPickerDialog({ actions, onClose }) {
         <div className="flex shrink-0 items-start justify-between gap-3">
           <div className="min-w-0">
             <div className="text-[15px] font-semibold text-label">选择保存位置</div>
-            <div className="mt-0.5 text-[11px] text-secondary">上传到本地相册 · localhost:51837</div>
           </div>
           <button type="button" className="ii-close" data-tip="关闭" onClick={onClose}>
             <Icon name="close" />

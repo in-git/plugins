@@ -9,6 +9,7 @@
     "dev:api": "tsx watch server/index.ts",
     "build": "vite build",
     "build:extension": "vite build && node scripts/build-extension.mjs",
+    "pack": "npm run build:extension && node pack.mjs",
     "preview": "vite preview",
     "clean": "rm -rf dist data/promptnote.db*",
     "lint": "tsc --noEmit"
