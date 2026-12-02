@@ -13,6 +13,7 @@ import {
 } from 'lucide-react';
 import { toast } from 'sonner';
 import { CARD_STYLE_LIST, HEIGHT_PRESET_LABELS } from '../constants/cardStyles';
+import { TITLE_MAX_LENGTH } from '../constants/limits';
 import { CategoryManager, CategoryItem } from '../components/admin/CategoryManager';
 import { CategoryTagBar } from '../components/admin/CategoryTagBar';
 import { BulkEditBar } from '../components/admin/BulkEditBar';
@@ -213,6 +214,10 @@ export function AdminPage({ token }: AdminPageProps) {
   const handleSaveEdit = async () => {
     if (!form.title.trim() || !form.coverQuote.trim() || !form.promptContent.trim()) {
       toast.error('标题、金句、提示词内容均为必填');
+      return;
+    }
+    if (form.title.trim().length > TITLE_MAX_LENGTH) {
+      toast.error(`标题不能超过 ${TITLE_MAX_LENGTH} 个字`);
       return;
     }
     setSaving(true);
@@ -506,10 +511,22 @@ export function AdminPage({ token }: AdminPageProps) {
 
             <div className="space-y-5">
               <div>
-                <label className="block text-[13px] font-semibold text-[#1D1D1F] mb-2">标题 *</label>
+                <div className="flex items-baseline justify-between gap-3 mb-2">
+                  <label className="block text-[13px] font-semibold text-[#1D1D1F]">
+                    标题 *（最多 {TITLE_MAX_LENGTH} 字）
+                  </label>
+                  <span
+                    className={`text-[11px] tabular-nums ${
+                      form.title.length >= TITLE_MAX_LENGTH ? 'text-[#FF3B30]' : 'text-[#AEAEB2]'
+                    }`}
+                  >
+                    {form.title.length} / {TITLE_MAX_LENGTH}
+                  </span>
+                </div>
                 <input
                   value={form.title}
                   onChange={(e) => setForm({ ...form, title: e.target.value })}
+                  maxLength={TITLE_MAX_LENGTH}
                   className="w-full h-10 px-3.5 rounded-xl bg-[#F5F5F7] text-[13px] focus:outline-none focus:ring-2 focus:ring-[#0071E3]/20"
                 />
               </div>

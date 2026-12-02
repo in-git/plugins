@@ -1,8 +1,9 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { AnimatePresence, motion } from 'motion/react';
 import { Check, ChevronDown, ChevronUp, Copy, Heart, Pencil, Trash2, X } from 'lucide-react';
 import { toast } from 'sonner';
 import { PROMPT_CATEGORIES } from '../../constants/cardStyles';
+import { TITLE_MAX_LENGTH } from '../../constants/limits';
 import { useCategories } from '../../context/CategoryContext';
 import { CreatePromptPayload, PromptCard, PromptCategory } from '../../types/prompt';
 import { extractPromptVariables, interpolatePromptTemplate } from '../../utils/promptVariables';
@@ -59,6 +60,10 @@ export function PromptDetailModal({
   const [draft, setDraft] = useState<EditDraft | null>(null);
   const [showAdvanced, setShowAdvanced] = useState(false);
   const [availableCategories, setAvailableCategories] = useState<PromptCategory[]>(PROMPT_CATEGORIES);
+  const rightRef = useRef<HTMLDivElement | null>(null);
+  const bottomRef = useRef<HTMLDivElement | null>(null);
+  const [coverHeight, setCoverHeight] = useState<number | null>(null);
+  const [isDesktop, setIsDesktop] = useState(false);
 
   useEffect(() => {
     setVariableValues(prompt?.variableDefaults ?? {});
@@ -70,6 +75,33 @@ export function PromptDetailModal({
     setDraft(null);
     setShowAdvanced(false);
   }, [prompt?.id]);
+
+  useLayoutEffect(() => {
+    const media = window.matchMedia('(min-width: 768px)');
+    const sync = () => setIsDesktop(media.matches);
+    sync();
+    media.addEventListener('change', sync);
+    return () => media.removeEventListener('change', sync);
+  }, []);
+
+  useLayoutEffect(() => {
+    if (!isDesktop || !prompt) {
+      setCoverHeight(null);
+      return;
+    }
+    const right = rightRef.current;
+    const bottom = bottomRef.current;
+    if (!right || !bottom) return;
+    const update = () => {
+      // 左列总高度 = 色块 + 16px 间距 + 分类/按钮区，整体与右列等高
+      setCoverHeight(Math.max(0, right.offsetHeight - bottom.offsetHeight - 16));
+    };
+    update();
+    const observer = new ResizeObserver(update);
+    observer.observe(right);
+    observer.observe(bottom);
+    return () => observer.disconnect();
+  }, [isDesktop, prompt?.id, editing]);
 
   useEffect(() => {
     if (!prompt) return;
@@ -112,7 +144,7 @@ export function PromptDetailModal({
 
   const openEdit = () => {
     if (!prompt) return;
-    const nextDraft = toDraft(prompt);
+    const nextDraft = { ...toDraft(prompt), coverQuote: prompt.title };
     setDraft(nextDraft);
     // 已失效的分类仍保留在选项中，避免编辑时丢失
     setAvailableCategories((prev) => {
@@ -128,8 +160,12 @@ export function PromptDetailModal({
 
   const saveEdit = () => {
     if (!prompt || !draft || !onUpdateLocal) return;
-    if (!draft.title.trim() || !draft.coverQuote.trim() || !draft.promptContent.trim()) {
-      toast.error('标题、封面内容、提示词为必填');
+    if (!draft.title.trim() || !draft.promptContent.trim()) {
+      toast.error('标题、提示词为必填');
+      return;
+    }
+    if (draft.title.trim().length > TITLE_MAX_LENGTH) {
+      toast.error(`标题不能超过 ${TITLE_MAX_LENGTH} 个字`);
       return;
     }
     if (draft.categories.length === 0) {
@@ -144,7 +180,7 @@ export function PromptDetailModal({
     onUpdateLocal(prompt.id, {
       title: draft.title,
       description: draft.description,
-      coverQuote: draft.coverQuote,
+      coverQuote: draft.title,
       highlightText: draft.highlightText.trim() || undefined,
       promptContent: draft.promptContent,
       categories: draft.categories,
@@ -191,16 +227,23 @@ export function PromptDetailModal({
 
             <div className="grid grid-cols-1 md:grid-cols-12 gap-6 p-5 sm:p-8">
               {/* Left Column: Visual Quote Cover (editing 时实时预览草稿) */}
-              <div className="md:col-span-5 flex flex-col justify-between gap-4">
-                <QuoteCover
-                  quote={editing && draft ? draft.coverQuote : prompt.coverQuote}
-                  highlightText={editing && draft ? draft.highlightText : prompt.highlightText}
-                  styleId={prompt.styleId}
-                  styleConfig={prompt.styleConfig}
-                  size="modal"
-                />
+              <div className="md:col-span-5 md:self-start flex flex-col justify-between gap-4">
+                <div
+                  className="shrink-0"
+                  style={isDesktop && coverHeight !== null ? { height: coverHeight } : undefined}
+                >
+                  <QuoteCover
+                    quote={editing && draft ? draft.coverQuote : prompt.coverQuote}
+                    title={editing && draft ? draft.title : prompt.title}
+                    highlightText={editing && draft ? draft.highlightText : prompt.highlightText}
+                    styleId={prompt.styleId}
+                    styleConfig={prompt.styleConfig}
+                    size="modal"
+                    fillHeight={isDesktop && coverHeight !== null}
+                  />
+                </div>
 
-                <div className="space-y-3">
+                <div ref={bottomRef} className="space-y-3">
                   <div className="px-1 text-[12px] text-[#86868B]">
                     {(editing && draft ? draft.categories : prompt.categories).join(' · ')}
                   </div>
@@ -233,7 +276,7 @@ export function PromptDetailModal({
               </div>
 
               {/* Right Column: 详情态 / 编辑态 */}
-              <div className="md:col-span-7 flex flex-col justify-between gap-5">
+              <div ref={rightRef} className="md:col-span-7 md:self-start flex flex-col justify-between gap-5">
                 {editing && draft ? (
                   <div className="space-y-4 pr-2">
                     <h2
@@ -245,30 +288,25 @@ export function PromptDetailModal({
 
                     {/* 标题 */}
                     <div className="space-y-1.5">
-                      <label htmlFor="edit-title" className="block text-[13px] font-semibold text-[#1D1D1F]">
-                        标题
-                      </label>
+                      <div className="flex items-baseline justify-between gap-3">
+                        <label htmlFor="edit-title" className="block text-[13px] font-semibold text-[#1D1D1F]">
+                          标题（最多 {TITLE_MAX_LENGTH} 字）
+                        </label>
+                        <span
+                          className={`text-[11px] tabular-nums ${
+                            draft.title.length >= TITLE_MAX_LENGTH ? 'text-[#FF3B30]' : 'text-[#AEAEB2]'
+                          }`}
+                        >
+                          {draft.title.length} / {TITLE_MAX_LENGTH}
+                        </span>
+                      </div>
                       <input
                         id="edit-title"
                         type="text"
                         value={draft.title}
                         onChange={(e) => setDraft({ ...draft, title: e.target.value })}
-                        maxLength={60}
+                        maxLength={TITLE_MAX_LENGTH}
                         className="w-full h-10 rounded-xl bg-[#F5F5F7] border border-transparent px-3.5 text-[13px] text-[#1D1D1F] focus:bg-white focus:border-[#0071E3] focus:outline-none focus:ring-3 focus:ring-[#0071E3]/15 transition-all"
-                      />
-                    </div>
-
-                    {/* 封面内容 */}
-                    <div className="space-y-1.5">
-                      <label htmlFor="edit-cover" className="block text-[13px] font-semibold text-[#1D1D1F]">
-                        封面内容
-                      </label>
-                      <textarea
-                        id="edit-cover"
-                        rows={3}
-                        value={draft.coverQuote}
-                        onChange={(e) => setDraft({ ...draft, coverQuote: e.target.value })}
-                        className="w-full rounded-xl bg-[#F5F5F7] border border-transparent px-3.5 py-2.5 text-[13px] text-[#1D1D1F] focus:bg-white focus:border-[#0071E3] focus:outline-none focus:ring-3 focus:ring-[#0071E3]/15 transition-all resize-none"
                       />
                     </div>
 

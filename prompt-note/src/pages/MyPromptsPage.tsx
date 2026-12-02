@@ -1,6 +1,7 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { motion } from 'motion/react';
-import { Heart, LayoutGrid, Plus, Sparkles } from 'lucide-react';
+import { Download, Heart, LayoutGrid, Plus, Sparkles, Upload, X } from 'lucide-react';
+import { toast } from 'sonner';
 import { Link, useLocation } from 'react-router-dom';
 import { CategoryFilterBar } from '../components/filters/CategoryFilterBar';
 import { getColumnCount, MasonryGrid } from '../components/masonry/MasonryGrid';
@@ -10,6 +11,7 @@ import { usePromptStore } from '../context/PromptContext';
 import { useCopyToClipboard } from '../hooks/useCopyToClipboard';
 import { CreatePromptPayload, PromptCard, PromptCategory } from '../types/prompt';
 import { collectFilterCategories, countCategories } from '../utils/categories';
+import { LocalBackupImportMode, LocalCardsBackup, parseLocalBackup } from '../utils/localBackup';
 
 type TabKey = 'all' | 'favorites' | 'created';
 
@@ -28,15 +30,71 @@ export function MyPromptsPage() {
     deleteCustomPrompt,
     isLocalCard,
     updateLocalPrompt,
+    buildLocalBackup,
+    applyLocalBackup,
   } = usePromptStore();
   const { categories } = useCategories();
   const { copiedId, copyText } = useCopyToClipboard();
+
+  const fileInputRef = useRef<HTMLInputElement | null>(null);
+  const [importPreview, setImportPreview] = useState<{
+    backup: LocalCardsBackup;
+    fileName: string;
+  } | null>(null);
+  const [importMode, setImportMode] = useState<LocalBackupImportMode>('merge');
 
   const activeTab: TabKey = location.pathname.startsWith('/myprompts/favorites')
     ? 'favorites'
     : location.pathname.startsWith('/myprompts/created')
       ? 'created'
       : 'all';
+
+  const handleExportLocal = () => {
+    const backup = buildLocalBackup();
+    const blob = new Blob([JSON.stringify(backup, null, 2)], {
+      type: 'application/json;charset=utf-8',
+    });
+    const url = URL.createObjectURL(blob);
+    const anchor = document.createElement('a');
+    const stamp = new Date().toISOString().replace(/[:.]/g, '-').slice(0, 16);
+    anchor.href = url;
+    anchor.download = `promptnote-local-cards-${stamp}.json`;
+    document.body.appendChild(anchor);
+    anchor.click();
+    anchor.remove();
+    URL.revokeObjectURL(url);
+    toast.success(`已导出 ${backup.cards.length} 张本地卡片`);
+  };
+
+  const handleImportFile = async (event: React.ChangeEvent<HTMLInputElement>) => {
+    const file = event.target.files?.[0];
+    if (!file) return;
+    try {
+      const text = await file.text();
+      const backup = parseLocalBackup(text);
+      setImportPreview({ backup, fileName: file.name });
+      setImportMode('merge');
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : '导入失败');
+    } finally {
+      event.target.value = '';
+    }
+  };
+
+  const handleConfirmImport = () => {
+    if (!importPreview) return;
+    if (
+      importMode === 'replace' &&
+      !window.confirm('覆盖导入会清空当前所有本地卡片，此操作不可撤销。是否继续？')
+    ) {
+      return;
+    }
+    const result = applyLocalBackup(importPreview.backup, importMode);
+    setImportPreview(null);
+    toast.success(
+      `导入完成：新增 ${result.imported} 张，跳过 ${result.skipped} 张，冲突保留 ${result.conflicts} 张`
+    );
+  };
 
   const createdPrompts = useMemo(
     () => prompts.filter((p) => isLocalCard(p.id)),
@@ -137,13 +195,46 @@ export function MyPromptsPage() {
             我的提示词
           </h1>
         </div>
-        <Link
-          to="/create"
-          className="mt-1 inline-flex items-center gap-1.5 px-4 py-2.5 rounded-full bg-[#1D1D1F] hover:bg-black text-white text-[13px] font-medium whitespace-nowrap shrink-0 transition-colors"
-        >
-          <Plus className="w-4 h-4" strokeWidth={2.3} />
-          新建卡片
-        </Link>
+        <div className="mt-1 flex flex-wrap items-center justify-end gap-2">
+          <button
+            type="button"
+            onClick={() => fileInputRef.current?.click()}
+            aria-label="导入本地卡片"
+            title="导入本地卡片"
+            className="group relative inline-flex h-10 w-10 items-center justify-center rounded-full border border-black/[0.1] bg-white text-[#1D1D1F] transition-colors hover:bg-[#F5F5F7] cursor-pointer"
+          >
+            <Upload className="w-4 h-4" strokeWidth={2} />
+            <span className="pointer-events-none absolute left-1/2 bottom-full z-20 mb-2 -translate-x-1/2 whitespace-nowrap rounded-lg bg-[#1D1D1F] px-2.5 py-1.5 text-[11px] font-medium text-white opacity-0 shadow-lg transition-opacity duration-150 group-hover:opacity-100 group-focus-visible:opacity-100">
+              导入本地卡片
+            </span>
+          </button>
+          <button
+            type="button"
+            onClick={handleExportLocal}
+            aria-label="导出本地卡片"
+            title="导出本地卡片"
+            className="group relative inline-flex h-10 w-10 items-center justify-center rounded-full border border-black/[0.1] bg-white text-[#1D1D1F] transition-colors hover:bg-[#F5F5F7] cursor-pointer"
+          >
+            <Download className="w-4 h-4" strokeWidth={2} />
+            <span className="pointer-events-none absolute left-1/2 bottom-full z-20 mb-2 -translate-x-1/2 whitespace-nowrap rounded-lg bg-[#1D1D1F] px-2.5 py-1.5 text-[11px] font-medium text-white opacity-0 shadow-lg transition-opacity duration-150 group-hover:opacity-100 group-focus-visible:opacity-100">
+              导出本地卡片
+            </span>
+          </button>
+          <Link
+            to="/create"
+            className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-full bg-[#1D1D1F] hover:bg-black text-white text-[13px] font-medium whitespace-nowrap transition-colors"
+          >
+            <Plus className="w-4 h-4" strokeWidth={2.3} />
+            新建卡片
+          </Link>
+          <input
+            ref={fileInputRef}
+            type="file"
+            accept=".json,application/json"
+            onChange={handleImportFile}
+            className="hidden"
+          />
+        </div>
       </div>
 
       {/* 三个分类标签 */}
@@ -234,6 +325,88 @@ export function MyPromptsPage() {
         onUpdateLocal={handleUpdateLocal}
         isLocal={isLocalCard}
       />
+
+      {importPreview && (
+        <div className="fixed inset-0 z-[60] flex items-center justify-center p-4">
+          <div
+            className="absolute inset-0 bg-black/35"
+            onClick={() => setImportPreview(null)}
+          />
+          <motion.div
+            initial={{ opacity: 0, scale: 0.96 }}
+            animate={{ opacity: 1, scale: 1 }}
+            className="relative z-10 w-full max-w-md rounded-[22px] bg-white p-6 shadow-[0_24px_80px_rgba(0,0,0,0.22)]"
+          >
+            <div className="flex items-start justify-between gap-4">
+              <h2 className="text-[18px] font-bold text-[#1D1D1F]">导入本地卡片</h2>
+              <button
+                type="button"
+                onClick={() => setImportPreview(null)}
+                className="h-8 w-8 rounded-full bg-black/[0.05] hover:bg-black/[0.1] flex items-center justify-center cursor-pointer"
+                aria-label="关闭"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+            <p className="mt-2 text-[12px] text-[#86868B] leading-[1.6] break-all">
+              {importPreview.fileName} · {importPreview.backup.cards.length} 张卡片 ·{' '}
+              {importPreview.backup.favoriteIds.length} 个收藏关系
+            </p>
+
+            <div className="mt-5 space-y-2">
+              <label className="flex gap-3 p-3 rounded-xl border border-black/[0.08] cursor-pointer">
+                <input
+                  type="radio"
+                  name="import-mode"
+                  checked={importMode === 'merge'}
+                  onChange={() => setImportMode('merge')}
+                  className="mt-1 accent-[#0071E3]"
+                />
+                <span>
+                  <span className="block text-[13px] font-semibold text-[#1D1D1F]">
+                    合并导入（推荐）
+                  </span>
+                  <span className="block mt-0.5 text-[11px] text-[#86868B] leading-[1.5]">
+                    保留现有卡片；同 ID 冲突时保留两份，不丢数据。
+                  </span>
+                </span>
+              </label>
+              <label className="flex gap-3 p-3 rounded-xl border border-black/[0.08] cursor-pointer">
+                <input
+                  type="radio"
+                  name="import-mode"
+                  checked={importMode === 'replace'}
+                  onChange={() => setImportMode('replace')}
+                  className="mt-1 accent-[#FF3B30]"
+                />
+                <span>
+                  <span className="block text-[13px] font-semibold text-[#1D1D1F]">覆盖导入</span>
+                  <span className="block mt-0.5 text-[11px] text-[#86868B] leading-[1.5]">
+                    清空当前本地卡片，仅保留备份文件中的内容。
+                  </span>
+                </span>
+              </label>
+            </div>
+
+            <div className="mt-6 flex justify-end gap-3">
+              <button
+                type="button"
+                onClick={() => setImportPreview(null)}
+                className="px-5 py-2.5 rounded-full border border-black/[0.1] text-[13px] cursor-pointer"
+              >
+                取消
+              </button>
+              <button
+                type="button"
+                onClick={handleConfirmImport}
+                className="px-5 py-2.5 rounded-full bg-[#1D1D1F] text-white text-[13px] font-medium cursor-pointer"
+              >
+                确认导入
+              </button>
+            </div>
+          </motion.div>
+        </div>
+      )}
     </motion.main>
   );
 }

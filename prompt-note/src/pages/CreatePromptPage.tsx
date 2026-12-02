@@ -6,6 +6,7 @@ import { toast } from 'sonner';
 import { QuoteCover } from '../components/cards/QuoteCover';
 import { StylePicker } from '../components/create/StylePicker';
 import { CARD_STYLE_LIST, HEIGHT_PRESET_LABELS, PROMPT_CATEGORIES } from '../constants/cardStyles';
+import { TITLE_MAX_LENGTH } from '../constants/limits';
 import { useCategories } from '../context/CategoryContext';
 import { usePromptStore } from '../context/PromptContext';
 import {
@@ -32,7 +33,6 @@ export function CreatePromptPage({ embedded = false, authToken, onCancel, onCrea
   const { categories } = useCategories();
 
   const [title, setTitle] = useState('');
-  const [coverQuote, setCoverQuote] = useState('');
   const [promptContent, setPromptContent] = useState('');
   const [selectedCategories, setSelectedCategories] = useState<PromptCategory[]>([
     categories[0] ?? PROMPT_CATEGORIES[0],
@@ -84,15 +84,14 @@ export function CreatePromptPage({ embedded = false, authToken, onCancel, onCrea
     e.preventDefault();
 
     const cleanTitle = title.trim();
-    const cleanQuote = coverQuote.trim();
     const cleanPrompt = promptContent.trim();
 
     if (!cleanTitle) {
       toast.error('请填写卡片标题');
       return;
     }
-    if (!cleanQuote) {
-      toast.error('请填写封面金句内容');
+    if (cleanTitle.length > TITLE_MAX_LENGTH) {
+      toast.error(`标题不能超过 ${TITLE_MAX_LENGTH} 个字`);
       return;
     }
     if (!cleanPrompt) {
@@ -113,7 +112,7 @@ export function CreatePromptPage({ embedded = false, authToken, onCancel, onCrea
       const payload = {
         title: cleanTitle,
         description: description.trim(),
-        coverQuote: cleanQuote,
+        coverQuote: cleanTitle,
         highlightText: highlightText.trim() || undefined,
         promptContent: cleanPrompt,
         categories: selectedCategories,
@@ -244,31 +243,26 @@ export function CreatePromptPage({ embedded = false, authToken, onCancel, onCrea
           </div>
 
           <div className="space-y-2">
-            <label htmlFor="card-title" className="block text-[14px] font-semibold text-[#1D1D1F]">
-              3. 标题
-            </label>
+            <div className="flex items-baseline justify-between gap-3">
+              <label htmlFor="card-title" className="block text-[14px] font-semibold text-[#1D1D1F]">
+                3. 标题（最多 {TITLE_MAX_LENGTH} 字）
+              </label>
+              <span
+                className={`text-[11px] tabular-nums ${
+                  title.length >= TITLE_MAX_LENGTH ? 'text-[#FF3B30]' : 'text-[#AEAEB2]'
+                }`}
+              >
+                {title.length} / {TITLE_MAX_LENGTH}
+              </span>
+            </div>
             <input
               id="card-title"
               type="text"
               value={title}
               onChange={(e) => setTitle(e.target.value)}
               placeholder="标题"
-              maxLength={60}
+              maxLength={TITLE_MAX_LENGTH}
               className="w-full h-11 rounded-xl bg-[#F5F5F7] border border-transparent px-4 text-[14px] text-[#1D1D1F] placeholder:text-[#86868B] focus:bg-white focus:border-[#0071E3] focus:outline-none focus:ring-3 focus:ring-[#0071E3]/15 transition-all"
-            />
-          </div>
-
-          <div className="space-y-2">
-            <label htmlFor="cover-quote" className="block text-[14px] font-semibold text-[#1D1D1F]">
-              4. 封面内容
-            </label>
-            <textarea
-              id="cover-quote"
-              rows={3}
-              value={coverQuote}
-              onChange={(e) => setCoverQuote(e.target.value)}
-              placeholder="封面金句"
-              className="w-full rounded-2xl bg-[#F5F5F7] border border-transparent px-4 py-3 text-[14px] text-[#1D1D1F] placeholder:text-[#86868B] focus:bg-white focus:border-[#0071E3] focus:outline-none focus:ring-3 focus:ring-[#0071E3]/15 transition-all resize-none"
             />
           </div>
 
@@ -277,7 +271,7 @@ export function CreatePromptPage({ embedded = false, authToken, onCancel, onCrea
               htmlFor="prompt-content"
               className="block text-[14px] font-semibold text-[#1D1D1F]"
             >
-              5. 提示词
+              4. 提示词
             </label>
             <textarea
               id="prompt-content"
@@ -470,8 +464,7 @@ export function CreatePromptPage({ embedded = false, authToken, onCancel, onCrea
 
           <div className="max-w-[400px] rounded-[22px] bg-white p-2.5 shadow-[0_8px_30px_rgba(0,0,0,0.06)] border border-black/[0.04]">
             <QuoteCover
-              quote={coverQuote}
-              title={title.trim() || '未命名提示词卡片标题'}
+              quote={title.trim() || '未命名提示词卡片标题'}
               highlightText={highlightText}
               styleId={styleId}
               styleConfig={styleConfig}

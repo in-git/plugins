@@ -1,6 +1,14 @@
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
 import { toast } from 'sonner';
+import { TITLE_MAX_LENGTH } from '../constants/limits';
 import { CreatePromptPayload, PromptCard } from '../types/prompt';
+import {
+  applyLocalBackup as applyLocalBackupToState,
+  buildLocalBackup as buildLocalBackupFromState,
+  LocalBackupApplyResult,
+  LocalBackupImportMode,
+  LocalCardsBackup,
+} from '../utils/localBackup';
 import { CategoryProvider } from './CategoryContext';
 
 interface PromptContextValue {
@@ -22,6 +30,13 @@ interface PromptContextValue {
   isLocalCard: (id: string) => boolean;
   /** 更新本地卡片字段，保留 id/createdAt，刷新 updatedAt，返回更新后的卡片 */
   updateLocalPrompt: (id: string, patch: Partial<CreatePromptPayload>) => PromptCard | undefined;
+  /** 导出本地卡片与本地收藏为版本化备份对象 */
+  buildLocalBackup: () => LocalCardsBackup;
+  /** 导入本地备份：merge 合并不丢数据，replace 覆盖 */
+  applyLocalBackup: (
+    backup: LocalCardsBackup,
+    mode: LocalBackupImportMode
+  ) => LocalBackupApplyResult;
 }
 
 const PromptContext = createContext<PromptContextValue | null>(null);
@@ -33,7 +48,16 @@ function readLocalCards(): PromptCard[] {
   try {
     const raw = localStorage.getItem(LOCAL_CARDS_KEY);
     const parsed = raw ? JSON.parse(raw) : [];
-    return Array.isArray(parsed) ? (parsed as PromptCard[]) : [];
+    if (!Array.isArray(parsed)) return [];
+
+    const cards = (parsed as PromptCard[]).map((card) => {
+      const title = (card.title ?? '').trim().slice(0, TITLE_MAX_LENGTH);
+      const coverQuote =
+        card.coverQuote?.trim() === card.title?.trim() ? title : card.coverQuote;
+      return { ...card, title, coverQuote };
+    });
+    writeLocalCards(cards);
+    return cards;
   } catch {
     return [];
   }
@@ -250,6 +274,23 @@ export function PromptProvider({ children }: { children: React.ReactNode }) {
     [localCardIds, localCards]
   );
 
+  const buildLocalBackup = useCallback(
+    () => buildLocalBackupFromState(localCards, localFavoriteIds),
+    [localCards, localFavoriteIds]
+  );
+
+  const applyLocalBackup = useCallback(
+    (backup: LocalCardsBackup, mode: LocalBackupImportMode): LocalBackupApplyResult => {
+      const next = applyLocalBackupToState(localCards, localFavoriteIds, backup, mode);
+      setLocalCards(next.cards);
+      writeLocalCards(next.cards);
+      setLocalFavoriteIds(next.favoriteIds);
+      writeLocalFavorites(next.favoriteIds);
+      return next.result;
+    },
+    [localCards, localFavoriteIds]
+  );
+
   const favoritePrompts = useMemo(
     () => prompts.filter((p) => favoriteSet.has(p.id)),
     [prompts, favoriteSet]
@@ -268,8 +309,10 @@ export function PromptProvider({ children }: { children: React.ReactNode }) {
       deleteCustomPrompt,
       isLocalCard,
       updateLocalPrompt,
+      buildLocalBackup,
+      applyLocalBackup,
     }),
-    [prompts, remoteCards, favoriteIds, favoritePrompts, isFavorite, toggleFavorite, addPrompt, publishPrompt, deleteCustomPrompt, isLocalCard, updateLocalPrompt]
+    [prompts, remoteCards, favoriteIds, favoritePrompts, isFavorite, toggleFavorite, addPrompt, publishPrompt, deleteCustomPrompt, isLocalCard, updateLocalPrompt, buildLocalBackup, applyLocalBackup]
   );
 
   return (

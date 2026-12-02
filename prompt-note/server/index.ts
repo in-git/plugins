@@ -7,6 +7,7 @@ import { INITIAL_PROMPTS } from './seed';
 import type { PromptCard, CreatePromptPayload } from '../src/types/prompt';
 
 const PORT = Number(process.env.API_PORT) || 3031;
+const TITLE_MAX_LENGTH = 64;
 const DATA_DIR = path.resolve(process.cwd(), 'data');
 const DB_PATH = path.join(DATA_DIR, 'promptnote.db');
 
@@ -84,6 +85,20 @@ db.exec('UPDATE prompts SET updated_at = created_at WHERE updated_at IS NULL');
 const legacyCustomCards = db.prepare('UPDATE prompts SET is_custom = 0 WHERE is_custom = 1').run();
 if (legacyCustomCards.changes > 0) {
   console.log(`[migrate] 已将 ${legacyCustomCards.changes} 张云端卡片标记为非用户创建`);
+}
+
+// 存量标题超过 64 字时截断；若封面内容与原标题一致则同步截断，避免色块里重复出现旧长标题
+const overlongTitles = db
+  .prepare('SELECT id, title, cover_quote FROM prompts WHERE LENGTH(TRIM(title)) > ?')
+  .all(TITLE_MAX_LENGTH) as { id: string; title: string; cover_quote: string | null }[];
+if (overlongTitles.length) {
+  const updateTitle = db.prepare('UPDATE prompts SET title = ?, cover_quote = ? WHERE id = ?');
+  for (const row of overlongTitles) {
+    const nextTitle = row.title.trim().slice(0, TITLE_MAX_LENGTH);
+    const nextCover = row.cover_quote?.trim() === row.title?.trim() ? nextTitle : row.cover_quote;
+    updateTitle.run(nextTitle, nextCover, row.id);
+  }
+  console.log(`[migrate] 已将 ${overlongTitles.length} 个超长标题截断到 ${TITLE_MAX_LENGTH} 字`);
 }
 
 // 默认分类（与前端内置列表一致），首次启动时写入
@@ -545,6 +560,9 @@ function validatePromptBody(body: CreatePromptPayload): string | null {
     if (typeof body[field] !== 'string' || !(body[field] as string).trim()) {
       return `字段 ${field} 不能为空`;
     }
+  }
+  if (body.title.trim().length > TITLE_MAX_LENGTH) {
+    return `标题不能超过 ${TITLE_MAX_LENGTH} 个字符`;
   }
   return null;
 }

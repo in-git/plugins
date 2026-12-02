@@ -94,8 +94,6 @@
     shadow.innerHTML = `
       <style>
         :host { position: fixed; inset: 0; z-index: 2147483647; pointer-events: none; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "Microsoft YaHei", sans-serif; }
-        .backdrop { position: absolute; inset: 0; background: transparent; opacity: 0; pointer-events: none; }
-        :host([data-open="true"]) .backdrop { opacity: 1; pointer-events: auto; }
         .panel { position: absolute; display: none; flex-direction: column; overflow: hidden; pointer-events: auto; background: #fff; border: 1px solid rgba(29,29,31,.10); border-radius: 18px; box-shadow: 0 28px 90px -24px rgba(0,0,0,.35), 0 2px 10px rgba(0,0,0,.08); }
         :host([data-open="true"]) .panel { display: flex; }
         .bar { height: 38px; flex: 0 0 38px; display: flex; align-items: center; justify-content: space-between; padding: 0 7px 0 12px; cursor: grab; user-select: none; touch-action: none; background: rgba(247,247,249,.96); border-bottom: 1px solid rgba(29,29,31,.08); }
@@ -122,8 +120,7 @@
         .launcher:hover { background: #F5F5F7; }
         :host([data-open="true"]) .launcher { display: none; }
       </style>
-      <div class="backdrop"></div>
-      <section class="panel" role="dialog" aria-modal="true" aria-label="Prompt Note 灵感便签">
+      <section class="panel" role="dialog" aria-label="Prompt Note 灵感便签">
         <header class="bar">
           <span class="brand"><span class="grip">⠿</span><span>Prompt Note</span></span>
           <span class="actions">

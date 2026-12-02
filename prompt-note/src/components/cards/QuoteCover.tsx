@@ -1,6 +1,7 @@
 import React, { useMemo } from 'react';
 import { CARD_STYLES, HEIGHT_PRESET_LABELS } from '../../constants/cardStyles';
 import { CardHeightPreset, CardStyleConfig, CardStyleId } from '../../types/prompt';
+import { mergeCardText } from '../../utils/cardText';
 
 interface QuoteCoverProps {
   quote: string;
@@ -12,6 +13,8 @@ interface QuoteCoverProps {
   children?: React.ReactNode;
   /** 自定义/随机配色，有值时优先于 styleId */
   styleConfig?: CardStyleConfig;
+  /** 填充父容器高度（详情弹窗左右等高时使用） */
+  fillHeight?: boolean;
 }
 
 export function QuoteCover({
@@ -23,6 +26,7 @@ export function QuoteCover({
   size = 'feed',
   children,
   styleConfig,
+  fillHeight = false,
 }: QuoteCoverProps) {
   const style: CardStyleConfig =
     styleConfig ?? CARD_STYLES[styleId] ?? CARD_STYLES['lemon-note'];
@@ -34,16 +38,18 @@ export function QuoteCover({
       ? HEIGHT_PRESET_LABELS[heightPreset].minHeightClass
       : HEIGHT_PRESET_LABELS[heightPreset].minHeightClass;
 
+  const mergedQuote = useMemo(() => mergeCardText(title, quote), [title, quote]);
+
   const renderedQuote = useMemo(() => {
     const trimmedHighlight = highlightText?.trim();
-    if (!trimmedHighlight) return quote;
+    if (!trimmedHighlight) return mergedQuote;
 
-    const index = quote.indexOf(trimmedHighlight);
-    if (index === -1) return quote;
+    const index = mergedQuote.indexOf(trimmedHighlight);
+    if (index === -1) return mergedQuote;
 
-    const before = quote.slice(0, index);
-    const match = quote.slice(index, index + trimmedHighlight.length);
-    const after = quote.slice(index + trimmedHighlight.length);
+    const before = mergedQuote.slice(0, index);
+    const match = mergedQuote.slice(index, index + trimmedHighlight.length);
+    const after = mergedQuote.slice(index + trimmedHighlight.length);
 
     return (
       <>
@@ -59,11 +65,11 @@ export function QuoteCover({
         {after}
       </>
     );
-  }, [quote, highlightText, style.highlightColor]);
+  }, [mergedQuote, highlightText, style.highlightColor]);
 
   return (
     <div
-      className={`relative w-full ${minHeightClass} rounded-[18px] border flex flex-col justify-between p-6 select-none transition-colors duration-300`}
+      className={`relative w-full ${fillHeight ? 'h-full min-h-0' : minHeightClass} rounded-[18px] border flex flex-col justify-between p-6 select-none transition-colors duration-300`}
       style={{
         backgroundColor: style.bgColor,
         borderColor: style.borderColor,
@@ -88,24 +94,12 @@ export function QuoteCover({
         {children}
       </div>
 
-      {/* Center: title above, quote below */}
+      {/* Center: title and legacy cover text merged into one text block */}
       <div className="my-auto py-5">
-        {/* Title as an eyebrow above the big quote text */}
-        {title && (
-          <h3
-            className={`mb-4 pb-3 border-b border-current/[0.12] font-semibold leading-[1.45] tracking-tight line-clamp-2 transition-colors duration-300 ${
-              size === 'modal' ? 'text-[16px]' : 'text-[14px]'
-            }`}
-            style={{ color: style.textColor }}
-          >
-            {title}
-          </h3>
-        )}
-
         <p
           className={`${
-            size === 'modal' ? 'text-[22px] sm:text-[24px]' : 'text-[18px] sm:text-[19px]'
-          } font-medium leading-[1.65] tracking-[-0.01em] break-words transition-colors duration-300`}
+            size === 'modal' ? 'text-[22px] sm:text-[24px]' : 'text-[21px] sm:text-[24px]'
+          } font-medium leading-[1.65] tracking-[-0.01em] whitespace-pre-line break-words transition-colors duration-300`}
           style={{ color: style.textColor }}
         >
           {renderedQuote}
