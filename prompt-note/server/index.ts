@@ -721,5 +721,5 @@ app.delete('/api/favorites/:id', (req, res) => {
 });
 
 app.listen(PORT, () => {
-  console.log(`[api] Prompt Note API running at http://localhost:${PORT}`);
+  console.log(`[api] 文龙提示词编辑器 API running at http://localhost:${PORT}`);
 });

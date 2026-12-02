@@ -37,10 +37,16 @@ const ICON_PATHS = {
   check: <><path d="M4.5 10.5l3.5 3.5 7.5-8" /></>,
   crop: <><path d="M6 2.5v11.5a1.5 1.5 0 0 0 1.5 1.5H19" /><path d="M2.5 6H14a1.5 1.5 0 0 1 1.5 1.5V19" /></>,
   download: <><path d="M10 3v9" /><path d="M6.5 8.5L10 12l3.5-3.5" /><path d="M4 16h12" /></>,
-  more: <><path d="M5.5 8l4.5 4.5L14.5 8" /></>,
   package: <><path d="M10 2.8l6 3.2v8l-6 3.2-6-3.2v-8l6-3.2z" /><path d="M4 6l6 3.2 6-3.2" /><path d="M10 9.2v8" /></>,
   trash: <><path d="M3.5 5.5h13" /><path d="M7.8 5.5V4.2a1.2 1.2 0 0 1 1.2-1.2h2a1.2 1.2 0 0 1 1.2 1.2v1.3" /><path d="M5.2 5.5l.7 9.8a1.2 1.2 0 0 0 1.2 1.1h5.8a1.2 1.2 0 0 0 1.2-1.1l.7-9.8" /><path d="M8.4 8.6v4.8M11.6 8.6v4.8" /></>,
   info: <><circle cx="10" cy="10" r="7.3" /><path d="M10 9.2v4.6" /><path d="M10 6.4v.01" /></>,
+  folder: <><path d="M2.8 6a1.8 1.8 0 0 1 1.8-1.8h3.1l1.7 1.8h6a1.8 1.8 0 0 1 1.8 1.8v6.4a1.8 1.8 0 0 1-1.8 1.8H4.6a1.8 1.8 0 0 1-1.8-1.8V6z" /></>,
+  home: <><path d="M3.4 9.6L10 3.4l6.6 6.2" /><path d="M5.2 8.7v7a1.2 1.2 0 0 0 1.2 1.2h7.2a1.2 1.2 0 0 0 1.2-1.2v-7" /></>,
+  chevronRight: <><path d="M7.6 5.4L12.2 10l-4.6 4.6" /></>,
+  chevronDown: <><path d="M5.4 7.6L10 12.2l4.6-4.6" /></>,
+  send: <><path d="M17.6 2.4L2.9 8.8l5.9 2.3 2.3 5.9 6.5-14.6z" /><path d="M8.8 11.1l3.7-3.7" /></>,
+  selectAll: <><rect x="3" y="3" width="14" height="14" rx="2.2" /><path d="M6.6 10.1l2.2 2.3 4.6-5" /></>,
+  loadMore: <><path d="M5.4 5.6L10 10.2l4.6-4.6" /><path d="M5.4 11L10 15.6l4.6-4.6" /></>,
   bili: <><rect x="2.6" y="4.8" width="14.8" height="11.4" rx="3.2" /><path d="M6.6 4.6L5.1 3" /><path d="M13.4 4.6L14.9 3" /><path d="M7.4 9.6v1.5" /><path d="M12.6 9.6v1.5" /></>
 };
 
@@ -51,6 +57,17 @@ function Icon({ name, size = 14, strokeWidth = 1.5 }) {
       strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
       {ICON_PATHS[name]}
     </svg>
+  );
+}
+
+// 工具按钮：统一图标按钮的交互（点按回弹 + 原生 tooltip 数据源）
+function ToolButton({ tip, disabled, active, accent, onClick, children }) {
+  return (
+    <motion.button type="button" whileTap={disabled ? undefined : { scale: 0.9 }}
+      className={'ii-tool' + (accent ? ' ii-tool-accent' : '') + (active ? ' is-active' : '')}
+      data-tip={tip} aria-label={tip} disabled={disabled} onClick={onClick}>
+      {children}
+    </motion.button>
   );
 }
 
@@ -73,14 +90,42 @@ function fmtBytes(n) {
   return (n / 1024 / 1024).toFixed(1) + ' MB';
 }
 
-function Thumb({ url, height, children }) {
+// 跨页拖入 / 防盗链图片：直连缩略图失败时，用后台抓取到的字节兜底显示
+const thumbFallback = new Map();
+
+function Thumb({ url, height, actions, children }) {
   const [broken, setBroken] = useState(false);
+  const [src, setSrc] = useState(url);
+  const retried = useRef(false);
+
+  useEffect(() => {
+    setSrc(url);
+    setBroken(false);
+    retried.current = false;
+  }, [url]);
+
+  const handleError = async () => {
+    if (retried.current) { setBroken(true); return; }
+    retried.current = true;
+    const cached = thumbFallback.get(url);
+    if (cached) { setSrc(cached); return; }
+    try {
+      const res = actions && actions.fetchImage ? await actions.fetchImage(url) : null;
+      if (res && res.dataUrl) {
+        thumbFallback.set(url, res.dataUrl);
+        setSrc(res.dataUrl);
+        return;
+      }
+    } catch (err) { /* 忽略，走 broken */ }
+    setBroken(true);
+  };
+
   return (
     <div className={'ii-media' + (broken ? ' is-broken' : '')} style={{ height }}>
       {!broken && (
-        <img className="ii-img" src={url} alt="" loading="lazy" decoding="async"
+        <img className="ii-img" src={src} alt="" loading="lazy" decoding="async" referrerPolicy="no-referrer"
           onLoad={(e) => e.currentTarget.classList.add('is-loaded')}
-          onError={() => setBroken(true)} />
+          onError={handleError} />
       )}
       {children}
     </div>
@@ -112,7 +157,7 @@ function Card({ item, chosen, actions, onCrop, notify }) {
       animate={{ opacity: 1, y: 0 }}
       transition={{ ...SWIFTUI_SMOOTH, delay: Math.min(((item.index || 0) % 12) * 0.012, 0.12) }}
       onClick={() => actions.toggleSelect(item.index)}>
-      <Thumb url={img.url} height={item.imgH}>
+      <Thumb url={img.url} height={item.imgH} actions={actions}>
         {img.width && img.height ? (
           <span className="ii-res">{img.width} × {img.height}</span>
         ) : null}
@@ -327,6 +372,228 @@ function CropDialog({ image, actions, onClose }) {
   );
 }
 
+// ---------- 本地相册：文件夹选择器 ----------
+
+const ROOT_FOLDER = { id: 'root', name: '根目录' };
+
+function buildFolderTree(folders) {
+  const nodes = new Map();
+  folders.forEach((f) => {
+    if (f && f.id) nodes.set(f.id, { id: f.id, name: f.name, parentId: f.parentId || null, children: [] });
+  });
+  const roots = [];
+  nodes.forEach((node) => {
+    const parent = node.parentId ? nodes.get(node.parentId) : null;
+    if (parent) parent.children.push(node);
+    else roots.push(node);
+  });
+  const byName = (a, b) => String(a.name).localeCompare(String(b.name), 'zh-Hans-CN');
+  const sortTree = (list) => {
+    list.sort(byName);
+    list.forEach((node) => sortTree(node.children));
+    return list;
+  };
+  return sortTree(roots);
+}
+
+function folderChain(folders, id) {
+  if (!id || id === 'root') return [ROOT_FOLDER];
+  const map = new Map(folders.map((f) => [f.id, f]));
+  const chain = [];
+  let node = map.get(id);
+  while (node) {
+    chain.unshift(node);
+    node = node.parentId ? map.get(node.parentId) : null;
+  }
+  return chain.length ? chain : [ROOT_FOLDER];
+}
+
+function FolderPickerDialog({ actions, onClose }) {
+  const c = controller();
+  const s = useSyncExternalStore(c.subscribe, c.getSnapshot, c.getSnapshot);
+  const [folders, setFolders] = useState([]);
+  const [tree, setTree] = useState([]);
+  const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState('');
+  const [expanded, setExpanded] = useState(() => new Set());
+  const [target, setTarget] = useState(() => {
+    const last = s.localTarget;
+    return last && last.id ? { id: last.id, name: last.name || '根目录' } : ROOT_FOLDER;
+  });
+  const [scope, setScope] = useState(s.selectedCount ? 'selected' : 'all');
+  const [sending, setSending] = useState(false);
+  const [error, setError] = useState('');
+
+  const count = scope === 'selected' ? s.selectedCount : s.total;
+
+  const load = async () => {
+    setLoading(true);
+    setLoadError('');
+    try {
+      const res = await actions.fetchFolders();
+      if (!res || !res.ok) throw new Error((res && res.error) || '读取目录失败');
+      const list = Array.isArray(res.folders) ? res.folders : [];
+      setFolders(list);
+      setTree(buildFolderTree(list));
+      setTarget((prev) => {
+        if (prev.id === 'root') return prev;
+        const found = list.find((f) => f.id === prev.id);
+        return found ? { id: found.id, name: found.name } : ROOT_FOLDER;
+      });
+    } catch (err) {
+      setFolders([]);
+      setTree([]);
+      setLoadError((err && err.message) || '读取目录失败');
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  useEffect(() => { load(); }, []);
+
+  const toggle = (id) => {
+    setExpanded((prev) => {
+      const next = new Set(prev);
+      if (next.has(id)) next.delete(id);
+      else next.add(id);
+      return next;
+    });
+  };
+
+  const send = async () => {
+    if (sending || !count) return;
+    setError('');
+    setSending(true);
+    try {
+      const res = await actions.sendToLocal({ parentId: target.id, parentName: target.name, scope });
+      if (res && res.ok) {
+        toast.show('已上传 ' + res.ok + ' 张到「' + target.name + '」'
+          + (res.fail ? '，' + res.fail + ' 张失败' : ''));
+        onClose();
+        return;
+      }
+      setError((res && res.error) || '上传失败，请重试');
+    } catch (err) {
+      setError('上传失败：' + (err.message || err));
+    } finally {
+      setSending(false);
+    }
+  };
+
+  const chain = folderChain(folders, target.id);
+  const chainText = chain.map((item) => item.name).join(' / ');
+
+  const renderNode = (node, depth) => {
+    const open = expanded.has(node.id);
+    const active = target.id === node.id;
+    return (
+      <div key={node.id}>
+        <div className={'ii-folder-row' + (active ? ' is-on' : '')} style={{ paddingLeft: 8 + depth * 14 }}>
+          {node.children.length ? (
+            <button type="button" className="ii-folder-caret" data-tip={open ? '收起子目录' : '展开子目录'}
+              aria-label={(open ? '收起 ' : '展开 ') + node.name}
+              onClick={() => toggle(node.id)}>
+              <Icon name={open ? 'chevronDown' : 'chevronRight'} size={12} />
+            </button>
+          ) : <span className="ii-folder-caret" />}
+          <button type="button" className="ii-folder-name" onClick={() => setTarget({ id: node.id, name: node.name })}>
+            <Icon name="folder" size={14} />
+            <span className="truncate">{node.name}</span>
+          </button>
+        </div>
+        {open ? node.children.map((child) => renderNode(child, depth + 1)) : null}
+      </div>
+    );
+  };
+
+  return (
+    <motion.div className="ii-crop-mask flex items-center justify-center p-4"
+      initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}
+      transition={{ duration: 0.16 }}
+      onMouseDown={(e) => { if (e.target === e.currentTarget) onClose(); }}>
+      <motion.div className="ii-folder"
+        initial={{ opacity: 0, y: 10, scale: 0.98 }}
+        animate={{ opacity: 1, y: 0, scale: 1 }}
+        exit={{ opacity: 0, y: 8, scale: 0.98 }}
+        transition={SHEET_SPRING}
+        onMouseDown={(e) => e.stopPropagation()}>
+        <div className="flex shrink-0 items-start justify-between gap-3">
+          <div className="min-w-0">
+            <div className="text-[15px] font-semibold text-label">选择保存位置</div>
+            <div className="mt-0.5 text-[11px] text-secondary">上传到本地相册 · localhost:51837</div>
+          </div>
+          <button type="button" className="ii-close" data-tip="关闭" onClick={onClose}>
+            <Icon name="close" />
+          </button>
+        </div>
+
+        <div className="mt-3 flex shrink-0 items-center gap-2">
+          <span className="ii-label w-8 shrink-0">范围</span>
+          <button type="button" className={'ii-btn h-7 px-3' + (scope === 'selected' ? ' is-active' : '')}
+            disabled={!s.selectedCount} onClick={() => setScope('selected')}>
+            已选 {s.selectedCount}
+          </button>
+          <button type="button" className={'ii-btn h-7 px-3' + (scope === 'all' ? ' is-active' : '')}
+            onClick={() => setScope('all')}>
+            全部 {s.total}
+          </button>
+        </div>
+
+        <div className="mt-3 min-h-0 flex-1 overflow-y-auto rounded-xl border border-separator/10">
+          {loading ? (
+            <div className="flex h-full min-h-[180px] items-center justify-center gap-2 text-[12px] text-secondary">
+              <span className="ii-spinner ii-spinner-dark" />
+              正在读取目录…
+            </div>
+          ) : loadError ? (
+            <div className="flex h-full min-h-[180px] flex-col items-center justify-center gap-3 px-6 text-center">
+              <div className="text-[12px] leading-relaxed text-[#b06a62]">{loadError}</div>
+              <button type="button" className="ii-btn h-7 px-3" data-tip="重新读取目录" onClick={load}>
+                重试
+              </button>
+            </div>
+          ) : (
+            <>
+              <div className={'ii-folder-row' + (target.id === 'root' ? ' is-on' : '')} style={{ paddingLeft: 8 }}>
+                <span className="ii-folder-caret" />
+                <button type="button" className="ii-folder-name" onClick={() => setTarget(ROOT_FOLDER)}>
+                  <Icon name="home" size={14} />
+                  <span>根目录</span>
+                </button>
+              </div>
+              {tree.map((node) => renderNode(node, 0))}
+              {!tree.length ? (
+                <div className="px-3 py-3 text-[11px] leading-relaxed text-secondary">
+                  还没有目录，可直接上传到根目录。
+                </div>
+              ) : null}
+            </>
+          )}
+        </div>
+
+        <div className="mt-3 flex shrink-0 items-center gap-2 text-[12px]">
+          <span className="ii-label shrink-0">保存到</span>
+          <span className="min-w-0 flex-1 truncate text-label" data-tip={chainText}>{chainText}</span>
+        </div>
+
+        {error ? <div className="mt-2 shrink-0 text-[11px] leading-relaxed text-[#b06a62]">{error}</div> : null}
+
+        <div className="mt-3 flex shrink-0 items-center justify-between gap-2">
+          <span className="min-w-0 flex-1 truncate text-[11px] text-secondary" data-tip={sending ? s.status : ''}>
+            {sending ? s.status : '共 ' + count + ' 张图片'}
+          </span>
+          <div className="flex shrink-0 items-center gap-2">
+            <button type="button" className="ii-btn h-8 px-4" disabled={sending} onClick={onClose}>取消</button>
+            <button type="button" className="ii-btn-primary h-8 px-4" disabled={sending || !count} onClick={send}>
+              {sending ? '上传中…' : '发送'}
+            </button>
+          </div>
+        </div>
+      </motion.div>
+    </motion.div>
+  );
+}
+
 function Library({ s, actions, onCrop, notify }) {
   const scrollerRef = useRef(null);
   const canvasRef = useRef(null);
@@ -369,7 +636,7 @@ function Library({ s, actions, onCrop, notify }) {
   );
 }
 
-function Panel({ onCrop, cropOpen }) {
+function Panel({ onCrop, cropOpen, onSend, dialogOpen }) {
   const c = controller();
   const s = useSyncExternalStore(c.subscribe, c.getSnapshot, c.getSnapshot);
   const actions = c.actions;
@@ -441,17 +708,47 @@ function Panel({ onCrop, cropOpen }) {
       notify(count ? '已加入 ' + count + ' 张图片' : '未识别到图片文件');
       return;
     }
-    // 从其他页面拖来的图片：优先 uri-list，其次 HTML 里的 <img src>
+    // 从其他页面拖来的图片：优先 HTML 里的 <img>（图片被链接包裹时 uri-list 往往是网页地址）
     let urls = [];
     try {
-      const uri = dt.getData('text/uri-list') || dt.getData('text/plain') || '';
-      urls = uri.split(/\r?\n/).map((v) => v.trim()).filter((v) => v && v.charAt(0) !== '#');
+      const html = dt.getData('text/html') || '';
+      const re = /<img\b[^>]*>/gi;
+      const attr = (name, source) => {
+        const m = new RegExp('(?:^|\\s)' + name + '\\s*=\\s*(["\'])([\\s\\S]*?)\\1', 'i').exec(source);
+        return m ? m[2].replace(/&amp;/g, '&') : '';
+      };
+      let tag;
+      while ((tag = re.exec(html)) !== null && urls.length < 20) {
+        const source = tag[0];
+        const lazy = attr('data-src', source) || attr('data-original', source);
+        const src = attr('src', source);
+        let srcset = '';
+        const setRaw = attr('srcset', source);
+        if (setRaw) {
+          const parts = setRaw.split(',').map((v) => v.trim()).filter(Boolean);
+          if (parts.length) srcset = parts[parts.length - 1].split(/\s+/)[0];
+        }
+        // 优先懒加载真实地址；跳过 svg/gif 占位图，再看 srcset 最大图
+        let chosen = '';
+        if (lazy) chosen = lazy;
+        else if (src && !/^data:image\/(?:gif|svg\+xml)/i.test(src)) chosen = src;
+        else if (srcset) chosen = srcset;
+        else chosen = src;
+        if (chosen) urls.push(chosen);
+      }
     } catch (err) { /* 忽略 */ }
     if (!urls.length) {
       try {
-        const m = /<img[^>]+src=["']([^"']+)["']/i.exec(dt.getData('text/html') || '');
-        if (m) urls = [m[1]];
+        const uri = dt.getData('text/uri-list') || '';
+        urls = uri.split(/\r?\n/).map((v) => v.trim()).filter((v) => v && v.charAt(0) !== '#');
       } catch (err) { /* 忽略 */ }
+    }
+    if (!urls.length) {
+      const plain = (dt.getData('text/plain') || '').trim();
+      if (/^(https?:|data:|blob:)/i.test(plain)
+        || /\.(png|jpe?g|gif|webp|svg|avif|bmp)(\?|#|$)/i.test(plain)) {
+        urls = [plain];
+      }
     }
     if (!urls.length) { notify('请拖入图片文件'); return; }
     const res = await actions.addUrls(urls);
@@ -461,11 +758,11 @@ function Panel({ onCrop, cropOpen }) {
 
   useEffect(() => {
     const onKey = (e) => {
-      if (e.key === 'Escape' && !cropOpen) actions.close();
+      if (e.key === 'Escape' && !cropOpen && !dialogOpen) actions.close();
     };
     document.addEventListener('keydown', onKey, true);
     return () => document.removeEventListener('keydown', onKey, true);
-  }, [cropOpen]);
+  }, [cropOpen, dialogOpen]);
 
   const downloadSelected = async () => {
     if (downloading || !s.selectedCount) return;
@@ -538,36 +835,32 @@ function Panel({ onCrop, cropOpen }) {
           </header>
 
           <div className="relative z-10 flex shrink-0 items-center gap-1.5 border-b border-separator/10 px-3 py-2.5">
-            <button type="button" className="ii-tool" data-tip="重新扫描" aria-label="重新扫描"
-              onClick={actions.rescan}>
+            <ToolButton tip="重新扫描当前页面" onClick={actions.rescan}>
               <Icon name="refresh" size={16} />
-            </button>
-            <button type="button" className="ii-tool" data-tip="加载更多"
-              aria-label="加载更多" onClick={actions.loadMore}>
-              <Icon name="more" size={16} />
-            </button>
+            </ToolButton>
+            <ToolButton tip="向下滚动加载更多图片" onClick={actions.loadMore}>
+              <Icon name="loadMore" size={16} />
+            </ToolButton>
             <span className="flex-1" />
-            <button type="button" className={'ii-tool' + (s.allSelected ? ' is-active' : '')}
-              data-tip={s.allSelected ? '取消全选' : '全选'} aria-label={s.allSelected ? '取消全选' : '全选'}
+            <ToolButton tip={s.allSelected ? '取消全选' : '全选所有图片'} active={s.allSelected}
               disabled={!s.total} onClick={actions.selectAll}>
-              <Icon name="check" size={16} />
-            </button>
-            <button type="button" className="ii-tool" data-tip="清空列表" aria-label="清空列表"
-              disabled={!s.total} onClick={actions.clearAll}>
+              <Icon name="selectAll" size={16} />
+            </ToolButton>
+            <ToolButton tip="清空当前列表" disabled={!s.total} onClick={actions.clearAll}>
               <Icon name="trash" size={16} />
-            </button>
-            <button type="button" className="ii-tool" aria-label="下载选中图片"
+            </ToolButton>
+            <ToolButton tip={downloading ? '正在下载…' : '下载选中的图片'}
               disabled={!s.selectedCount || downloading || packing}
-              data-tip="下载选中图片"
               onClick={downloadSelected}>
               {downloading ? <span className="ii-spinner ii-spinner-dark" /> : <Icon name="download" size={16} />}
-            </button>
-            <button type="button" className="ii-tool ii-tool-primary" aria-label="打包下载所有图片"
-              disabled={packing || downloading}
-              data-tip="打包下载所有图片"
+            </ToolButton>
+            <ToolButton tip="打包下载全部图片（ZIP）" disabled={packing || downloading}
               onClick={downloadAll}>
-              {packing ? <span className="ii-spinner" /> : <Icon name="package" size={16} />}
-            </button>
+              {packing ? <span className="ii-spinner ii-spinner-dark" /> : <Icon name="package" size={16} />}
+            </ToolButton>
+            <ToolButton tip="上传到本地相册" accent disabled={!s.total} onClick={onSend}>
+              <Icon name="send" size={16} />
+            </ToolButton>
           </div>
 
           <main className="min-h-0 flex-1 overflow-hidden">
@@ -666,6 +959,43 @@ function GlobalTooltip() {
   );
 }
 
+// 全局 toast：上传完成等跨面板/弹窗的提示
+function createToastStore() {
+  let value = null;
+  let timer = null;
+  const listeners = new Set();
+  const emit = () => listeners.forEach((fn) => fn());
+  return {
+    subscribe(fn) { listeners.add(fn); return () => listeners.delete(fn); },
+    getSnapshot() { return value; },
+    show(text, duration) {
+      if (!text) return;
+      value = { text, id: Date.now() + Math.random() };
+      emit();
+      clearTimeout(timer);
+      timer = setTimeout(() => { value = null; emit(); }, duration || 2600);
+    }
+  };
+}
+const toast = globalThis.__IMG_INSPECTOR_TOAST__ || (globalThis.__IMG_INSPECTOR_TOAST__ = createToastStore());
+
+function GlobalToast() {
+  const t = useSyncExternalStore(toast.subscribe, toast.getSnapshot, toast.getSnapshot);
+  return (
+    <AnimatePresence>
+      {t ? (
+        <motion.div key={t.id} className="ii-toast ii-toast-global" style={{ x: '-50%' }}
+          initial={{ opacity: 0, y: 12, scale: 0.96 }}
+          animate={{ opacity: 1, y: 0, scale: 1 }}
+          exit={{ opacity: 0, y: 8, scale: 0.98 }}
+          transition={SHEET_SPRING}>
+          {t.text}
+        </motion.div>
+      ) : null}
+    </AnimatePresence>
+  );
+}
+
 // 面板显隐状态：Root 与 open/close 共用；放全局避免重复注入后状态错乱
 function createVisibility() {
   let value = false;
@@ -692,18 +1022,24 @@ const state = globalThis.__IMG_INSPECTOR_UI_STATE__ || (globalThis.__IMG_INSPECT
 function Root() {
   const open = useSyncExternalStore(visibility.subscribe, visibility.getSnapshot, visibility.getSnapshot);
   const [cropTarget, setCropTarget] = useState(null);
+  const [folderOpen, setFolderOpen] = useState(false);
 
-  // 面板关闭时一并关闭裁剪窗口
-  useEffect(() => { if (!open && cropTarget) setCropTarget(null); }, [open, cropTarget]);
+  // 面板关闭时一并关闭裁剪窗口与文件夹选择器
+  useEffect(() => {
+    if (open) return;
+    if (cropTarget) setCropTarget(null);
+    if (folderOpen) setFolderOpen(false);
+  }, [open, cropTarget, folderOpen]);
 
   useEffect(() => {
     const onKey = (e) => {
-      if (e.key !== 'Escape' || !cropTarget) return;
-      setCropTarget(null);
+      if (e.key !== 'Escape') return;
+      if (folderOpen) { setFolderOpen(false); return; }
+      if (cropTarget) setCropTarget(null);
     };
     document.addEventListener('keydown', onKey, true);
     return () => document.removeEventListener('keydown', onKey, true);
-  }, [cropTarget]);
+  }, [cropTarget, folderOpen]);
 
   // 事件委托：任意带 data-tip 的元素悬停/聚焦时，统一由全局浮层显示提示
   useEffect(() => {
@@ -739,7 +1075,10 @@ function Root() {
   return (
     <>
       <AnimatePresence>
-        {open ? <Panel key="panel" onCrop={setCropTarget} cropOpen={!!cropTarget} /> : null}
+        {open ? (
+          <Panel key="panel" onCrop={setCropTarget} cropOpen={!!cropTarget}
+            onSend={() => setFolderOpen(true)} dialogOpen={folderOpen} />
+        ) : null}
       </AnimatePresence>
       <AnimatePresence>
         {cropTarget ? (
@@ -747,7 +1086,14 @@ function Root() {
             onClose={() => setCropTarget(null)} />
         ) : null}
       </AnimatePresence>
+      <AnimatePresence>
+        {folderOpen ? (
+          <FolderPickerDialog key="folder" actions={controller().actions}
+            onClose={() => setFolderOpen(false)} />
+        ) : null}
+      </AnimatePresence>
       <GlobalTooltip />
+      <GlobalToast />
     </>
   );
 }

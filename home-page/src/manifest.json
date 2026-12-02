@@ -3,11 +3,23 @@
   "name": "文龙办公主页",
   "version": "1.0.51",
   "description": "简洁高效的 Edge 新标签页，支持桌面文件夹、收藏夹与壁纸管理。",
+  "icons": {
+    "16": "assets/icons/icon16.png",
+    "32": "assets/icons/icon32.png",
+    "48": "assets/icons/icon48.png",
+    "128": "assets/icons/icon128.png"
+  },
   "chrome_url_overrides": {
     "newtab": "index.html"
   },
   "action": {
-    "default_title": "打开文龙办公主页"
+    "default_title": "打开文龙办公主页",
+    "default_icon": {
+      "16": "assets/icons/icon16.png",
+      "32": "assets/icons/icon32.png",
+      "48": "assets/icons/icon48.png",
+      "128": "assets/icons/icon128.png"
+    }
   },
   "background": {
     "service_worker": "background.js"

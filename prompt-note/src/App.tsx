@@ -27,7 +27,7 @@ export default function App() {
           </div>
 
           <footer className="py-8 text-center text-[12px] text-[#86868B] border-t border-black/[0.04] mt-12">
-            Prompt Note — AI Prompt Tool
+            文龙提示词编辑器 — AI 提示词工具
           </footer>
 
           <Toaster

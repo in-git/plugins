@@ -5,6 +5,7 @@ import { ContextMenu } from './components/ContextMenu';
 import { DesktopGrid } from './components/DesktopGrid';
 import { HomePageController } from './useHomePageController';
 import { ModalHost } from './ModalHost';
+import brandIcon from '../../../assets/home.svg';
 
 interface DesktopViewProps {
   controller: HomePageController;
@@ -58,13 +59,16 @@ export const DesktopView: React.FC<DesktopViewProps> = ({ controller }) => {
       </div>
 
       <header className="relative z-10 flex items-center justify-between px-8 pt-4 pb-1 shrink-0">
-        <span
-          className={`text-sm font-semibold tracking-tight whitespace-nowrap shrink-0 select-none ${
-            isLightSurface ? 'text-slate-800' : 'text-white/90'
-          }`}
-        >
-          文龙办公主页
-        </span>
+        <div className="flex items-center gap-2 shrink-0 select-none">
+          <img src={brandIcon} alt="文龙办公主页 Logo" className="w-5 h-5" />
+          <span
+            className={`text-sm font-semibold tracking-tight whitespace-nowrap ${
+              isLightSurface ? 'text-slate-800' : 'text-white/90'
+            }`}
+          >
+            文龙办公主页
+          </span>
+        </div>
       </header>
 
       <main className="relative flex-1 flex flex-col items-center justify-start pt-[4vh] min-h-0 px-6 pb-10 overflow-y-auto desk-scroll">

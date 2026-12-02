@@ -20,6 +20,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@/components/ui';
+import brandIcon from '../../../../assets/home.svg';
 
 interface SettingsModalProps {
   settings: AppSettings;
@@ -461,7 +462,10 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
             {activeTab === 'about' && (
               <div className="space-y-5">
                 <div className="p-4 rounded-2xl border border-slate-200 dark:border-[var(--app-dark-border)] bg-slate-50/70 dark:bg-[var(--app-dark-surface-soft)] space-y-2">
-                  <div className="text-sm font-medium">文龙办公主页</div>
+                  <div className="flex items-center gap-2">
+                    <img src={brandIcon} alt="文龙办公主页 Logo" className="w-6 h-6" />
+                    <div className="text-sm font-medium">文龙办公主页</div>
+                  </div>
                   <p className="text-xs leading-5 text-slate-500 dark:text-[var(--app-dark-muted)]">
                     简洁高效的 Edge 新标签页，支持桌面文件夹、收藏夹与壁纸管理。
                   </p>

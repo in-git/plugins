@@ -1,5 +1,5 @@
 (function () {
-  const VERSION = '1.0.57';
+  const VERSION = '1.0.63';
 
   // 纯逻辑层：扫描、布局、下载、状态管理。
   // DOM 渲染完全交给 React（src/ui.jsx → ui.js）。
@@ -159,6 +159,8 @@
   let title = '';
   let status = '准备就绪';
   let statusKind = '';
+  // 上次选择的本地相册目录 { id, name }
+  let localTarget = null;
   function dataUrlToBlob(dataUrl) {
     const comma = dataUrl.indexOf(',');
     if (comma < 0) throw new Error('裁剪数据无效');
@@ -199,6 +201,7 @@
       selectedCount: chosen,
       allSelected: images.length > 0 && chosen === images.length,
       status, statusKind,
+      localTarget,
       layout, visible, canvasHeight,
       selected
     };
@@ -556,6 +559,47 @@
     }
   }
 
+  // 上传到本地相册：由后台逐张提交，并回报进度
+  async function requestSendToLocal(parentId, parentName, scope) {
+    if (busy) { setStatus('已有任务进行中，请稍候'); return { ok: 0, fail: 0, error: 'busy' }; }
+    const list = scope === 'all' || !selected.size
+      ? images.slice()
+      : images.filter((img) => selected.has(img.url));
+    if (!list.length) { setStatus('没有可上传的图片', 'error'); return { ok: 0, fail: 0, error: 'empty' }; }
+
+    const targetId = String(parentId || 'root');
+    const targetName = String(parentName || '根目录');
+    busy = true;
+    localTarget = { id: targetId, name: targetName };
+    setStatus('正在上传 1/' + list.length + ' 张到「' + targetName + '」…');
+    let result;
+    try {
+      result = await chrome.runtime.sendMessage({
+        type: 'UPLOAD_FILES',
+        parentId: targetId,
+        items: list.map((img) => ({ url: img.url, width: img.width, height: img.height, name: img.name || '' }))
+      });
+    } catch (err) {
+      result = { ok: 0, fail: list.length, error: (err && err.message) ? err.message : String(err) };
+    } finally {
+      busy = false;
+    }
+
+    if (!result) {
+      setStatus('上传失败：后台未响应，请在扩展页重新加载插件', 'error');
+      return { ok: 0, fail: list.length, error: 'no-response' };
+    }
+    if (result.ok) {
+      setStatus('已上传 ' + result.ok + ' 张到「' + targetName + '」'
+        + (result.fail ? '，' + result.fail + ' 张失败' : ''), result.fail ? 'error' : 'success');
+      if (!result.fail) clearSelection();
+      else notify();
+    } else {
+      setStatus('上传失败：' + (result.error || '请检查本地相册服务是否已启动'), 'error');
+    }
+    return result;
+  }
+
   function blobToDataUrl(blob) {
     return new Promise((resolve, reject) => {
       const reader = new FileReader();
@@ -623,6 +667,11 @@
       if (item) return requestDownload([item.img], false);
       return Promise.resolve();
     },
+    // 本地相册：读取目录树、上传选中/全部图片
+    fetchFolders: () => chrome.runtime.sendMessage({ type: 'FETCH_FOLDER_TREE' }),
+    sendToLocal: (opts) => requestSendToLocal(
+      opts && opts.parentId, opts && opts.parentName, opts && opts.scope
+    ),
     // 裁剪：先在后台抓取图片字节（绕过防盗链/CORS），再交给裁剪器
     fetchImage: (url) => chrome.runtime.sendMessage({ type: 'FETCH_IMAGE', url }),
     // 裁剪结果不直接下载，而是作为新图片加入下载队列
@@ -678,17 +727,27 @@
       return { ok: 1, added };
     },
     // 从其他页面拖入的图片链接：直接加入下载队列
-    addUrls: (urls) => {
+    // 若拿到的是网页地址（如拖拽 Dribbble 卡片），先尝试解析页面封面图
+    addUrls: async (urls) => {
       const added = [];
-      Array.from(urls || []).forEach((u) => {
+      const list = Array.from(urls || []);
+      for (const u of list) {
         const full = abs(u);
-        if (!full) return;
-        if (images.some((item) => item.url === full)) { selected.add(full); return; }
-        const img = { url: full, source: 'drop', width: 0, height: 0, order: images.length };
+        if (!full) continue;
+        let target = full;
+        if (!/^data:image\//i.test(full) && !/^blob:/i.test(full)
+          && !/\.(png|jpe?g|gif|webp|svg|avif|bmp|ico)(\?|#|$)/i.test(full)) {
+          try {
+            const resolved = await chrome.runtime.sendMessage({ type: 'RESOLVE_IMAGE_URL', url: full });
+            if (resolved && resolved.url) target = resolved.url;
+          } catch (err) { /* 解析失败则保留原始链接 */ }
+        }
+        if (images.some((item) => item.url === target)) { selected.add(target); continue; }
+        const img = { url: target, source: 'drop', width: 0, height: 0, order: images.length };
         images.push(img);
-        selected.add(full);
+        selected.add(target);
         added.push(img);
-      });
+      }
       if (added.length) {
         refreshList();
         probeMissingSizes(added).catch(() => {});
@@ -792,6 +851,11 @@
     if (msg.type === 'SAVE_IMAGE_DATA') {
       try { sendResponse(saveDataUrl(msg.dataUrl, msg.filename)); }
       catch (e) { sendResponse({ ok: 0, error: String((e && e.message) || e) }); }
+      return false;
+    }
+    if (msg.type === 'UPLOAD_PROGRESS') {
+      setStatus('正在上传 ' + msg.done + '/' + msg.total + ' 张到本地相册…'
+        + (msg.fail ? '（' + msg.fail + ' 张失败）' : ''));
       return false;
     }
     if (msg.type === 'OPEN') {
