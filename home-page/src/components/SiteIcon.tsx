@@ -10,17 +10,26 @@ interface SiteIconProps {
 }
 
 const SIZE_CLASSES: Record<NonNullable<SiteIconProps['size']>, string> = {
-  xs: 'w-5 h-5 rounded-md text-[10px]',
-  sm: 'w-8 h-8 rounded-lg text-xs',
-  md: 'w-12 h-12 rounded-2xl text-base',
-  lg: 'w-14 h-14 rounded-2xl text-lg',
+  xs: 'w-5 h-5 rounded-md',
+  sm: 'w-8 h-8 rounded-lg',
+  md: 'w-[90%] h-[90%] rounded-2xl',
+  lg: 'w-14 h-14 rounded-2xl',
 };
 
+// 回退首字母按容器宽度等比缩放，避免磁贴尺寸变化时文字比例失衡。
+const INITIAL_TEXT_CLASSES: Record<NonNullable<SiteIconProps['size']>, string> = {
+  xs: 'text-[50cqw]',
+  sm: 'text-[38cqw]',
+  md: 'text-[33cqw]',
+  lg: 'text-[32cqw]',
+};
+
+// favicon 同样使用百分比，随图标容器等比缩放。
 const IMG_SIZE_CLASSES: Record<NonNullable<SiteIconProps['size']>, string> = {
-  xs: 'w-3.5 h-3.5',
-  sm: 'w-5 h-5',
-  md: 'w-7 h-7',
-  lg: 'w-8 h-8',
+  xs: 'w-[70%] h-[70%]',
+  sm: 'w-[62%] h-[62%]',
+  md: 'w-[58%] h-[58%]',
+  lg: 'w-[57%] h-[57%]',
 };
 
 export const SiteIcon: React.FC<SiteIconProps> = ({
@@ -62,11 +71,13 @@ export const SiteIcon: React.FC<SiteIconProps> = ({
 
   return (
     <div
-      className={`relative flex items-center justify-center shrink-0 overflow-hidden select-none ${SIZE_CLASSES[size]} ${className}`}
+      className={`@container relative flex items-center justify-center shrink-0 overflow-hidden select-none ${SIZE_CLASSES[size]} ${className}`}
       style={{ backgroundColor: imgLoaded && !imgFailed ? 'rgba(255, 255, 255, 0.94)' : bg }}
     >
       {!imgLoaded || imgFailed ? (
-        <span className="font-semibold text-white tracking-tight leading-none">{initial}</span>
+        <span className={`font-semibold text-white tracking-tight leading-none ${INITIAL_TEXT_CLASSES[size]}`}>
+          {initial}
+        </span>
       ) : null}
 
       {faviconUrl && !imgFailed && (
@@ -86,7 +97,7 @@ export const SiteIcon: React.FC<SiteIconProps> = ({
             }
           }}
           onError={tryNextFavicon}
-          className={`${IMG_SIZE_CLASSES[size]} object-contain transition-opacity duration-150 ${
+          className={`${IMG_SIZE_CLASSES[size]} rounded-[6px] object-contain transition-opacity duration-150 ${
             imgLoaded ? 'opacity-100' : 'opacity-0 absolute'
           }`}
         />

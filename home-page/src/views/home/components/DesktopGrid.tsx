@@ -2,20 +2,18 @@ import React, { useEffect, useRef, useState } from 'react';
 import { motion } from 'motion/react';
 import {
   Bookmark,
-  Folder,
-  MoreHorizontal,
+  Image as ImageIcon,
   SlidersHorizontal,
   Wrench,
 } from 'lucide-react';
 import {
   DesktopItem,
-  FolderItem,
   GridDensity,
   SystemActionItem,
   SystemActionKind,
   WebSiteItem,
 } from '../../../types';
-import { SiteIcon } from '../../../components/SiteIcon';
+import { DesktopTile, FolderTilePreview } from '../../../components/DesktopTile';
 import { normalizeUrl } from '../../../utils/url';
 
 interface DesktopGridProps {
@@ -55,6 +53,10 @@ const ACTION_VISUALS: Record<
   toolbox: {
     Icon: Wrench,
     bgClass: 'bg-teal-600 text-white',
+  },
+  wallpaper: {
+    Icon: ImageIcon,
+    bgClass: 'bg-indigo-600 text-white',
   },
   settings: {
     Icon: SlidersHorizontal,
@@ -223,54 +225,13 @@ export const DesktopGrid: React.FC<DesktopGridProps> = ({
     }
   };
 
-  const labelTextClass = isLightSurface
-    ? 'text-slate-800'
-    : 'text-white/95 drop-shadow-[0_1px_6px_rgba(0,0,0,0.6)]';
-
-  const cardSurfaceClass = isLightSurface
-    ? 'bg-white/75 border-slate-900/10 hover:bg-white/95 shadow-sm shadow-slate-900/5'
-    : 'border-white/15  shadow-lg shadow-black/20';
-
-  const renderFolderPreview = (folder: FolderItem) => {
-    const previewItems = folder.items.slice(0, 4);
-    return (
-      <div className="w-[90%] h-[90%] rounded-2xl p-1.5 grid grid-cols-2 grid-rows-2 gap-1 bg-white/12 border border-white/15 backdrop-blur-md">
-        {previewItems.length === 0 ? (
-          <div className="col-span-2 row-span-2 flex items-center justify-center text-[11px] opacity-45">
-            空
-          </div>
-        ) : (
-          previewItems.map((sub) =>
-            sub.type === 'folder' ? (
-              <div
-                key={sub.id}
-                className="w-full h-full rounded-[5px] bg-blue-500/25 flex items-center justify-center text-blue-300"
-              >
-                <Folder className="w-3 h-3" />
-              </div>
-            ) : (
-              <SiteIcon
-                key={sub.id}
-                title={sub.title}
-                url={sub.url}
-                accentColor={sub.accentColor}
-                size="xs"
-                className="w-full h-full rounded-[5px]"
-              />
-            )
-          )
-        )}
-      </div>
-    );
-  };
-
   const renderActionIcon = (item: SystemActionItem) => {
     const { Icon, bgClass } = ACTION_VISUALS[item.action];
     return (
       <div
         className={`w-[90%] h-[90%]  rounded-2xl flex items-center justify-center shadow-sm ${bgClass}`}
       >
-        <Icon className="w-6 h-6 stroke-[1.9]" />
+        <Icon className="w-[42%] h-[42%] stroke-[1.9]" />
       </div>
     );
   };
@@ -300,89 +261,37 @@ export const DesktopGrid: React.FC<DesktopGridProps> = ({
                 e.stopPropagation();
                 onContextMenuItem(e, item);
               }}
-              className={`group relative flex flex-col items-center w-24 select-none transition-opacity duration-150 ${
+              className={`relative transition-opacity duration-150 ${
                 isDragging ? 'cursor-grabbing opacity-35 scale-95' : 'cursor-pointer opacity-100'
               }`}
             >
-              {/* Reorder insertion indicator */}
-              {isTarget && dropTarget?.mode === 'before' && (
-                <div className="absolute -left-2.5 top-2 bottom-7 w-1 rounded-full bg-blue-500 shadow-[0_0_8px_rgba(59,130,246,0.75)] pointer-events-none z-20" />
-              )}
-              {isTarget && dropTarget?.mode === 'after' && (
-                <div className="absolute -right-2.5 top-2 bottom-7 w-1 rounded-full bg-blue-500 shadow-[0_0_8px_rgba(59,130,246,0.75)] pointer-events-none z-20" />
-              )}
-
-              {/* Tile Icon Container */}
-              <div className="relative">
-                <button
-                  type="button"
-                  onClick={() => handleItemClick(item)}
-                  className={`relative flex items-center justify-center w-[72px] h-[72px] rounded-[20px] border backdrop-blur-xl cursor-pointer transition-all duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 ${cardSurfaceClass} ${
-                    isInsideTarget
-                      ? 'ring-2 ring-blue-500 scale-105 bg-blue-500/20 border-blue-400'
-                      : 'group-hover:-translate-y-0.5'
-                  }`}
-                >
-                  {item.type === 'folder' ? (
-                    renderFolderPreview(item)
-                  ) : item.type === 'action' ? (
-                    renderActionIcon(item)
-                  ) : (
-                    <SiteIcon
-                      title={item.title}
-                      url={item.url}
-                      accentColor={item.accentColor}
-                      size="md"
-                    />
-                  )}
-
-                  {isInsideTarget && (
-                    <span className="absolute -bottom-2 px-1.5 py-0.5 rounded bg-blue-600 text-white text-[10px] font-medium whitespace-nowrap shadow">
-                      移入文件夹
-                    </span>
-                  )}
-                </button>
-
-                {/* Quick Overflow Menu Trigger for websites & folders */}
-                {item.type !== 'action' && (
-                  <button
-                    type="button"
-                    data-no-drag
-                    onClick={(e) => {
-                      e.stopPropagation();
-                      onMoreClickItem(e, item);
-                    }}
-                    title="更多操作"
-                    className={`absolute -top-1.5 -right-1.5 w-6 h-6 rounded-full flex items-center justify-center opacity-0 group-hover:opacity-100 focus-visible:opacity-100 transition-opacity duration-150 border shadow-sm ${
-                      isLightSurface
-                        ? 'bg-white border-slate-200 text-slate-600 hover:text-slate-900'
-                        : 'bg-slate-800/90 border-white/15 text-slate-200 hover:bg-slate-700'
-                    }`}
-                  >
-                    <MoreHorizontal className="w-3.5 h-3.5" />
-                  </button>
-                )}
-              </div>
-
-              {/* Title + subtle count for folders */}
-              <button
-                type="button"
-                onClick={() => handleItemClick(item)}
-                className={`mt-2 w-full px-1 text-center text-xs font-medium leading-snug truncate cursor-pointer ${labelTextClass}`}
-                title={item.type === 'site' ? `${item.title} — ${item.url}` : itemLabel}
-              >
-                {itemLabel}
-              </button>
-
-              {item.type === 'folder' && (
-                <span
-                  className={`text-[10px] tabular-nums leading-tight mt-0.5 ${
-                    isLightSurface ? 'text-slate-500' : 'text-white/55'
-                  }`}
-                >
-                  {item.items.length} 项
-                </span>
-              )}
+              <DesktopTile
+                title={itemLabel}
+                count={item.type === 'folder' ? item.items.length : undefined}
+                isLightSurface={isLightSurface}
+                isInsideTarget={isInsideTarget}
+                onOpen={() => handleItemClick(item)}
+                tooltip={item.type === 'site' ? `${item.title} — ${item.url}` : itemLabel}
+                onMore={item.type !== 'action' ? (e) => onMoreClickItem(e, item) : undefined}
+                icon={
+                  item.type === 'folder'
+                    ? <FolderTilePreview folder={item} />
+                    : item.type === 'action'
+                      ? renderActionIcon(item)
+                      : undefined
+                }
+                site={item.type === 'site' ? item : undefined}
+                indicators={
+                  <>
+                    {isTarget && dropTarget?.mode === 'before' && (
+                      <div className="absolute -left-2.5 top-2 bottom-7 w-1 rounded-full bg-blue-500 shadow-[0_0_8px_rgba(59,130,246,0.75)] pointer-events-none z-20" />
+                    )}
+                    {isTarget && dropTarget?.mode === 'after' && (
+                      <div className="absolute -right-2.5 top-2 bottom-7 w-1 rounded-full bg-blue-500 shadow-[0_0_8px_rgba(59,130,246,0.75)] pointer-events-none z-20" />
+                    )}
+                  </>
+                }
+              />
             </motion.div>
           );
         })}

@@ -8,7 +8,7 @@ import { HintTooltip } from './ui/tooltip';
 export type AppModalSize = 'xs' | 'sm' | 'md' | 'lg' | 'xl' | 'cover' | 'full';
 
 export const APP_MODAL_DIALOG_CLASS =
-  'w-full max-w-[76vh] h-[896px] max-h-[90vh] flex flex-col rounded-3xl border border-slate-200/80 dark:border-[var(--app-dark-border)] bg-white/95 dark:bg-[var(--app-dark-surface-strong)] backdrop-blur-2xl shadow-2xl overflow-hidden text-slate-900 dark:text-[var(--app-dark-text)]';
+  'w-full max-h-[90vh] flex flex-col rounded-3xl border border-slate-200/80 dark:border-[var(--app-dark-border)] bg-white/95 dark:bg-[var(--app-dark-surface-strong)] backdrop-blur-2xl shadow-2xl overflow-hidden text-slate-900 dark:text-[var(--app-dark-text)]';
 
 const SIZE_CLASS: Record<AppModalSize, string> = {
   xs: 'sm:max-w-[360px]',
@@ -76,7 +76,7 @@ export const AppModal: React.FC<AppModalProps> = ({
 
         <div
           className={cn(
-            'flex items-center justify-between gap-3 px-6 py-4 border-b border-slate-200/80 dark:border-[var(--app-dark-border)] shrink-0',
+            'flex items-center justify-between gap-3 px-6 py-4 border-b border-slate-200/80 dark:border-[var(--app-dark-border)] shrink-0 bg-slate-50/90 dark:bg-slate-950/50',
             headerClassName
           )}
         >

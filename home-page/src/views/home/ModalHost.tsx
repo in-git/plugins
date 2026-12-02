@@ -6,6 +6,7 @@ import { FolderModal } from './components/FolderModal';
 import { SettingsModal } from './components/SettingsModal';
 import { SiteEditModal } from './components/SiteEditModal';
 import { ToolboxModal } from './components/ToolboxModal';
+import { WallpaperModal } from './components/WallpaperModal';
 import { HomePageController } from './useHomePageController';
 
 interface ModalHostProps {
@@ -25,10 +26,12 @@ export const ModalHost: React.FC<ModalHostProps> = ({ controller }) => {
     favoritesState,
     trashEntries,
     toolboxModalOpen,
+    wallpaperModalOpen,
     folderCreateOpen,
     settingsState,
     siteModalState,
     allFolderOptions,
+    isLightSurface,
   } = controller;
 
   return (
@@ -39,13 +42,13 @@ export const ModalHost: React.FC<ModalHostProps> = ({ controller }) => {
           folder={activeFolder}
           breadcrumbs={activeBreadcrumbs}
           openInNewTab={settings.openInNewTab}
+          isLightSurface={isLightSurface}
           onClose={actions.closeFolder}
           onSelectFolder={actions.openFolder}
           onRenameFolder={actions.handleRenameFolder}
           onReorderInFolder={actions.handleReorderInFolder}
           onMoveItemIntoFolder={actions.handleMoveItemToFolder}
           onMoveItemOutToDesktop={actions.handleMoveItemOutToDesktop}
-          onEditSite={actions.openSiteEditor}
           onDeleteItemInFolder={actions.handleDeleteItemInFolder}
         />
       )}
@@ -55,6 +58,7 @@ export const ModalHost: React.FC<ModalHostProps> = ({ controller }) => {
           key="favorites-modal"
           bookmarks={bookmarks}
           trashEntries={trashEntries}
+          isLightSurface={isLightSurface}
           openInNewTab={settings.openInNewTab}
           bookmarksLoading={bookmarksLoading}
           bookmarksError={bookmarksError}
@@ -73,6 +77,15 @@ export const ModalHost: React.FC<ModalHostProps> = ({ controller }) => {
         isOpen={toolboxModalOpen}
         onClose={actions.closeToolbox}
       />
+
+      {wallpaperModalOpen && (
+        <WallpaperModal
+          key="wallpaper-modal"
+          settings={settings}
+          onUpdateSettings={actions.handleUpdateSettings}
+          onClose={actions.closeWallpaper}
+        />
+      )}
 
       <FolderCreateModal
         key="folder-create-modal"

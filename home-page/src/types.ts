@@ -1,4 +1,4 @@
-export type SystemActionKind = 'favorites' | 'toolbox' | 'settings';
+export type SystemActionKind = 'favorites' | 'toolbox' | 'settings' | 'wallpaper';
 
 export interface WebSiteItem {
   id: string;
@@ -62,5 +62,6 @@ export interface AppSettings {
   searchEngine: SearchEngineId;
   openInNewTab: boolean;
   gridDensity: GridDensity;
+  tileSize: number;
   surfaceTheme: 'auto' | 'dark' | 'light';
 }

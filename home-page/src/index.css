@@ -4,6 +4,7 @@
 @layer base {
   :root {
     color-scheme: light;
+    --tile-size: 72px;
     font-family: "Plus Jakarta Sans", "Noto Sans SC", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
     -webkit-font-smoothing: antialiased;
     -moz-osx-font-smoothing: grayscale;

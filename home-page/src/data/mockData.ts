@@ -93,6 +93,7 @@ export const DEFAULT_SETTINGS: AppSettings = {
   searchEngine: 'bing',
   openInNewTab: true,
   gridDensity: 'comfortable',
+  tileSize: 72,
   surfaceTheme: 'auto',
 };
 
@@ -110,6 +111,13 @@ export const DEFAULT_SYSTEM_ACTIONS: SystemActionItem[] = [
     action: 'toolbox',
     title: '文龙工具箱',
     createdAt: 1700000000250,
+  },
+  {
+    id: 'action-wallpaper',
+    type: 'action',
+    action: 'wallpaper',
+    title: '壁纸',
+    createdAt: 1700000000400,
   },
   {
     id: 'action-settings',

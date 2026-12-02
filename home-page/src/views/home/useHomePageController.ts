@@ -38,7 +38,7 @@ import {
 } from '../../utils/desktopTree';
 import { createId, getDeterministicColor, normalizeUrl } from '../../utils/url';
 
-export type SettingsTab = 'wallpaper' | 'behavior' | 'about' | 'data';
+export type SettingsTab = 'behavior' | 'about' | 'data';
 
 const STORAGE_KEYS = {
   items: 'wenlong_home_items_v2',
@@ -47,7 +47,7 @@ const STORAGE_KEYS = {
 
 const LEGACY_STORAGE_KEYS = ['wenlong_home_items_v1', 'wenlong_home_bookmarks_v1'];
 
-const REMOVED_ACTION_KINDS = new Set<string>(['new-site', 'new-folder', 'wallpaper']);
+const REMOVED_ACTION_KINDS = new Set<string>(['new-site', 'new-folder']);
 
 function filterRemovedActions(items: DesktopItem[]): DesktopItem[] {
   return items.filter(
@@ -111,6 +111,7 @@ export function useHomePageController() {
   const [bookmarksLoading, setBookmarksLoading] = useState(true);
   const [bookmarksError, setBookmarksError] = useState<string | null>(null);
   const [customWallpaperBroken, setCustomWallpaperBroken] = useState(false);
+  const [customWallpaperLuminance, setCustomWallpaperLuminance] = useState<number | null>(null);
   const [trashEntries, setTrashEntries] = useState<TrashBookmarkEntry[]>(() =>
     getBookmarkTrashEntries()
   );
@@ -121,6 +122,7 @@ export function useHomePageController() {
     targetFolderId: string | null;
   }>({ open: false, targetFolderId: null });
   const [toolboxModalOpen, setToolboxModalOpen] = useState(false);
+  const [wallpaperModalOpen, setWallpaperModalOpen] = useState(false);
   const [folderCreateOpen, setFolderCreateOpen] = useState(false);
   const [settingsState, setSettingsState] = useState<{
     open: boolean;
@@ -208,18 +210,86 @@ export function useHomePageController() {
     [settings.wallpaperId]
   );
 
+  // 自定义壁纸无法从预设元数据判断明暗，需采样真实图片亮度来自动选择深浅色表面。
+  useEffect(() => {
+    const url = settings.wallpaperId === 'custom' ? settings.customWallpaperUrl : '';
+    if (!url || customWallpaperBroken) {
+      setCustomWallpaperLuminance(null);
+      return;
+    }
+
+    let cancelled = false;
+    const img = new Image();
+    img.decoding = 'async';
+    img.onload = () => {
+      if (cancelled) return;
+      try {
+        const size = 32;
+        const canvas = document.createElement('canvas');
+        canvas.width = size;
+        canvas.height = size;
+        const ctx = canvas.getContext('2d', { willReadFrequently: true });
+        if (!ctx) return;
+        ctx.drawImage(img, 0, 0, size, size);
+        const { data } = ctx.getImageData(0, 0, size, size);
+        let total = 0;
+        for (let i = 0; i < data.length; i += 4) {
+          total +=
+            0.2126 * (data[i] / 255) +
+            0.7152 * (data[i + 1] / 255) +
+            0.0722 * (data[i + 2] / 255);
+        }
+        if (!cancelled) {
+          setCustomWallpaperLuminance(total / (data.length / 4));
+        }
+      } catch {
+        // 跨域图片会污染画布，无法读取像素，回退到遮罩浓度判断。
+        if (!cancelled) setCustomWallpaperLuminance(null);
+      }
+    };
+    img.onerror = () => {
+      if (!cancelled) setCustomWallpaperLuminance(null);
+    };
+    img.src = url;
+
+    return () => {
+      cancelled = true;
+    };
+  }, [settings.wallpaperId, settings.customWallpaperUrl, customWallpaperBroken]);
+
+  const usesCustomWallpaper =
+    settings.wallpaperId === 'custom' &&
+    Boolean(settings.customWallpaperUrl) &&
+    !customWallpaperBroken;
+
   const isLightSurface = useMemo(() => {
     if (settings.surfaceTheme === 'light') return true;
     if (settings.surfaceTheme === 'dark') return false;
-    if (settings.wallpaperId === 'custom') {
-      return settings.wallpaperDim < 20;
+    if (usesCustomWallpaper) {
+      if (customWallpaperLuminance !== null) {
+        // 图片亮度叠加暗角遮罩后的等效亮度，决定表面使用深色还是浅色。
+        return customWallpaperLuminance * (1 - settings.wallpaperDim / 100) >= 0.45;
+      }
+      return settings.wallpaperDim < 40;
     }
     return activeBuiltInWallpaper.recommendedTheme === 'light' && settings.wallpaperDim < 35;
-  }, [settings.surfaceTheme, settings.wallpaperId, settings.wallpaperDim, activeBuiltInWallpaper]);
+  }, [
+    settings.surfaceTheme,
+    settings.wallpaperDim,
+    usesCustomWallpaper,
+    customWallpaperLuminance,
+    activeBuiltInWallpaper,
+  ]);
 
   useEffect(() => {
     document.documentElement.classList.toggle('dark', !isLightSurface);
   }, [isLightSurface]);
+
+  useEffect(() => {
+    const raw = Number(settings.tileSize);
+    const tileSize = Number.isFinite(raw) ? Math.min(84, Math.max(56, raw)) : 72;
+    document.documentElement.style.setProperty('--tile-size', `${tileSize}px`);
+  }, [settings.tileSize]);
 
   useEffect(() => {
     setCustomWallpaperBroken(false);
@@ -252,6 +322,9 @@ export function useHomePageController() {
         break;
       case 'settings':
         setSettingsState({ open: true, tab: 'behavior' });
+        break;
+      case 'wallpaper':
+        setWallpaperModalOpen(true);
         break;
     }
   }, []);
@@ -611,6 +684,9 @@ export function useHomePageController() {
   const openToolbox = useCallback(() => setToolboxModalOpen(true), []);
   const closeToolbox = useCallback(() => setToolboxModalOpen(false), []);
 
+  const openWallpaper = useCallback(() => setWallpaperModalOpen(true), []);
+  const closeWallpaper = useCallback(() => setWallpaperModalOpen(false), []);
+
   const openCreateFolder = useCallback(() => setFolderCreateOpen(true), []);
   const closeCreateFolder = useCallback(() => setFolderCreateOpen(false), []);
 
@@ -652,6 +728,7 @@ export function useHomePageController() {
     favoritesState,
     trashEntries,
     toolboxModalOpen,
+    wallpaperModalOpen,
     folderCreateOpen,
     settingsState,
     siteModalState,
@@ -688,6 +765,8 @@ export function useHomePageController() {
       closeFavorites,
       openToolbox,
       closeToolbox,
+      openWallpaper,
+      closeWallpaper,
       openCreateFolder,
       closeCreateFolder,
       openSettings,

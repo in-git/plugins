@@ -21,11 +21,13 @@ import { BookmarkEntry, FolderItem, WebSiteItem } from '../../../types';
 import { TrashBookmarkEntry } from '../../../services/browserBookmarks';
 import { createId, extractDomain, getDeterministicColor, normalizeUrl } from '../../../utils/url';
 import { SiteIcon } from '../../../components/SiteIcon';
-import { ItemTileActionButton, ItemTileCard } from '../../../components/ItemTileCard';
+import { ItemTileActionButton } from '../../../components/ItemTileCard';
+import { DesktopTile } from '../../../components/DesktopTile';
 
 interface FavoritesModalProps {
   bookmarks: BookmarkEntry[];
   trashEntries: TrashBookmarkEntry[];
+  isLightSurface: boolean;
   openInNewTab: boolean;
   bookmarksLoading: boolean;
   bookmarksError: string | null;
@@ -164,6 +166,7 @@ function countTreeNodes(nodes: BookmarkTreeNode[]): number {
 export const FavoritesModal: React.FC<FavoritesModalProps> = ({
   bookmarks,
   trashEntries,
+  isLightSurface,
   openInNewTab,
   bookmarksLoading,
   bookmarksError,
@@ -378,7 +381,6 @@ export const FavoritesModal: React.FC<FavoritesModalProps> = ({
               <button
                 type="button"
                 aria-label="添加到桌面"
-                title="添加到桌面"
                 onClick={(e) => {
                   e.stopPropagation();
                   onAddFolderToDesktop(buildDesktopFolder(node));
@@ -496,40 +498,45 @@ export const FavoritesModal: React.FC<FavoritesModalProps> = ({
     ));
 
   const renderBookmarkGrid = () => (
-    <div className="grid grid-cols-5 gap-5 py-4">
+    <div className="grid grid-cols-[repeat(auto-fill,minmax(96px,1fr))] gap-x-8 gap-y-10 justify-items-center py-4">
       {filteredBookmarks.map((bm) => (
-        <ItemTileCard
+        <div
           key={bm.id}
           draggable
-          title={bm.title}
-          subtitle={extractDomain(bm.url)}
-          tooltip="点击打开链接，拖拽到弹窗外即可添加到桌面"
-          icon={<SiteIcon title={bm.title} url={bm.url} size="md" />}
-          onClick={() => handleBookmarkClick(bm.url)}
-          onOpen={() => handleBookmarkClick(bm.url)}
           onDragStart={(e) => handleBookmarkDragStart(e, bm)}
           onDragEnd={() => {
             dragEndAtRef.current = Date.now();
             setDraggingBookmark(false);
           }}
-          actions={
-            <>
-              <ItemTileActionButton
-                label="添加到桌面"
-                onClick={() => onAddToDesktop(bm, null)}
-              >
-                <FolderInput className="w-4 h-4" />
-              </ItemTileActionButton>
-              <ItemTileActionButton
-                label="移入回收站"
-                tone="danger"
-                onClick={() => setBookmarkToDelete(bm)}
-              >
-                <Trash2 className="w-4 h-4" />
-              </ItemTileActionButton>
-            </>
-          }
-        />
+        >
+          <DesktopTile
+            title={bm.title}
+            isLightSurface={isLightSurface}
+            tooltip={`${bm.title} — ${bm.url}`}
+            dragCursor
+            onOpen={() => handleBookmarkClick(bm.url)}
+            site={{ title: bm.title, url: bm.url }}
+            actions={
+              <>
+                <ItemTileActionButton
+                  className="h-6 w-6"
+                  label="添加到桌面"
+                  onClick={() => onAddToDesktop(bm, null)}
+                >
+                  <FolderInput className="w-3.5 h-3.5" />
+                </ItemTileActionButton>
+                <ItemTileActionButton
+                  className="h-6 w-6"
+                  label="移入回收站"
+                  tone="danger"
+                  onClick={() => setBookmarkToDelete(bm)}
+                >
+                  <Trash2 className="w-3.5 h-3.5" />
+                </ItemTileActionButton>
+              </>
+            }
+          />
+        </div>
       ))}
     </div>
   );
@@ -561,15 +568,15 @@ export const FavoritesModal: React.FC<FavoritesModalProps> = ({
       )}
       <motion.div
         initial={{ opacity: 0, scale: 0.96, y: 10 }}
-        animate={{ opacity: 1, scale: 1, y: 0 }}
+        animate={{ opacity: draggingBookmark ? 0.1 : 1, scale: 1, y: 0 }}
         exit={{ opacity: 0, scale: 0.96, y: 6 }}
         transition={{ duration: 0.18, ease: [0.16, 1, 0.3, 1] }}
         onClick={(e) => e.stopPropagation()}
         onDragOver={(e) => e.stopPropagation()}
         onDrop={(e) => e.stopPropagation()}
-        className="w-full max-w-[1180px] h-[896px] max-h-[90vh] flex flex-col rounded-3xl border border-slate-200/80 dark:border-[var(--app-dark-border)] bg-white/95 dark:bg-[var(--app-dark-surface-strong)] backdrop-blur-2xl shadow-2xl overflow-hidden text-slate-900 dark:text-[var(--app-dark-text)]"
+        className="w-[min(90vw,108.2vh)] h-[min(82vh,68.2vw)] max-h-[90vh] flex flex-col rounded-3xl border border-slate-200/80 dark:border-[var(--app-dark-border)] bg-white/95 dark:bg-[var(--app-dark-surface-strong)] backdrop-blur-2xl shadow-2xl overflow-hidden text-slate-900 dark:text-[var(--app-dark-text)]"
       >
-        <div className="flex items-center justify-between px-6 py-4 border-b border-slate-200/80 dark:border-[var(--app-dark-border)] shrink-0">
+        <div className="flex items-center justify-between px-6 py-4 border-b border-slate-200/80 dark:border-[var(--app-dark-border)] shrink-0 bg-slate-50/90 dark:bg-slate-950/50">
           <div className="flex items-center gap-3">
             <div className="w-9 h-9 rounded-xl bg-blue-600/12 text-blue-600 dark:text-blue-400 flex items-center justify-center">
               <Bookmark className="w-4 h-4" />

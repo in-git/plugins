@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "文龙办公主页",
-  "version": "1.0.51",
+  "version": "1.0.66",
   "description": "简洁高效的 Edge 新标签页，支持桌面文件夹、收藏夹与壁纸管理。",
   "icons": {
     "16": "assets/icons/icon16.png",
