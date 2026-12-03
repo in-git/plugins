@@ -7,6 +7,7 @@ import { countTitleChars, TITLE_MAX_LENGTH, truncateTitle } from '../../constant
 import { useCategories } from '../../context/CategoryContext';
 import { CreatePromptPayload, PromptCard, PromptCategory } from '../../types/prompt';
 import { extractPromptVariables, interpolatePromptTemplate } from '../../utils/promptVariables';
+import { isExtensionPage } from '../../utils/runtime';
 import { QuoteCover } from '../cards/QuoteCover';
 
 interface PromptDetailModalProps {
@@ -141,6 +142,7 @@ export function PromptDetailModal({
   }, [prompt, variableValues]);
 
   const canEdit = Boolean(prompt && isLocal?.(prompt.id) && onUpdateLocal);
+  const modalMinHeightClass = isExtensionPage() ? 'min-h-[360px]' : 'min-h-[520px]';
 
   const openEdit = () => {
     if (!prompt) return;
@@ -213,7 +215,7 @@ export function PromptDetailModal({
             animate={{ opacity: 1, scale: 1, y: 0 }}
             exit={{ opacity: 0, scale: 0.96, y: 12 }}
             transition={{ type: 'spring', stiffness: 400, damping: 32 }}
-            className="relative z-10 w-full max-w-4xl max-h-[90vh] overflow-y-auto rounded-[26px] bg-white shadow-[0_24px_80px_rgba(0,0,0,0.22)] border border-black/[0.06]"
+            className={`relative z-10 flex w-full max-w-4xl ${modalMinHeightClass} max-h-[90vh] overflow-y-auto rounded-[26px] bg-white shadow-[0_24px_80px_rgba(0,0,0,0.22)] border border-black/[0.06]`}
           >
             {/* Close Button */}
             <button
@@ -225,9 +227,9 @@ export function PromptDetailModal({
               <X className="w-4 h-4" strokeWidth={2.2} />
             </button>
 
-            <div className="grid grid-cols-1 md:grid-cols-12 gap-6 p-5 sm:p-8">
+            <div className="grid flex-1 grid-cols-1 md:grid-cols-12 gap-6 p-5 sm:p-8">
               {/* Left Column: Visual Quote Cover (editing 时实时预览草稿) */}
-              <div className="md:col-span-5 md:self-start flex flex-col justify-between gap-4">
+              <div className="md:col-span-5 flex flex-col justify-between gap-4">
                 <div
                   className="shrink-0"
                   style={isDesktop && coverHeight !== null ? { height: coverHeight } : undefined}
@@ -276,7 +278,7 @@ export function PromptDetailModal({
               </div>
 
               {/* Right Column: 详情态 / 编辑态 */}
-              <div ref={rightRef} className="md:col-span-7 md:self-start flex flex-col justify-between gap-5">
+              <div ref={rightRef} className="md:col-span-7 flex flex-col justify-between gap-5">
                 {editing && draft ? (
                   <div className="space-y-4 pr-2">
                     <h2

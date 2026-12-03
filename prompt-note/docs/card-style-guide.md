@@ -112,6 +112,8 @@ motion.article            外层卡片容器（白色、22px 圆角、轻阴影�
 | `modal` | `min-h-[340px]`，sm 起 `400px` | `22px`（sm 起 `24px`） | 点击卡片后的详情弹窗（忽略 heightPreset） |
 | `preview` | 由 `heightPreset` 与环境决定 | 网页 `18px`（sm 起 `32px`）；扩展 `21px`（sm 起 `24px`） | 创建页右侧实时预览 |
 
+所有卡片的详情弹窗最小高度：网页 520px、Edge 扩展 360px。弹窗使用纵向弹性布局，内容区 `flex-1` 撑满，左右列随高度拉伸、底部操作区贴底。
+
 ### 4.3 排版细节
 
 - 封面容器：`w-full rounded-[18px] border p-6 flex flex-col justify-between select-none`，`transition-colors duration-300`
