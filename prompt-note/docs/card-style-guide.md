@@ -94,13 +94,13 @@ motion.article            外层卡片容器（白色、22px 圆角、轻阴影�
 
 ### 4.1 高度预设
 
-定义在 `HEIGHT_PRESET_LABELS`，同时被封面最小高度和瀑布流列高估算使用。
+定义在 `HEIGHT_PRESET_LABELS`，同时被封面最小高度和瀑布流列高估算使用；网页与 Edge 扩展使用不同的高度。
 
-| preset | 名称 | Tailwind class | 最小高度 |
+| preset | 名称 | 网页最小高度 | 扩展最小高度 |
 | --- | --- | --- | --- |
-| `compact` | 紧凑卡片 | `min-h-[210px]` | 210px |
-| `standard` | 标准卡片 | `min-h-[268px]` | 268px |
-| `tall` | 修长卡片 | `min-h-[328px]` | 328px |
+| `compact` | 紧凑卡片 | `min-h-[200px]` / 200px | `min-h-[148px]` / 148px |
+| `standard` | 标准卡片 | `min-h-[360px]` / 360px | `min-h-[264px]` / 264px |
+| `tall` | 修长卡片 | `min-h-[560px]` / 560px | `min-h-[480px]` / 480px |
 
 ### 4.2 三种展示场景
 
@@ -108,9 +108,9 @@ motion.article            外层卡片容器（白色、22px 圆角、轻阴影�
 
 | size | 最小高度 | 金句字号 | 使用场景 |
 | --- | --- | --- | --- |
-| `feed` | 由 `heightPreset` 决定 | `18px`（sm 起 `19px`） | 首页 / 收藏页瀑布流 |
+| `feed` | 由 `heightPreset` 与环境决定 | 网页 `18px`（sm 起 `32px`）；扩展 `21px`（sm 起 `24px`） | 首页 / 收藏页瀑布流 |
 | `modal` | `min-h-[340px]`，sm 起 `400px` | `22px`（sm 起 `24px`） | 点击卡片后的详情弹窗（忽略 heightPreset） |
-| `preview` | 由 `heightPreset` 决定 | `18px`（sm 起 `19px`） | 创建页右侧实时预览 |
+| `preview` | 由 `heightPreset` 与环境决定 | 网页 `18px`（sm 起 `32px`）；扩展 `21px`（sm 起 `24px`） | 创建页右侧实时预览 |
 
 ### 4.3 排版细节
 
@@ -126,14 +126,14 @@ motion.article            外层卡片容器（白色、22px 圆角、轻阴影�
 
 **实现步骤**
 
-1. **决定列数**：`getColumnCount(window.innerWidth)` → ≥1280px 为 4 列；≥960px 为 3 列；≥600px 为 2 列；否则 1 列。初始化时做 `typeof window !== 'undefined'` 判断，兼容非浏览器环境。
+1. **决定列数**：默认列数由环境决定——网页 5 列，浏览器扩展（含 Edge）2 列；`getColumnCount(window.innerWidth)` 在网页上按 ≥1280px 为 5 列、≥960px 为 3 列、≥600px 为 2 列、否则 1 列，在扩展中固定 2 列。初始化时做 `typeof window !== 'undefined'` 判断，兼容非浏览器环境。
 2. **响应窗口变化**：`useEffect` 注册 `resize` 监听，窗口变化时重新计算列数并重新分配卡片。
 3. **分配卡片**（`useMemo`，依赖 `items` 与 `columnCount`）：
    - `cols = Array.from({ length: columnCount }, () => [])` 按列数建空数组；
    - `colHeights = new Array(columnCount).fill(0)` 记录每列累计高度；
    - 遍历每张卡片，先线性扫描找到 `colHeights` 最小的列，把卡片 `push` 进去，再估算该卡高度并累加。
-4. **高度估算公式**：`HEIGHT_WEIGHT[heightPreset] + 84 + Math.min(description.length, 80) * 0.4`
-   - `HEIGHT_WEIGHT` 与高度预设一致：compact 210 / standard 268 / tall 328；
+4. **高度估算公式**：`getCardHeightWeight(heightPreset) + 84 + Math.min(description.length, 80) * 0.4`
+   - 权重与两端高度预设一致：网页 compact 200 / standard 360 / tall 560，扩展 compact 148 / standard 264 / tall 480；
    - `84` 是卡片信息区（标题两行 + 描述 + 内边距）的基础高度；
    - 描述按每字符 `0.4px` 估算，且最多计 80 个字符，避免超长文本把估算撑爆。
 5. **渲染结构**：外层 `flex items-start gap-4 sm:gap-5`，每列 `flex-1 min-w-0 flex flex-col gap-4 sm:gap-5`；用 `AnimatePresence mode="popLayout"` 接管筛选、删除时的进出场动画。
@@ -142,14 +142,23 @@ motion.article            外层卡片容器（白色、22px 圆角、轻阴影�
 **关键代码（简化）**
 
 ```ts
+function getDefaultColumnCount(): number {
+  return isExtensionPage() ? 2 : 5;
+}
+
 function getColumnCount(width: number): number {
-  if (width >= 1280) return 4;
+  if (isExtensionPage()) return 2;
+  if (width >= 1280) return 5;
   if (width >= 960) return 3;
   if (width >= 600) return 2;
   return 1;
 }
 
-const HEIGHT_WEIGHT = { compact: 210, standard: 268, tall: 328 };
+function getCardHeightWeight(preset: CardHeightPreset): number {
+  const web = { compact: 200, standard: 360, tall: 560 };
+  const extension = { compact: 148, standard: 264, tall: 480 };
+  return isExtensionPage() ? extension[preset] : web[preset];
+}
 
 const columns = useMemo(() => {
   const cols = Array.from({ length: columnCount }, () => [] as PromptCard[]);
@@ -161,7 +170,7 @@ const columns = useMemo(() => {
       if (colHeights[i] < colHeights[shortest]) shortest = i;
     }
     cols[shortest].push(item);
-    colHeights[shortest] += HEIGHT_WEIGHT[item.heightPreset]
+    colHeights[shortest] += getCardHeightWeight(item.heightPreset)
       + 84 + Math.min(item.description.length, 80) * 0.4;
   });
   return cols;

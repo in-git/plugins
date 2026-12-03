@@ -1,4 +1,5 @@
 import { CardHeightPreset, CardStyleConfig, CardStyleId, PromptCategory } from '../types/prompt';
+import { isExtensionPage } from '../utils/runtime';
 
 export const PROMPT_CATEGORIES: PromptCategory[] = [
   '写作创作',
@@ -75,8 +76,46 @@ export const CARD_STYLES: Record<CardStyleId, CardStyleConfig> = {
 
 export const CARD_STYLE_LIST: CardStyleConfig[] = Object.values(CARD_STYLES);
 
-export const HEIGHT_PRESET_LABELS: Record<CardHeightPreset, { label: string; minHeightClass: string }> = {
-  compact: { label: '小卡片', minHeightClass: 'min-h-[220px]' },
-  standard: { label: '标准卡片', minHeightClass: 'min-h-[320px]' },
-  tall: { label: '大卡片', minHeightClass: 'min-h-[480px]' },
+export const HEIGHT_PRESET_LABELS: Record<
+  CardHeightPreset,
+  { label: string; minHeightClass: string; extensionMinHeightClass: string }
+> = {
+  compact: {
+    label: '小卡片',
+    minHeightClass: 'min-h-[200px]',
+    extensionMinHeightClass: 'min-h-[148px]',
+  },
+  standard: {
+    label: '标准卡片',
+    minHeightClass: 'min-h-[360px]',
+    extensionMinHeightClass: 'min-h-[264px]',
+  },
+  tall: {
+    label: '大卡片',
+    minHeightClass: 'min-h-[560px]',
+    extensionMinHeightClass: 'min-h-[480px]',
+  },
 };
+
+/** 网页与扩展使用不同的封面最小高度 */
+export function getCardMinHeightClass(preset: CardHeightPreset): string {
+  const config = HEIGHT_PRESET_LABELS[preset];
+  return isExtensionPage() ? config.extensionMinHeightClass : config.minHeightClass;
+}
+
+const HEIGHT_WEIGHT: Record<CardHeightPreset, number> = {
+  compact: 200,
+  standard: 360,
+  tall: 560,
+};
+
+const EXTENSION_HEIGHT_WEIGHT: Record<CardHeightPreset, number> = {
+  compact: 148,
+  standard: 264,
+  tall: 480,
+};
+
+/** 瀑布流列高估算权重，与两端封面高度保持一致 */
+export function getCardHeightWeight(preset: CardHeightPreset): number {
+  return isExtensionPage() ? EXTENSION_HEIGHT_WEIGHT[preset] : HEIGHT_WEIGHT[preset];
+}

@@ -4,7 +4,7 @@ import { Download, Heart, LayoutGrid, Plus, Sparkles, Upload, X } from 'lucide-r
 import { toast } from 'sonner';
 import { Link, useLocation } from 'react-router-dom';
 import { CategoryFilterBar } from '../components/filters/CategoryFilterBar';
-import { getColumnCount, MasonryGrid } from '../components/masonry/MasonryGrid';
+import { getDefaultColumnCount, MasonryGrid } from '../components/masonry/MasonryGrid';
 import { PromptDetailModal } from '../components/modal/PromptDetailModal';
 import { useCategories } from '../context/CategoryContext';
 import { usePromptStore } from '../context/PromptContext';
@@ -118,9 +118,7 @@ export function MyPromptsPage() {
   const [selectedCategory, setSelectedCategory] = useState<PromptCategory | null>(null);
   const [searchQuery, setSearchQuery] = useState('');
   const [activePrompt, setActivePrompt] = useState<PromptCard | null>(null);
-  const [columnCount, setColumnCount] = useState<number>(() =>
-    typeof window !== 'undefined' ? getColumnCount(window.innerWidth) : 4
-  );
+  const [columnCount, setColumnCount] = useState<number>(getDefaultColumnCount);
 
   const sourcePrompts = useMemo(() => {
     if (activeTab === 'favorites') return prompts.filter((p) => isFavorite(p.id));

@@ -75,12 +75,14 @@
     }
   }
 
-  function ensureFrameSource() {
+  function ensureFrameSource(force = false) {
     if (!frame) return;
     const nextBase = apiBase.replace(/\/$/, '');
-    if (frame.dataset.apiBase === nextBase) return;
+    if (!force && frame.dataset.apiBase === nextBase) return;
     frame.dataset.apiBase = nextBase;
-    frame.src = `${chrome.runtime.getURL('index.html')}?panel=1&apiBase=${encodeURIComponent(nextBase)}`;
+    // 每次打开面板都更新 stamp，强制 iframe 重新加载，从而重新拉取后端最新数据
+    const stamp = Date.now();
+    frame.src = `${chrome.runtime.getURL('index.html')}?panel=1&apiBase=${encodeURIComponent(nextBase)}&t=${stamp}`;
   }
 
   async function ensurePanel() {
@@ -264,7 +266,7 @@
   async function openPanel() {
     await ensurePanel();
     lastFocused = document.activeElement;
-    ensureFrameSource();
+    ensureFrameSource(true);
     host.dataset.open = 'true';
     try {
       frame.focus();

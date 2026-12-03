@@ -2,6 +2,8 @@ import React, { useEffect, useMemo, useState } from 'react';
 import { AnimatePresence } from 'motion/react';
 import { PromptCard } from '../../types/prompt';
 import { PromptMasonryCard } from '../cards/PromptMasonryCard';
+import { getCardHeightWeight } from '../../constants/cardStyles';
+import { isExtensionPage } from '../../utils/runtime';
 
 interface MasonryGridProps {
   items: PromptCard[];
@@ -14,18 +16,18 @@ interface MasonryGridProps {
   columnsOverride?: number;
 }
 
+/** 网页默认 5 列；浏览器扩展（含 Edge）默认 2 列 */
+export function getDefaultColumnCount(): number {
+  return isExtensionPage() ? 2 : 5;
+}
+
 export function getColumnCount(width: number): number {
-  if (width >= 1280) return 4;
+  if (isExtensionPage()) return 2;
+  if (width >= 1280) return 5;
   if (width >= 960) return 3;
   if (width >= 600) return 2;
   return 1;
 }
-
-const HEIGHT_WEIGHT: Record<PromptCard['heightPreset'], number> = {
-  compact: 210,
-  standard: 268,
-  tall: 328,
-};
 
 export function MasonryGrid({
   items,
@@ -37,7 +39,7 @@ export function MasonryGrid({
   columnsOverride,
 }: MasonryGridProps) {
   const [autoColumnCount, setAutoColumnCount] = useState<number>(() =>
-    typeof window !== 'undefined' ? getColumnCount(window.innerWidth) : 4
+    typeof window !== 'undefined' ? getColumnCount(window.innerWidth) : getDefaultColumnCount()
   );
 
   useEffect(() => {
@@ -66,7 +68,7 @@ export function MasonryGrid({
       }
       cols[shortestIndex].push(item);
       const estimatedTextHeight = 84 + Math.min(item.description.length, 80) * 0.4;
-      colHeights[shortestIndex] += HEIGHT_WEIGHT[item.heightPreset] + estimatedTextHeight;
+      colHeights[shortestIndex] += getCardHeightWeight(item.heightPreset) + estimatedTextHeight;
     });
 
     return cols;

@@ -1,7 +1,7 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { motion } from 'motion/react';
 import { CategoryFilterBar } from '../components/filters/CategoryFilterBar';
-import { getColumnCount, MasonryGrid } from '../components/masonry/MasonryGrid';
+import { getDefaultColumnCount, MasonryGrid } from '../components/masonry/MasonryGrid';
 import { PromptDetailModal } from '../components/modal/PromptDetailModal';
 import { useCategories } from '../context/CategoryContext';
 import { usePromptStore } from '../context/PromptContext';
@@ -22,9 +22,7 @@ export function HomePage() {
   const [selectedCategory, setSelectedCategory] = useState<PromptCategory | null>(null);
   const [searchQuery, setSearchQuery] = useState('');
   const [activePrompt, setActivePrompt] = useState<PromptCard | null>(null);
-  const [columnCount, setColumnCount] = useState<number>(() =>
-    typeof window !== 'undefined' ? getColumnCount(window.innerWidth) : 4
-  );
+  const [columnCount, setColumnCount] = useState<number>(getDefaultColumnCount);
 
   // 后台删除/改名分类后，清理已失效的选中项，避免筛选结果为空却仍显示旧标签
   useEffect(() => {

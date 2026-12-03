@@ -1,7 +1,8 @@
 import React, { useMemo } from 'react';
-import { CARD_STYLES, HEIGHT_PRESET_LABELS } from '../../constants/cardStyles';
+import { CARD_STYLES, getCardMinHeightClass } from '../../constants/cardStyles';
 import { CardHeightPreset, CardStyleConfig, CardStyleId } from '../../types/prompt';
 import { mergeCardText } from '../../utils/cardText';
+import { isExtensionPage } from '../../utils/runtime';
 
 interface QuoteCoverProps {
   quote: string;
@@ -34,9 +35,14 @@ export function QuoteCover({
   const minHeightClass =
     size === 'modal'
       ? 'min-h-[340px] sm:min-h-[400px]'
-      : size === 'preview'
-      ? HEIGHT_PRESET_LABELS[heightPreset].minHeightClass
-      : HEIGHT_PRESET_LABELS[heightPreset].minHeightClass;
+      : getCardMinHeightClass(heightPreset);
+
+  const quoteSizeClass =
+    size === 'modal'
+      ? 'text-[22px] sm:text-[24px]'
+      : isExtensionPage()
+      ? 'text-[21px] sm:text-[24px]'
+      : 'text-[18px] sm:text-[32px]';
 
   const mergedQuote = useMemo(() => mergeCardText(title, quote), [title, quote]);
 
@@ -97,9 +103,7 @@ export function QuoteCover({
       {/* Center: title and legacy cover text merged into one text block */}
       <div className="my-auto py-5">
         <p
-          className={`${
-            size === 'modal' ? 'text-[22px] sm:text-[24px]' : 'text-[21px] sm:text-[24px]'
-          } font-medium leading-[1.65] tracking-[-0.01em] whitespace-pre-line break-words transition-colors duration-300`}
+          className={`${quoteSizeClass} font-medium leading-[1.65] tracking-[-0.01em] whitespace-pre-line break-words transition-colors duration-300`}
           style={{ color: style.textColor }}
         >
           {renderedQuote}

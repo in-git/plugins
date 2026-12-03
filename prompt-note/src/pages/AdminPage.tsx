@@ -24,6 +24,7 @@ import { useCategories } from '../context/CategoryContext';
 import { CreatePromptPage } from './CreatePromptPage';
 import {
   CardHeightPreset,
+  CardStyleConfig,
   CardStyleId,
   CreatePromptPayload,
   PromptCard,
@@ -60,6 +61,8 @@ export function AdminPage({ token }: AdminPageProps) {
   const [editingId, setEditingId] = useState<string | null>(null);
   const [showEdit, setShowEdit] = useState(false);
   const [form, setForm] = useState<CreatePromptPayload>(EMPTY_FORM);
+  const [extendedStyleConfig, setExtendedStyleConfig] = useState<CardStyleConfig | undefined>();
+  const [useExtendedStyle, setUseExtendedStyle] = useState(false);
   const [saving, setSaving] = useState(false);
   const [deleteTarget, setDeleteTarget] = useState<PromptCard | null>(null);
   const [showCategories, setShowCategories] = useState(false);
@@ -279,10 +282,12 @@ export function AdminPage({ token }: AdminPageProps) {
 
   const openEdit = (p: PromptCard) => {
     setEditingId(p.id);
+    setExtendedStyleConfig(p.styleConfig);
+    setUseExtendedStyle(Boolean(p.styleConfig));
     setForm({
       title: p.title,
       description: p.description,
-      coverQuote: p.coverQuote,
+      coverQuote: p.title,
       highlightText: p.highlightText ?? '',
       promptContent: p.promptContent,
       categories: [...p.categories],
@@ -304,8 +309,8 @@ export function AdminPage({ token }: AdminPageProps) {
   };
 
   const handleSaveEdit = async () => {
-    if (!form.title.trim() || !form.coverQuote.trim() || !form.promptContent.trim()) {
-      toast.error('标题、金句、提示词内容均为必填');
+    if (!form.title.trim() || !form.promptContent.trim()) {
+      toast.error('标题、提示词内容均为必填');
       return;
     }
     if (countTitleChars(form.title.trim()) > TITLE_MAX_LENGTH) {
@@ -320,7 +325,7 @@ export function AdminPage({ token }: AdminPageProps) {
           'Content-Type': 'application/json',
           Authorization: `Bearer ${token}`,
         },
-        body: JSON.stringify(form),
+        body: JSON.stringify({ ...form, coverQuote: form.title.trim() }),
       });
       if (!res.ok) {
         const detail = (await res.json().catch(() => null)) as { error?: string } | null;
@@ -657,42 +662,33 @@ export function AdminPage({ token }: AdminPageProps) {
                 />
               </div>
               <div>
-                <label className="block text-[13px] font-semibold text-[#1D1D1F] mb-2">描述 *</label>
+                <label className="block text-[13px] font-semibold text-[#1D1D1F] mb-2">
+                  完整提示词 *
+                </label>
                 <textarea
-                  rows={2}
-                  value={form.description}
-                  onChange={(e) => setForm({ ...form, description: e.target.value })}
-                  className="w-full px-3.5 py-2.5 rounded-xl bg-[#F5F5F7] text-[13px] resize-none focus:outline-none focus:ring-2 focus:ring-[#0071E3]/20"
+                  rows={6}
+                  value={form.promptContent}
+                  onChange={(e) => setForm({ ...form, promptContent: e.target.value })}
+                  className="w-full px-3.5 py-2.5 rounded-xl bg-[#F5F5F7] text-[13px] leading-[1.6] resize-none focus:outline-none focus:ring-2 focus:ring-[#0071E3]/20"
                 />
               </div>
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                <div>
-                  <label className="block text-[13px] font-semibold text-[#1D1D1F] mb-2">封面金句 *</label>
-                  <textarea
-                    rows={3}
-                    value={form.coverQuote}
-                    onChange={(e) => setForm({ ...form, coverQuote: e.target.value })}
-                    className="w-full px-3.5 py-2.5 rounded-xl bg-[#F5F5F7] text-[13px] resize-none focus:outline-none focus:ring-2 focus:ring-[#0071E3]/20"
-                  />
-                </div>
-                <div>
-                  <label className="block text-[13px] font-semibold text-[#1D1D1F] mb-2">高亮关键词</label>
-                  <input
-                    value={form.highlightText ?? ''}
-                    onChange={(e) => setForm({ ...form, highlightText: e.target.value })}
-                    className="w-full h-10 px-3.5 rounded-xl bg-[#F5F5F7] text-[13px] focus:outline-none focus:ring-2 focus:ring-[#0071E3]/20"
-                  />
-                  <label className="block text-[13px] font-semibold text-[#1D1D1F] mt-4 mb-2">卡片高度</label>
-                  <select
-                    value={form.heightPreset}
-                    onChange={(e) => setForm({ ...form, heightPreset: e.target.value as CardHeightPreset })}
-                    className="w-full h-10 px-3.5 rounded-xl bg-[#F5F5F7] text-[13px] focus:outline-none focus:ring-2 focus:ring-[#0071E3]/20"
-                  >
-                    {(Object.keys(HEIGHT_PRESET_LABELS) as CardHeightPreset[]).map((k) => (
-                      <option key={k} value={k}>{HEIGHT_PRESET_LABELS[k].label}</option>
-                    ))}
-                  </select>
-                </div>
+              <div>
+                <label className="block text-[13px] font-semibold text-[#1D1D1F] mb-2">高亮关键词</label>
+                <input
+                  value={form.highlightText ?? ''}
+                  onChange={(e) => setForm({ ...form, highlightText: e.target.value })}
+                  className="w-full h-10 px-3.5 rounded-xl bg-[#F5F5F7] text-[13px] focus:outline-none focus:ring-2 focus:ring-[#0071E3]/20"
+                />
+                <label className="block text-[13px] font-semibold text-[#1D1D1F] mt-4 mb-2">卡片高度</label>
+                <select
+                  value={form.heightPreset}
+                  onChange={(e) => setForm({ ...form, heightPreset: e.target.value as CardHeightPreset })}
+                  className="w-full h-10 px-3.5 rounded-xl bg-[#F5F5F7] text-[13px] focus:outline-none focus:ring-2 focus:ring-[#0071E3]/20"
+                >
+                  {(Object.keys(HEIGHT_PRESET_LABELS) as CardHeightPreset[]).map((k) => (
+                    <option key={k} value={k}>{HEIGHT_PRESET_LABELS[k].label}</option>
+                  ))}
+                </select>
               </div>
               <div>
                 <label className="block text-[13px] font-semibold text-[#1D1D1F] mb-2">视觉风格</label>
@@ -701,9 +697,12 @@ export function AdminPage({ token }: AdminPageProps) {
                     <button
                       key={s.id}
                       type="button"
-                      onClick={() => setForm({ ...form, styleId: s.id as CardStyleId })}
+                      onClick={() => {
+                        setUseExtendedStyle(false);
+                        setForm({ ...form, styleId: s.id as CardStyleId, styleConfig: undefined });
+                      }}
                       className={`px-3 py-1.5 rounded-full text-[12px] border cursor-pointer transition-colors ${
-                        form.styleId === s.id
+                        !useExtendedStyle && form.styleId === s.id
                           ? 'bg-[#1D1D1F] text-white border-[#1D1D1F]'
                           : 'bg-white text-[#6E6E73] border-black/[0.08] hover:border-black/[0.2]'
                       }`}
@@ -711,6 +710,22 @@ export function AdminPage({ token }: AdminPageProps) {
                       {s.name}
                     </button>
                   ))}
+                  {extendedStyleConfig && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setUseExtendedStyle(true);
+                        setForm({ ...form, styleConfig: extendedStyleConfig });
+                      }}
+                      className={`px-3 py-1.5 rounded-full text-[12px] border cursor-pointer transition-colors ${
+                        useExtendedStyle
+                          ? 'bg-[#1D1D1F] text-white border-[#1D1D1F]'
+                          : 'bg-white text-[#6E6E73] border-black/[0.08] hover:border-black/[0.2]'
+                      }`}
+                    >
+                      扩展配色
+                    </button>
+                  )}
                 </div>
               </div>
               <div>
@@ -723,7 +738,7 @@ export function AdminPage({ token }: AdminPageProps) {
                       onClick={() => toggleCategory(cat)}
                       className={`px-3 py-1.5 rounded-full text-[12px] border cursor-pointer transition-colors ${
                         form.categories.includes(cat)
-                          ? 'bg-[#0071E3] text-white border-[#0071E3]'
+                          ? 'bg-[#1D1D1F] text-white border-[#1D1D1F]'
                           : 'bg-white text-[#6E6E73] border-black/[0.08]'
                       }`}
                     >
@@ -733,14 +748,12 @@ export function AdminPage({ token }: AdminPageProps) {
                 </div>
               </div>
               <div>
-                <label className="block text-[13px] font-semibold text-[#1D1D1F] mb-2">
-                  完整提示词 *
-                </label>
+                <label className="block text-[13px] font-semibold text-[#1D1D1F] mb-2">描述</label>
                 <textarea
-                  rows={6}
-                  value={form.promptContent}
-                  onChange={(e) => setForm({ ...form, promptContent: e.target.value })}
-                  className="w-full px-3.5 py-2.5 rounded-xl bg-[#F5F5F7] text-[13px] leading-[1.6] resize-none focus:outline-none focus:ring-2 focus:ring-[#0071E3]/20"
+                  rows={2}
+                  value={form.description}
+                  onChange={(e) => setForm({ ...form, description: e.target.value })}
+                  className="w-full px-3.5 py-2.5 rounded-xl bg-[#F5F5F7] text-[13px] resize-none focus:outline-none focus:ring-2 focus:ring-[#0071E3]/20"
                 />
               </div>
             </div>
@@ -757,7 +770,7 @@ export function AdminPage({ token }: AdminPageProps) {
                 type="button"
                 onClick={handleSaveEdit}
                 disabled={saving}
-                className="inline-flex items-center gap-1.5 px-6 py-2.5 rounded-full bg-[#0071E3] hover:bg-[#0077ED] text-white text-[13px] font-medium disabled:opacity-60 cursor-pointer"
+                className="inline-flex items-center gap-1.5 px-6 py-2.5 rounded-full bg-[#1D1D1F] hover:bg-black text-white text-[13px] font-medium disabled:opacity-60 cursor-pointer"
               >
                 <Check className="w-4 h-4" strokeWidth={2.3} />
                 {saving ? '保存中…' : '保存到数据库'}
