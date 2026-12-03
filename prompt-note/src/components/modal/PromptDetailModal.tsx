@@ -3,7 +3,7 @@ import { AnimatePresence, motion } from 'motion/react';
 import { Check, ChevronDown, ChevronUp, Copy, Heart, Pencil, Trash2, X } from 'lucide-react';
 import { toast } from 'sonner';
 import { PROMPT_CATEGORIES } from '../../constants/cardStyles';
-import { TITLE_MAX_LENGTH } from '../../constants/limits';
+import { countTitleChars, TITLE_MAX_LENGTH, truncateTitle } from '../../constants/limits';
 import { useCategories } from '../../context/CategoryContext';
 import { CreatePromptPayload, PromptCard, PromptCategory } from '../../types/prompt';
 import { extractPromptVariables, interpolatePromptTemplate } from '../../utils/promptVariables';
@@ -164,7 +164,7 @@ export function PromptDetailModal({
       toast.error('标题、提示词为必填');
       return;
     }
-    if (draft.title.trim().length > TITLE_MAX_LENGTH) {
+    if (countTitleChars(draft.title.trim()) > TITLE_MAX_LENGTH) {
       toast.error(`标题不能超过 ${TITLE_MAX_LENGTH} 个字`);
       return;
     }
@@ -294,19 +294,19 @@ export function PromptDetailModal({
                         </label>
                         <span
                           className={`text-[11px] tabular-nums ${
-                            draft.title.length >= TITLE_MAX_LENGTH ? 'text-[#FF3B30]' : 'text-[#AEAEB2]'
+                            countTitleChars(draft.title) >= TITLE_MAX_LENGTH ? 'text-[#FF3B30]' : 'text-[#AEAEB2]'
                           }`}
                         >
-                          {draft.title.length} / {TITLE_MAX_LENGTH}
+                          {countTitleChars(draft.title)} / {TITLE_MAX_LENGTH}
                         </span>
                       </div>
-                      <input
+                      <textarea
                         id="edit-title"
-                        type="text"
+                        rows={2}
                         value={draft.title}
-                        onChange={(e) => setDraft({ ...draft, title: e.target.value })}
-                        maxLength={TITLE_MAX_LENGTH}
-                        className="w-full h-10 rounded-xl bg-[#F5F5F7] border border-transparent px-3.5 text-[13px] text-[#1D1D1F] focus:bg-white focus:border-[#0071E3] focus:outline-none focus:ring-3 focus:ring-[#0071E3]/15 transition-all"
+                        onChange={(e) => setDraft({ ...draft, title: truncateTitle(e.target.value) })}
+                        placeholder="请输入标题（支持换行）"
+                        className="w-full min-h-[56px] rounded-xl bg-[#F5F5F7] border border-transparent px-3.5 py-2.5 text-[13px] leading-[1.6] text-[#1D1D1F] placeholder:text-[#86868B] focus:bg-white focus:border-[#0071E3] focus:outline-none focus:ring-3 focus:ring-[#0071E3]/15 transition-all resize-y"
                       />
                     </div>
 

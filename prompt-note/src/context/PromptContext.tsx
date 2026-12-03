@@ -1,6 +1,6 @@
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
 import { toast } from 'sonner';
-import { TITLE_MAX_LENGTH } from '../constants/limits';
+import { truncateTitle } from '../constants/limits';
 import { CreatePromptPayload, PromptCard } from '../types/prompt';
 import {
   applyLocalBackup as applyLocalBackupToState,
@@ -51,7 +51,7 @@ function readLocalCards(): PromptCard[] {
     if (!Array.isArray(parsed)) return [];
 
     const cards = (parsed as PromptCard[]).map((card) => {
-      const title = (card.title ?? '').trim().slice(0, TITLE_MAX_LENGTH);
+      const title = truncateTitle((card.title ?? '').trim());
       const coverQuote =
         card.coverQuote?.trim() === card.title?.trim() ? title : card.coverQuote;
       return { ...card, title, coverQuote };

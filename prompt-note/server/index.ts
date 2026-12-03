@@ -5,6 +5,7 @@ import crypto from 'node:crypto';
 import { DatabaseSync } from 'node:sqlite';
 import { INITIAL_PROMPTS } from './seed';
 import type { PromptCard, CreatePromptPayload } from '../src/types/prompt';
+import { countTitleChars, truncateTitle } from '../src/constants/limits';
 
 const PORT = Number(process.env.API_PORT) || 3031;
 const TITLE_MAX_LENGTH = 64;
@@ -94,7 +95,7 @@ const overlongTitles = db
 if (overlongTitles.length) {
   const updateTitle = db.prepare('UPDATE prompts SET title = ?, cover_quote = ? WHERE id = ?');
   for (const row of overlongTitles) {
-    const nextTitle = row.title.trim().slice(0, TITLE_MAX_LENGTH);
+    const nextTitle = truncateTitle(row.title.trim());
     const nextCover = row.cover_quote?.trim() === row.title?.trim() ? nextTitle : row.cover_quote;
     updateTitle.run(nextTitle, nextCover, row.id);
   }
@@ -561,7 +562,7 @@ function validatePromptBody(body: CreatePromptPayload): string | null {
       return `字段 ${field} 不能为空`;
     }
   }
-  if (body.title.trim().length > TITLE_MAX_LENGTH) {
+  if (countTitleChars(body.title.trim()) > TITLE_MAX_LENGTH) {
     return `标题不能超过 ${TITLE_MAX_LENGTH} 个字符`;
   }
   return null;
@@ -786,6 +787,240 @@ app.post('/api/favorites/:id', (req, res) => {
 app.delete('/api/favorites/:id', (req, res) => {
   db.prepare('DELETE FROM favorites WHERE id = ?').run(req.params.id);
   res.json({ ok: true });
+});
+
+// ===== 云端卡片备份（管理后台导出/导入） =====
+const CLOUD_BACKUP_TYPE = 'cloud-cards-backup';
+const CLOUD_BACKUP_VERSION = 1;
+
+function normalizeBackupCard(value: unknown, index: number): PromptCard {
+  if (!value || typeof value !== 'object') {
+    throw new Error(`第 ${index + 1} 张卡片格式不正确`);
+  }
+  const c = value as Record<string, unknown>;
+  const id = typeof c.id === 'string' ? c.id.trim() : '';
+  const title = typeof c.title === 'string' ? c.title.trim() : '';
+  const promptContent = typeof c.promptContent === 'string' ? c.promptContent.trim() : '';
+  if (!id) throw new Error(`第 ${index + 1} 张卡片缺少 ID`);
+  if (!title) throw new Error(`第 ${index + 1} 张卡片缺少标题`);
+  if (!promptContent) throw new Error(`第 ${index + 1} 张卡片缺少提示词内容`);
+  if (countTitleChars(title) > TITLE_MAX_LENGTH) {
+    throw new Error(`第 ${index + 1} 张卡片标题超过 ${TITLE_MAX_LENGTH} 字`);
+  }
+  const now = Date.now();
+  const createdAt = typeof c.createdAt === 'number' ? c.createdAt : now;
+  const validHeights = ['compact', 'standard', 'tall'];
+  return {
+    id,
+    title,
+    description: typeof c.description === 'string' ? c.description.trim() : '',
+    coverQuote:
+      typeof c.coverQuote === 'string' && c.coverQuote.trim() ? c.coverQuote.trim() : title,
+    highlightText:
+      typeof c.highlightText === 'string' ? c.highlightText.trim() || undefined : undefined,
+    promptContent,
+    categories: Array.isArray(c.categories)
+      ? c.categories.filter((v): v is string => typeof v === 'string')
+      : [],
+    styleId: (typeof c.styleId === 'string' ? c.styleId : 'lemon-note') as PromptCard['styleId'],
+    heightPreset: (validHeights.includes(String(c.heightPreset))
+      ? String(c.heightPreset)
+      : 'standard') as PromptCard['heightPreset'],
+    createdAt,
+    updatedAt: typeof c.updatedAt === 'number' ? c.updatedAt : createdAt,
+    isVisible: typeof c.isVisible === 'boolean' ? c.isVisible : true,
+    isCustom: typeof c.isCustom === 'boolean' ? c.isCustom : false,
+    styleConfig:
+      c.styleConfig && typeof c.styleConfig === 'object'
+        ? (c.styleConfig as PromptCard['styleConfig'])
+        : undefined,
+    variableDefaults:
+      c.variableDefaults && typeof c.variableDefaults === 'object'
+        ? (c.variableDefaults as Record<string, string>)
+        : undefined,
+  };
+}
+
+function insertPromptCard(card: PromptCard, id: string): void {
+  db.prepare(`
+    INSERT INTO prompts
+      (id, title, description, cover_quote, highlight_text, prompt_content,
+       categories, style_id, height_preset, created_at, updated_at, is_visible, is_custom,
+       style_config, variable_defaults)
+    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+  `).run(
+    id,
+    card.title,
+    card.description,
+    card.coverQuote,
+    card.highlightText ?? null,
+    card.promptContent,
+    JSON.stringify(card.categories),
+    card.styleId,
+    card.heightPreset,
+    card.createdAt,
+    card.updatedAt,
+    card.isVisible ? 1 : 0,
+    card.isCustom ? 1 : 0,
+    card.styleConfig ? JSON.stringify(card.styleConfig) : null,
+    card.variableDefaults && Object.keys(card.variableDefaults).length
+      ? JSON.stringify(card.variableDefaults)
+      : null
+  );
+}
+
+app.get('/api/admin/backup', requireAdmin, (_req, res) => {
+  const favoriteIds = (db.prepare('SELECT id FROM favorites').all() as { id: string }[]).map(
+    (r) => r.id
+  );
+  const rows = db
+    .prepare('SELECT * FROM prompts ORDER BY created_at DESC')
+    .all() as unknown as PromptRow[];
+  const categoryRows = db
+    .prepare(
+      'SELECT id, name, sort_order, created_at FROM categories ORDER BY sort_order, created_at'
+    )
+    .all() as { id: string; name: string; sort_order: number; created_at: number }[];
+  res.json({
+    app: 'prompt-note',
+    type: CLOUD_BACKUP_TYPE,
+    version: CLOUD_BACKUP_VERSION,
+    exportedAt: new Date().toISOString(),
+    cards: rows.map((row) => rowToCard(row, new Set(favoriteIds))),
+    categories: categoryRows.map((c) => ({
+      id: c.id,
+      name: c.name,
+      sortOrder: c.sort_order,
+      createdAt: c.created_at,
+    })),
+    favoriteIds,
+  });
+});
+
+app.post('/api/admin/backup/import', requireAdmin, (req, res) => {
+  const { backup, mode } = req.body as { backup?: unknown; mode?: unknown };
+  if (!backup || typeof backup !== 'object') {
+    res.status(400).json({ error: '备份文件内容不正确' });
+    return;
+  }
+  const b = backup as Record<string, unknown>;
+  if (
+    b.app !== 'prompt-note' ||
+    b.type !== CLOUD_BACKUP_TYPE ||
+    b.version !== CLOUD_BACKUP_VERSION ||
+    !Array.isArray(b.cards)
+  ) {
+    res.status(400).json({ error: '不是有效的云端卡片备份文件' });
+    return;
+  }
+  const importMode = mode === 'replace' ? 'replace' : 'merge';
+  let cards: PromptCard[];
+  try {
+    cards = b.cards.map((c, i) => normalizeBackupCard(c, i));
+  } catch (error) {
+    res.status(400).json({ error: error instanceof Error ? error.message : '卡片数据不正确' });
+    return;
+  }
+  const ids = new Set<string>();
+  for (const card of cards) {
+    if (ids.has(card.id)) {
+      res.status(400).json({ error: `备份文件存在重复卡片 ID：${card.id}` });
+      return;
+    }
+    ids.add(card.id);
+  }
+
+  const categories = Array.isArray(b.categories)
+    ? (b.categories as Record<string, unknown>[])
+        .filter((c) => c && typeof c.name === 'string')
+        .map((c, i) => ({
+          id: typeof c.id === 'string' && c.id.trim() ? c.id.trim() : `backup-cat-${Date.now()}-${i}`,
+          name: (c.name as string).trim(),
+          sortOrder: typeof c.sortOrder === 'number' ? c.sortOrder : i,
+          createdAt: typeof c.createdAt === 'number' ? c.createdAt : Date.now(),
+        }))
+    : [];
+  const favoriteIds = Array.isArray(b.favoriteIds)
+    ? b.favoriteIds.filter((v): v is string => typeof v === 'string')
+    : [];
+
+  const result = {
+    added: 0,
+    skipped: 0,
+    conflicted: 0,
+    categoriesAdded: 0,
+    favoritesAdded: 0,
+  };
+  db.exec('BEGIN');
+  try {
+    if (importMode === 'replace') {
+      db.exec('DELETE FROM favorites; DELETE FROM prompts; DELETE FROM categories;');
+      for (const card of cards) insertPromptCard(card, card.id);
+      result.added = cards.length;
+      for (const cat of categories) {
+        db.prepare(
+          'INSERT INTO categories (id, name, sort_order, created_at) VALUES (?, ?, ?, ?)'
+        ).run(cat.id, cat.name, cat.sortOrder, cat.createdAt);
+      }
+      result.categoriesAdded = categories.length;
+      for (const fav of favoriteIds) {
+        if (!ids.has(fav)) continue;
+        db.prepare('INSERT INTO favorites (id, created_at) VALUES (?, ?)').run(fav, Date.now());
+        result.favoritesAdded += 1;
+      }
+    } else {
+      const selectRow = db.prepare('SELECT * FROM prompts WHERE id = ?');
+      for (const card of cards) {
+        const existing = selectRow.get(card.id) as PromptRow | undefined;
+        if (!existing) {
+          insertPromptCard(card, card.id);
+          result.added += 1;
+          continue;
+        }
+        const existingCard = rowToCard(existing, new Set());
+        const left = { ...existingCard } as Record<string, unknown>;
+        const right = { ...card } as Record<string, unknown>;
+        for (const key of ['isFavorite', 'createdAt', 'updatedAt']) {
+          delete left[key];
+          delete right[key];
+        }
+        if (JSON.stringify(left) === JSON.stringify(right)) {
+          result.skipped += 1;
+          continue;
+        }
+        const newId = `backup-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
+        insertPromptCard(card, newId);
+        result.conflicted += 1;
+      }
+      const existingNames = new Set(
+        (db.prepare('SELECT name FROM categories').all() as { name: string }[]).map((r) => r.name)
+      );
+      for (const cat of categories) {
+        if (existingNames.has(cat.name)) continue;
+        db.prepare(
+          'INSERT INTO categories (id, name, sort_order, created_at) VALUES (?, ?, ?, ?)'
+        ).run(cat.id, cat.name, cat.sortOrder, cat.createdAt);
+        result.categoriesAdded += 1;
+      }
+      const existingFavs = new Set(
+        (db.prepare('SELECT id FROM favorites').all() as { id: string }[]).map((r) => r.id)
+      );
+      const existingPromptIds = new Set(
+        (db.prepare('SELECT id FROM prompts').all() as { id: string }[]).map((r) => r.id)
+      );
+      for (const fav of favoriteIds) {
+        if (existingFavs.has(fav) || !existingPromptIds.has(fav)) continue;
+        db.prepare('INSERT INTO favorites (id, created_at) VALUES (?, ?)').run(fav, Date.now());
+        result.favoritesAdded += 1;
+      }
+    }
+    db.exec('COMMIT');
+  } catch (error) {
+    db.exec('ROLLBACK');
+    res.status(500).json({ error: error instanceof Error ? error.message : '导入失败' });
+    return;
+  }
+  res.json({ ok: true, ...result });
 });
 
 app.listen(PORT, () => {

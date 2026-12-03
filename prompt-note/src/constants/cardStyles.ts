@@ -76,7 +76,7 @@ export const CARD_STYLES: Record<CardStyleId, CardStyleConfig> = {
 export const CARD_STYLE_LIST: CardStyleConfig[] = Object.values(CARD_STYLES);
 
 export const HEIGHT_PRESET_LABELS: Record<CardHeightPreset, { label: string; minHeightClass: string }> = {
-  compact: { label: '紧凑卡片', minHeightClass: 'min-h-[210px]' },
-  standard: { label: '标准卡片', minHeightClass: 'min-h-[268px]' },
-  tall: { label: '修长卡片', minHeightClass: 'min-h-[328px]' },
+  compact: { label: '小卡片', minHeightClass: 'min-h-[220px]' },
+  standard: { label: '标准卡片', minHeightClass: 'min-h-[320px]' },
+  tall: { label: '大卡片', minHeightClass: 'min-h-[480px]' },
 };

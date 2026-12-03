@@ -1,19 +1,21 @@
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { motion } from 'motion/react';
 import {
   ArrowLeft,
   Check,
+  Download,
   Eye,
   EyeOff,
   Pencil,
   Plus,
   Search,
   Trash2,
+  Upload,
   X,
 } from 'lucide-react';
 import { toast } from 'sonner';
 import { CARD_STYLE_LIST, HEIGHT_PRESET_LABELS } from '../constants/cardStyles';
-import { TITLE_MAX_LENGTH } from '../constants/limits';
+import { countTitleChars, TITLE_MAX_LENGTH, truncateTitle } from '../constants/limits';
 import { CategoryManager, CategoryItem } from '../components/admin/CategoryManager';
 import { CategoryTagBar } from '../components/admin/CategoryTagBar';
 import { BulkEditBar } from '../components/admin/BulkEditBar';
@@ -27,6 +29,12 @@ import {
   PromptCard,
   PromptCategory,
 } from '../types/prompt';
+import {
+  CloudBackupApplyResult,
+  CloudBackupImportMode,
+  CloudCardsBackup,
+  parseCloudBackup,
+} from '../utils/cloudBackup';
 
 interface AdminPageProps {
   token: string;
@@ -38,7 +46,7 @@ const EMPTY_FORM: CreatePromptPayload = {
   coverQuote: '',
   highlightText: '',
   promptContent: '',
-  categories: ['写作创作'],
+  categories: [],
   styleId: 'lemon-note',
   heightPreset: 'standard',
 };
@@ -65,6 +73,13 @@ export function AdminPage({ token }: AdminPageProps) {
     content: string;
     anchor: HTMLElement;
   } | null>(null);
+  const fileInputRef = useRef<HTMLInputElement | null>(null);
+  const [importPreview, setImportPreview] = useState<{
+    backup: CloudCardsBackup;
+    fileName: string;
+  } | null>(null);
+  const [importMode, setImportMode] = useState<CloudBackupImportMode>('merge');
+  const [backupBusy, setBackupBusy] = useState(false);
 
   const dynamicCategories = useMemo(
     () => categoryItems.map((c) => c.name),
@@ -94,6 +109,83 @@ export function AdminPage({ token }: AdminPageProps) {
     loadPrompts();
     loadCategories();
   }, [loadPrompts, loadCategories]);
+
+  const handleExportCloud = async () => {
+    setBackupBusy(true);
+    try {
+      const res = await fetch('/api/admin/backup', {
+        headers: { Authorization: `Bearer ${token}` },
+      });
+      if (!res.ok) throw new Error(`HTTP ${res.status}`);
+      const backup = (await res.json()) as CloudCardsBackup;
+      const blob = new Blob([JSON.stringify(backup, null, 2)], {
+        type: 'application/json;charset=utf-8',
+      });
+      const url = URL.createObjectURL(blob);
+      const anchor = document.createElement('a');
+      const stamp = new Date().toISOString().replace(/[:.]/g, '-').slice(0, 16);
+      anchor.href = url;
+      anchor.download = `promptnote-cloud-cards-${stamp}.json`;
+      document.body.appendChild(anchor);
+      anchor.click();
+      anchor.remove();
+      URL.revokeObjectURL(url);
+      toast.success(`已导出 ${backup.cards.length} 张云端卡片`);
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : '导出失败');
+    } finally {
+      setBackupBusy(false);
+    }
+  };
+
+  const handleImportFile = async (event: React.ChangeEvent<HTMLInputElement>) => {
+    const file = event.target.files?.[0];
+    if (!file) return;
+    try {
+      const text = await file.text();
+      const backup = parseCloudBackup(text);
+      setImportPreview({ backup, fileName: file.name });
+      setImportMode('merge');
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : '导入失败');
+    } finally {
+      event.target.value = '';
+    }
+  };
+
+  const handleConfirmImport = async () => {
+    if (!importPreview) return;
+    if (
+      importMode === 'replace' &&
+      !window.confirm('覆盖导入会清空当前所有云端卡片、分类和收藏，此操作不可撤销。是否继续？')
+    ) {
+      return;
+    }
+    setBackupBusy(true);
+    try {
+      const res = await fetch('/api/admin/backup/import', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${token}`,
+        },
+        body: JSON.stringify({ backup: importPreview.backup, mode: importMode }),
+      });
+      const data = (await res.json()) as CloudBackupApplyResult & { error?: string };
+      if (!res.ok) throw new Error(data.error || `HTTP ${res.status}`);
+      setImportPreview(null);
+      toast.success(
+        `导入完成：新增 ${data.added} 张，跳过 ${data.skipped} 张，冲突保留 ${data.conflicted} 张，新增分类 ${data.categoriesAdded} 个，收藏 ${data.favoritesAdded} 个`
+      );
+      loadPrompts();
+      loadCategories();
+      void notifyCategoriesChanged();
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : '导入失败');
+    } finally {
+      setBackupBusy(false);
+    }
+  };
 
   const uncategorizedCount = useMemo(
     () => prompts.filter((p) => p.categories.length === 0 || p.categories.includes('未分类')).length,
@@ -216,7 +308,7 @@ export function AdminPage({ token }: AdminPageProps) {
       toast.error('标题、金句、提示词内容均为必填');
       return;
     }
-    if (form.title.trim().length > TITLE_MAX_LENGTH) {
+    if (countTitleChars(form.title.trim()) > TITLE_MAX_LENGTH) {
       toast.error(`标题不能超过 ${TITLE_MAX_LENGTH} 个字`);
       return;
     }
@@ -289,6 +381,39 @@ export function AdminPage({ token }: AdminPageProps) {
           </h1>
         </div>
         <div className="flex items-center gap-3">
+          <button
+            type="button"
+            onClick={() => fileInputRef.current?.click()}
+            disabled={backupBusy}
+            aria-label="导入云端卡片"
+            title="导入云端卡片"
+            className="group relative inline-flex h-10 w-10 items-center justify-center rounded-full border border-black/[0.1] bg-white text-[#1D1D1F] transition-colors hover:bg-[#F5F5F7] cursor-pointer disabled:opacity-50"
+          >
+            <Upload className="w-4 h-4" strokeWidth={2} />
+            <span className="pointer-events-none absolute left-1/2 bottom-full z-20 mb-2 -translate-x-1/2 whitespace-nowrap rounded-lg bg-[#1D1D1F] px-2.5 py-1.5 text-[11px] font-medium text-white opacity-0 shadow-lg transition-opacity duration-150 group-hover:opacity-100 group-focus-visible:opacity-100">
+              导入云端卡片
+            </span>
+          </button>
+          <button
+            type="button"
+            onClick={handleExportCloud}
+            disabled={backupBusy}
+            aria-label="导出云端卡片"
+            title="导出云端卡片"
+            className="group relative inline-flex h-10 w-10 items-center justify-center rounded-full border border-black/[0.1] bg-white text-[#1D1D1F] transition-colors hover:bg-[#F5F5F7] cursor-pointer disabled:opacity-50"
+          >
+            <Download className="w-4 h-4" strokeWidth={2} />
+            <span className="pointer-events-none absolute left-1/2 bottom-full z-20 mb-2 -translate-x-1/2 whitespace-nowrap rounded-lg bg-[#1D1D1F] px-2.5 py-1.5 text-[11px] font-medium text-white opacity-0 shadow-lg transition-opacity duration-150 group-hover:opacity-100 group-focus-visible:opacity-100">
+              导出云端卡片
+            </span>
+          </button>
+          <input
+            ref={fileInputRef}
+            type="file"
+            accept=".json,application/json"
+            onChange={handleImportFile}
+            className="hidden"
+          />
           <button
             type="button"
             onClick={() => setShowCategories(true)}
@@ -517,17 +642,18 @@ export function AdminPage({ token }: AdminPageProps) {
                   </label>
                   <span
                     className={`text-[11px] tabular-nums ${
-                      form.title.length >= TITLE_MAX_LENGTH ? 'text-[#FF3B30]' : 'text-[#AEAEB2]'
+                      countTitleChars(form.title) >= TITLE_MAX_LENGTH ? 'text-[#FF3B30]' : 'text-[#AEAEB2]'
                     }`}
                   >
-                    {form.title.length} / {TITLE_MAX_LENGTH}
+                    {countTitleChars(form.title)} / {TITLE_MAX_LENGTH}
                   </span>
                 </div>
-                <input
+                <textarea
+                  rows={2}
                   value={form.title}
-                  onChange={(e) => setForm({ ...form, title: e.target.value })}
-                  maxLength={TITLE_MAX_LENGTH}
-                  className="w-full h-10 px-3.5 rounded-xl bg-[#F5F5F7] text-[13px] focus:outline-none focus:ring-2 focus:ring-[#0071E3]/20"
+                  onChange={(e) => setForm({ ...form, title: truncateTitle(e.target.value) })}
+                  placeholder="请输入标题（支持换行）"
+                  className="w-full min-h-[56px] px-3.5 py-2.5 rounded-xl bg-[#F5F5F7] text-[13px] leading-[1.6] focus:outline-none focus:ring-2 focus:ring-[#0071E3]/20 resize-y"
                 />
               </div>
               <div>
@@ -681,6 +807,87 @@ export function AdminPage({ token }: AdminPageProps) {
                 className="px-5 py-2.5 rounded-full bg-[#FF3B30] text-white text-[13px] font-medium cursor-pointer"
               >
                 确认删除
+              </button>
+            </div>
+          </motion.div>
+        </div>
+      )}
+
+      {importPreview && (
+        <div className="fixed inset-0 z-[60] flex items-center justify-center p-4">
+          <div className="absolute inset-0 bg-black/35" onClick={() => setImportPreview(null)} />
+          <motion.div
+            initial={{ opacity: 0, scale: 0.96 }}
+            animate={{ opacity: 1, scale: 1 }}
+            className="relative z-10 w-full max-w-md rounded-[22px] bg-white p-6 shadow-[0_24px_80px_rgba(0,0,0,0.22)]"
+          >
+            <div className="flex items-start justify-between gap-4">
+              <h2 className="text-[18px] font-bold text-[#1D1D1F]">导入云端卡片</h2>
+              <button
+                type="button"
+                onClick={() => setImportPreview(null)}
+                className="h-8 w-8 rounded-full bg-black/[0.05] hover:bg-black/[0.1] flex items-center justify-center cursor-pointer"
+                aria-label="关闭"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+            <p className="mt-2 text-[12px] text-[#86868B] leading-[1.6] break-all">
+              {importPreview.fileName} · {importPreview.backup.cards.length} 张卡片 ·{' '}
+              {importPreview.backup.categories.length} 个分类 ·{' '}
+              {importPreview.backup.favoriteIds.length} 个收藏关系
+            </p>
+
+            <div className="mt-5 space-y-2">
+              <label className="flex gap-3 p-3 rounded-xl border border-black/[0.08] cursor-pointer">
+                <input
+                  type="radio"
+                  name="cloud-import-mode"
+                  checked={importMode === 'merge'}
+                  onChange={() => setImportMode('merge')}
+                  className="mt-1 accent-[#0071E3]"
+                />
+                <span>
+                  <span className="block text-[13px] font-semibold text-[#1D1D1F]">
+                    合并导入（推荐）
+                  </span>
+                  <span className="block mt-0.5 text-[11px] text-[#86868B] leading-[1.5]">
+                    保留现有卡片；同 ID 冲突时保留两份，并合并分类与收藏。
+                  </span>
+                </span>
+              </label>
+              <label className="flex gap-3 p-3 rounded-xl border border-black/[0.08] cursor-pointer">
+                <input
+                  type="radio"
+                  name="cloud-import-mode"
+                  checked={importMode === 'replace'}
+                  onChange={() => setImportMode('replace')}
+                  className="mt-1 accent-[#FF3B30]"
+                />
+                <span>
+                  <span className="block text-[13px] font-semibold text-[#1D1D1F]">覆盖导入</span>
+                  <span className="block mt-0.5 text-[11px] text-[#86868B] leading-[1.5]">
+                    清空当前所有云端卡片、分类和收藏，仅保留备份文件中的内容。
+                  </span>
+                </span>
+              </label>
+            </div>
+
+            <div className="mt-6 flex justify-end gap-3">
+              <button
+                type="button"
+                onClick={() => setImportPreview(null)}
+                className="px-5 py-2.5 rounded-full border border-black/[0.1] text-[13px] cursor-pointer"
+              >
+                取消
+              </button>
+              <button
+                type="button"
+                onClick={handleConfirmImport}
+                disabled={backupBusy}
+                className="px-5 py-2.5 rounded-full bg-[#1D1D1F] text-white text-[13px] font-medium cursor-pointer disabled:opacity-50"
+              >
+                {backupBusy ? '导入中…' : '确认导入'}
               </button>
             </div>
           </motion.div>

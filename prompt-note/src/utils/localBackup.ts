@@ -1,5 +1,5 @@
 import { CARD_STYLES, HEIGHT_PRESET_LABELS } from '../constants/cardStyles';
-import { TITLE_MAX_LENGTH } from '../constants/limits';
+import { truncateTitle } from '../constants/limits';
 import {
   CardHeightPreset,
   CardStyleConfig,
@@ -84,12 +84,12 @@ function normalizeBackupCard(value: unknown, index: number): PromptCard {
 
   return {
     id,
-    title: title.slice(0, TITLE_MAX_LENGTH),
+    title: truncateTitle(title),
     description: typeof value.description === 'string' ? value.description.trim() : '',
     coverQuote:
       typeof value.coverQuote === 'string'
         ? value.coverQuote.trim()
-        : title.slice(0, TITLE_MAX_LENGTH),
+        : truncateTitle(title),
     highlightText: typeof value.highlightText === 'string' ? value.highlightText : undefined,
     promptContent,
     categories: normalizeCategories(value.categories),

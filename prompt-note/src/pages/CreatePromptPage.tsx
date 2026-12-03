@@ -5,8 +5,8 @@ import { Link, useNavigate } from 'react-router-dom';
 import { toast } from 'sonner';
 import { QuoteCover } from '../components/cards/QuoteCover';
 import { StylePicker } from '../components/create/StylePicker';
-import { CARD_STYLE_LIST, HEIGHT_PRESET_LABELS, PROMPT_CATEGORIES } from '../constants/cardStyles';
-import { TITLE_MAX_LENGTH } from '../constants/limits';
+import { CARD_STYLE_LIST, HEIGHT_PRESET_LABELS } from '../constants/cardStyles';
+import { countTitleChars, TITLE_MAX_LENGTH, truncateTitle } from '../constants/limits';
 import { useCategories } from '../context/CategoryContext';
 import { usePromptStore } from '../context/PromptContext';
 import {
@@ -34,9 +34,7 @@ export function CreatePromptPage({ embedded = false, authToken, onCancel, onCrea
 
   const [title, setTitle] = useState('');
   const [promptContent, setPromptContent] = useState('');
-  const [selectedCategories, setSelectedCategories] = useState<PromptCategory[]>([
-    categories[0] ?? PROMPT_CATEGORIES[0],
-  ]);
+  const [selectedCategories, setSelectedCategories] = useState<PromptCategory[]>([]);
 
   // 高级选项
   const [showAdvanced, setShowAdvanced] = useState(false);
@@ -51,13 +49,9 @@ export function CreatePromptPage({ embedded = false, authToken, onCancel, onCrea
   const [variableDefaults, setVariableDefaults] = useState<Record<string, string>>({});
   const [isVisible, setIsVisible] = useState(true);
 
-  // 后台分类变更同步过来后，修正已失效的默认选中项
+  // 后台分类变更同步过来后，仅移除已失效的选中项，不再自动补默认值
   useEffect(() => {
-    setSelectedCategories((prev) => {
-      const valid = prev.filter((c) => categories.includes(c));
-      if (valid.length) return valid;
-      return categories.length ? [categories[0]] : [];
-    });
+    setSelectedCategories((prev) => prev.filter((c) => categories.includes(c)));
   }, [categories]);
 
   const variables = useMemo(
@@ -90,7 +84,7 @@ export function CreatePromptPage({ embedded = false, authToken, onCancel, onCrea
       toast.error('请填写卡片标题');
       return;
     }
-    if (cleanTitle.length > TITLE_MAX_LENGTH) {
+    if (countTitleChars(cleanTitle) > TITLE_MAX_LENGTH) {
       toast.error(`标题不能超过 ${TITLE_MAX_LENGTH} 个字`);
       return;
     }
@@ -155,7 +149,7 @@ export function CreatePromptPage({ embedded = false, authToken, onCancel, onCrea
           </button>
         ) : (
           <Link
-            to="/"
+            to="/myprompts/created"
             className="inline-flex items-center gap-1.5 text-[13px] font-medium text-[#6E6E73] hover:text-[#1D1D1F] transition-colors"
           >
             <ArrowLeft className="w-4 h-4" />
@@ -174,18 +168,30 @@ export function CreatePromptPage({ embedded = false, authToken, onCancel, onCrea
           className="lg:col-span-7 rounded-[24px] bg-white border border-black/[0.06] p-6 sm:p-8 shadow-[0_2px_12px_rgba(0,0,0,0.03)] space-y-7"
         >
           <div className="space-y-3">
-            <div className="flex items-center justify-between">
+            <div className="flex items-center justify-between gap-3">
               <label className="block text-[14px] font-semibold text-[#1D1D1F]">
                 1. 封面视觉风格
               </label>
-              <button
-                type="button"
-                onClick={shuffleStyle}
-                className="inline-flex items-center gap-1 rounded-full bg-[#F5F5F7] px-2.5 py-1 text-[11px] font-medium text-[#1D1D1F] hover:bg-[#EAEAEF] transition-colors cursor-pointer"
-              >
-                <RefreshCw className="w-3 h-3" />
-                换一个
-              </button>
+              <div className="flex items-center gap-0.5 rounded-lg bg-[#F5F5F7] p-0.5">
+                {(Object.keys(HEIGHT_PRESET_LABELS) as CardHeightPreset[]).map((preset) => {
+                  const isActive = heightPreset === preset;
+                  return (
+                    <button
+                      key={preset}
+                      type="button"
+                      aria-pressed={isActive}
+                      onClick={() => setHeightPreset(preset)}
+                      className={`rounded-md px-2 py-1 text-[11px] font-medium whitespace-nowrap transition-colors cursor-pointer ${
+                        isActive
+                          ? 'bg-white text-[#1D1D1F] shadow-xs'
+                          : 'text-[#6E6E73] hover:text-[#1D1D1F]'
+                      }`}
+                    >
+                      {HEIGHT_PRESET_LABELS[preset].label}
+                    </button>
+                  );
+                })}
+              </div>
             </div>
             <div className="flex items-center gap-3 rounded-2xl border border-black/[0.08] bg-white p-3">
               <div
@@ -200,18 +206,31 @@ export function CreatePromptPage({ embedded = false, authToken, onCancel, onCrea
                   style={{ backgroundColor: currentStyle.highlightColor }}
                 />
               </div>
-              <div className="min-w-0">
+              <div className="min-w-0 flex-1">
                 <div className="text-[13px] font-semibold text-[#1D1D1F]">{currentStyle.name}</div>
                 <div className="text-[11px] text-[#86868B] truncate">{currentStyle.subtitle}</div>
-                {styleConfig && <div className="mt-0.5 text-[11px] text-[#0071E3]">扩展配色</div>}
+                {styleConfig && (
+                  <div className="mt-0.5 flex items-center gap-1.5 text-[11px]">
+                    <span className="text-[#0071E3]">扩展配色</span>
+                    <span className="text-[#6E6E73]">{styleConfig.seedColor?.toUpperCase() ?? ''}</span>
+                  </div>
+                )}
               </div>
+              <button
+                type="button"
+                onClick={shuffleStyle}
+                className="inline-flex shrink-0 items-center gap-1 rounded-full bg-[#F5F5F7] px-2.5 py-1 text-[11px] font-medium text-[#1D1D1F] hover:bg-[#EAEAEF] transition-colors cursor-pointer"
+              >
+                <RefreshCw className="w-3 h-3" />
+                换一个
+              </button>
             </div>
           </div>
 
           <div className="space-y-2.5">
             <div className="flex items-center justify-between">
               <label className="block text-[14px] font-semibold text-[#1D1D1F]">
-                2. 标签分类
+                2. 标签分类 <span className="text-[#FF3B30]">*</span>
               </label>
               <span className="text-[11px] text-[#86868B]">
                 已选 {selectedCategories.length} 个
@@ -245,24 +264,23 @@ export function CreatePromptPage({ embedded = false, authToken, onCancel, onCrea
           <div className="space-y-2">
             <div className="flex items-baseline justify-between gap-3">
               <label htmlFor="card-title" className="block text-[14px] font-semibold text-[#1D1D1F]">
-                3. 标题（最多 {TITLE_MAX_LENGTH} 字）
+                3. 标题（最多 {TITLE_MAX_LENGTH} 字） <span className="text-[#FF3B30]">*</span>
               </label>
               <span
                 className={`text-[11px] tabular-nums ${
-                  title.length >= TITLE_MAX_LENGTH ? 'text-[#FF3B30]' : 'text-[#AEAEB2]'
+                  countTitleChars(title) >= TITLE_MAX_LENGTH ? 'text-[#FF3B30]' : 'text-[#AEAEB2]'
                 }`}
               >
-                {title.length} / {TITLE_MAX_LENGTH}
+                {countTitleChars(title)} / {TITLE_MAX_LENGTH}
               </span>
             </div>
-            <input
+            <textarea
               id="card-title"
-              type="text"
+              rows={2}
               value={title}
-              onChange={(e) => setTitle(e.target.value)}
-              placeholder="标题"
-              maxLength={TITLE_MAX_LENGTH}
-              className="w-full h-11 rounded-xl bg-[#F5F5F7] border border-transparent px-4 text-[14px] text-[#1D1D1F] placeholder:text-[#86868B] focus:bg-white focus:border-[#0071E3] focus:outline-none focus:ring-3 focus:ring-[#0071E3]/15 transition-all"
+              onChange={(e) => setTitle(truncateTitle(e.target.value))}
+              placeholder="请输入标题（支持换行）"
+              className="w-full min-h-[64px] rounded-xl bg-[#F5F5F7] border border-transparent px-4 py-2.5 text-[14px] leading-[1.6] text-[#1D1D1F] placeholder:text-[#86868B] focus:bg-white focus:border-[#0071E3] focus:outline-none focus:ring-3 focus:ring-[#0071E3]/15 transition-all resize-y"
             />
           </div>
 
@@ -271,7 +289,7 @@ export function CreatePromptPage({ embedded = false, authToken, onCancel, onCrea
               htmlFor="prompt-content"
               className="block text-[14px] font-semibold text-[#1D1D1F]"
             >
-              4. 提示词
+              4. 提示词 <span className="text-[#FF3B30]">*</span>
             </label>
             <textarea
               id="prompt-content"
@@ -329,44 +347,20 @@ export function CreatePromptPage({ embedded = false, authToken, onCancel, onCrea
                 />
               </div>
 
-              <div className="space-y-2.5">
-                <label className="block text-[14px] font-semibold text-[#1D1D1F]">
-                  卡片比例高度
-                </label>
-                <div className="flex items-center gap-1.5 p-1 bg-[#F5F5F7] rounded-xl">
-                  {(Object.keys(HEIGHT_PRESET_LABELS) as CardHeightPreset[]).map((preset) => {
-                    const isActive = heightPreset === preset;
-                    return (
-                      <button
-                        key={preset}
-                        type="button"
-                        onClick={() => setHeightPreset(preset)}
-                        className={`flex-1 py-2 px-2 rounded-lg text-[12px] font-medium whitespace-nowrap transition-all cursor-pointer ${
-                          isActive
-                            ? 'bg-white text-[#1D1D1F] shadow-xs'
-                            : 'text-[#6E6E73] hover:text-[#1D1D1F]'
-                        }`}
-                      >
-                        {HEIGHT_PRESET_LABELS[preset].label}
-                      </button>
-                    );
-                  })}
-                </div>
-              </div>
-
               <div className="space-y-2">
                 <label
-                  htmlFor="highlight-text"
-                  className="block text-[13px] font-medium text-[#1D1D1F]"
+                  htmlFor="highlight-word"
+                  className="block text-[14px] font-semibold text-[#1D1D1F]"
                 >
-                  荧光笔高亮关键词
+                  高亮词
                 </label>
                 <input
-                  id="highlight-text"
+                  id="highlight-word"
                   type="text"
                   value={highlightText}
                   onChange={(e) => setHighlightText(e.target.value)}
-                  placeholder="高亮关键词"
+                  placeholder="高亮词"
+                  autoComplete="off"
                   className="w-full h-10 rounded-xl bg-[#F5F5F7] border border-transparent px-3.5 text-[13px] text-[#1D1D1F] placeholder:text-[#86868B] focus:bg-white focus:border-[#0071E3] focus:outline-none focus:ring-3 focus:ring-[#0071E3]/15 transition-all"
                 />
               </div>
@@ -374,7 +368,7 @@ export function CreatePromptPage({ embedded = false, authToken, onCancel, onCrea
               <div className="space-y-2">
                 <label
                   htmlFor="card-description"
-                  className="block text-[13px] font-medium text-[#1D1D1F]"
+                  className="block text-[14px] font-semibold text-[#1D1D1F]"
                 >
                   描述信息（选填）
                 </label>
@@ -439,7 +433,7 @@ export function CreatePromptPage({ embedded = false, authToken, onCancel, onCrea
               </button>
             ) : (
               <Link
-                to="/"
+                to="/myprompts/created"
                 className="px-5 py-2.5 rounded-full border border-black/[0.1] text-[13px] font-medium text-[#1D1D1F] hover:bg-[#F5F5F7] transition-colors"
               >
                 取消
