@@ -6,7 +6,7 @@
   const HOST_ID = 'promptnote-extension-host';
   const API_BASE_KEY = 'promptnoteApiBase';
   const GEOMETRY_KEY = 'promptnote:extensionGeometry';
-  const DEFAULT_API_BASE = 'http://localhost:3031';
+  const DEFAULT_API_BASE = 'https://a2eb76d3263cbb385.app.workbuddy.host/api?sharecode=AMYNFESSRT';
   const MIN_WIDTH = 360;
   const MIN_HEIGHT = 420;
 

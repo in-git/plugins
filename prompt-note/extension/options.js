@@ -1,5 +1,5 @@
 const API_BASE_KEY = 'promptnoteApiBase';
-const DEFAULT_API_BASE = 'http://localhost:3031';
+const DEFAULT_API_BASE = 'https://a2eb76d3263cbb385.app.workbuddy.host/api?sharecode=AMYNFESSRT';
 
 const input = document.getElementById('apiBase');
 const status = document.getElementById('status');

@@ -20,9 +20,9 @@
   <body>
     <main>
       <h1>Prompt Note 插件设置</h1>
-      <p>插件通过该地址访问本地后端 API。若后端使用了其他端口，请在此修改；修改后重新打开面板即可生效。</p>
+      <p>插件通过该地址访问后端 API，默认已指向部署好的线上服务；如需切换到本地后端，请在此修改，修改后重新打开面板即可生效。</p>
       <label for="apiBase">后端 API 地址</label>
-      <input id="apiBase" type="url" placeholder="http://localhost:3031" spellcheck="false" />
+      <input id="apiBase" type="url" placeholder="https://a2eb76d3263cbb385.app.workbuddy.host/api?sharecode=AMYNFESSRT" spellcheck="false" />
       <button id="save" type="button">保存设置</button>
       <div id="status" role="status"></div>
     </main>
