@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "文龙二维码助手",
-  "version": "1.0.25",
+  "version": "1.0.26",
   "description": "右键菜单一键把当前页面、选中文字或链接生成二维码，悬浮窗出现在最后一次鼠标点击的位置，点击页面其他位置关闭。",
   "icons": {
     "16": "icons/icon16.png",

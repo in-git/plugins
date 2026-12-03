@@ -7,7 +7,7 @@ import { HeroUIProvider, Tooltip } from '@heroui/react';
 // content.js 只负责消息桥接，渲染与交互全部在这里完成。
 
 const MAX_CHARS = 2048;
-const PANEL_WIDTH = 264;
+const PANEL_WIDTH = 350;
 const PANEL_HEIGHT_ESTIMATE = 520;
 
 const PRESETS = [

@@ -106,27 +106,6 @@
             >
               功能预览
             </button>
-            <button
-              type="button"
-              data-nav-index="2"
-              class="text-sm font-medium transition-colors whitespace-nowrap shrink-0 cursor-pointer py-1 border-b-2 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#165DFF] text-slate-500 border-transparent hover:text-slate-900 dark:text-slate-400 dark:hover:text-white"
-            >
-              核心功能
-            </button>
-            <button
-              type="button"
-              data-nav-index="3"
-              class="text-sm font-medium transition-colors whitespace-nowrap shrink-0 cursor-pointer py-1 border-b-2 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#165DFF] text-slate-500 border-transparent hover:text-slate-900 dark:text-slate-400 dark:hover:text-white"
-            >
-              隐私安全
-            </button>
-            <button
-              type="button"
-              data-nav-index="5"
-              class="text-sm font-medium transition-colors whitespace-nowrap shrink-0 cursor-pointer py-1 border-b-2 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#165DFF] text-slate-500 border-transparent hover:text-slate-900 dark:text-slate-400 dark:hover:text-white"
-            >
-              兼容安装
-            </button>
           </nav>
 
           <div class="flex items-center gap-2.5 shrink-0">
@@ -178,9 +157,6 @@
           <nav aria-label="Mobile" class="flex flex-col gap-1">
             <button type="button" data-nav-index="0" class="w-full text-left px-3 py-2.5 rounded-lg text-sm font-medium text-slate-700 hover:bg-slate-100 dark:text-slate-200 dark:hover:bg-white/10 cursor-pointer">概览</button>
             <button type="button" data-nav-index="1" class="w-full text-left px-3 py-2.5 rounded-lg text-sm font-medium text-slate-700 hover:bg-slate-100 dark:text-slate-200 dark:hover:bg-white/10 cursor-pointer">功能预览</button>
-            <button type="button" data-nav-index="2" class="w-full text-left px-3 py-2.5 rounded-lg text-sm font-medium text-slate-700 hover:bg-slate-100 dark:text-slate-200 dark:hover:bg-white/10 cursor-pointer">核心功能</button>
-            <button type="button" data-nav-index="3" class="w-full text-left px-3 py-2.5 rounded-lg text-sm font-medium text-slate-700 hover:bg-slate-100 dark:text-slate-200 dark:hover:bg-white/10 cursor-pointer">隐私安全</button>
-            <button type="button" data-nav-index="5" class="w-full text-left px-3 py-2.5 rounded-lg text-sm font-medium text-slate-700 hover:bg-slate-100 dark:text-slate-200 dark:hover:bg-white/10 cursor-pointer">兼容安装</button>
           </nav>
         </div>
       </header>
@@ -192,12 +168,7 @@
         class="hidden lg:flex fixed right-6 top-1/2 -translate-y-1/2 z-40 flex-col items-end gap-3.5"
       ></nav>
 
-      <main class="w-full lg:h-screen lg:overflow-hidden">
-        <div
-          id="sections-track"
-          class="w-full will-change-transform"
-          style="transition: transform 0.65s cubic-bezier(0.22, 1, 0.36, 1); transform: translateY(0vh);"
-        >
+      <main class="w-full">
           <!-- Hero -->
           <section
             id="hero"
@@ -222,10 +193,10 @@
                   class="text-4xl sm:text-5xl lg:text-6xl font-semibold tracking-tight text-white leading-[1.12]"
                   style="text-wrap: balance"
                 >
-                  右键一下，二维码即来
+                  文龙二维码助手
                 </h1>
                 <p class="text-base sm:text-lg lg:text-xl text-slate-300 max-w-xl leading-relaxed mx-auto">
-                  当前页面、选中文字、链接或图片，一键生成二维码。
+                  选中的文本，图片，链接都可以转成二维码
                 </p>
 
                 <div class="pt-2 flex flex-wrap items-center justify-center gap-3.5">
@@ -235,7 +206,7 @@
                     class="inline-flex items-center justify-center gap-2 font-medium rounded-lg transition-colors duration-150 whitespace-nowrap shrink-0 cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#165DFF] disabled:opacity-50 disabled:pointer-events-none bg-[#165DFF] text-white hover:bg-[#0E4BE0] active:bg-[#0A3EC2] shadow-lg shadow-[#165DFF]/30 h-11 px-6 text-sm lg:h-14 lg:px-10 lg:text-base lg:font-semibold lg:rounded-xl"
                   >
                     <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="w-4 h-4 lg:w-5 lg:h-5" aria-hidden="true"><polygon points="6 3 20 12 6 21 6 3" /></svg>
-                    查看功能预览
+                    立即体验
                   </button>
                 </div>
               </div>
@@ -323,257 +294,6 @@
               </div>
             </div>
           </section>
-
-          <!-- Core engine -->
-          <section
-            id="core-engine"
-            class="lg:h-screen lg:overflow-hidden py-16 lg:py-0 lg:pt-16 px-4 sm:px-6 flex items-center bg-white dark:bg-[#090B10]"
-          >
-            <div class="max-w-6xl mx-auto w-full grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-12 items-stretch">
-              <div class="lg:col-span-5 flex flex-col justify-between gap-6 py-2">
-                <div class="space-y-4">
-                  <h2
-                    class="text-3xl sm:text-4xl lg:text-[40px] font-semibold tracking-tight text-slate-900 dark:text-white leading-[1.15]"
-                    style="text-wrap: balance"
-                  >
-                    生成、设置、导出，一站完成
-                  </h2>
-                  <p class="text-sm sm:text-base text-slate-600 dark:text-slate-400 leading-relaxed">
-                    无需打开第三方网站，所有操作都在当前页面。
-                  </p>
-                </div>
-
-                <div class="divide-y divide-slate-200 dark:divide-white/10 border-y border-slate-200 dark:border-white/10">
-                  <button type="button" data-highlight="0" class="w-full py-4 text-left flex items-start gap-4 group cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#165DFF]">
-                    <span data-hl-index class="font-mono text-xs pt-1 tabular-nums transition-colors text-[#165DFF] font-semibold">01</span>
-                    <div class="space-y-1">
-                      <div data-hl-title class="text-base font-medium transition-colors text-slate-950 dark:text-white">右键生成</div>
-                      <p class="text-sm text-slate-500 dark:text-slate-400">当前页面、选中文字、链接、图片、视频与音频均可生成。</p>
-                    </div>
-                  </button>
-                  <button type="button" data-highlight="1" class="w-full py-4 text-left flex items-start gap-4 group cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#165DFF]">
-                    <span data-hl-index class="font-mono text-xs pt-1 tabular-nums transition-colors text-slate-400 dark:text-slate-500">02</span>
-                    <div class="space-y-1">
-                      <div data-hl-title class="text-base font-medium transition-colors text-slate-700 group-hover:text-slate-950 dark:text-slate-300 dark:group-hover:text-white">面板与编辑</div>
-                      <p class="text-sm text-slate-500 dark:text-slate-400">面板内可直接输入内容，实时显示字符数并即时刷新二维码。</p>
-                    </div>
-                  </button>
-                  <button type="button" data-highlight="2" class="w-full py-4 text-left flex items-start gap-4 group cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#165DFF]">
-                    <span data-hl-index class="font-mono text-xs pt-1 tabular-nums transition-colors text-slate-400 dark:text-slate-500">03</span>
-                    <div class="space-y-1">
-                      <div data-hl-title class="text-base font-medium transition-colors text-slate-700 group-hover:text-slate-950 dark:text-slate-300 dark:group-hover:text-white">复制与导出</div>
-                      <p class="text-sm text-slate-500 dark:text-slate-400">配色预设、纠错等级、边距与前景 / 背景色可调，支持导出 PNG。</p>
-                    </div>
-                  </button>
-                </div>
-              </div>
-
-              <div class="lg:col-span-7 flex">
-                <div class="relative overflow-hidden bg-[#0B0D12] w-full min-h-[280px] lg:h-[460px] rounded-xl border border-slate-200 dark:border-white/10">
-                  <img
-                    src="assets/images/feature.jpg"
-                    alt="文龙二维码助手 悬浮二维码面板与设置抽屉"
-                    referrerpolicy="no-referrer"
-                    class="w-full h-full object-cover transition-transform duration-500 hover:scale-[1.02]"
-                  />
-                </div>
-              </div>
-            </div>
-          </section>
-
-          <!-- Precision -->
-          <section
-            id="precision"
-            class="relative lg:h-screen lg:overflow-hidden min-h-[600px] py-20 lg:py-0 px-4 sm:px-6 flex items-center bg-[#06070A] text-white"
-          >
-            <div class="relative overflow-hidden bg-[#0B0D12] absolute inset-0 w-full h-full">
-              <img
-                src="assets/images/privacy.jpg"
-                alt="暗色精密玻璃材质结构，象征本地数据安全"
-                referrerpolicy="no-referrer"
-                class="w-full h-full object-cover opacity-70"
-              />
-            </div>
-            <div
-              aria-hidden="true"
-              class="absolute inset-0 bg-gradient-to-r from-[#06070A] via-[#06070A]/80 to-transparent"
-            ></div>
-
-            <div class="relative z-10 max-w-6xl mx-auto w-full">
-              <div class="max-w-2xl space-y-8">
-                <div class="space-y-4">
-                  <h2
-                    class="text-3xl sm:text-4xl lg:text-5xl font-semibold tracking-tight text-white leading-[1.15]"
-                    style="text-wrap: balance"
-                  >
-                    样式隔离，不打扰网页
-                  </h2>
-                  <p class="text-base sm:text-lg text-slate-300 leading-relaxed">
-                    面板运行在 Shadow DOM 中，跟随系统深色模式，不修改页面原有样式，也不上传任何内容。
-                  </p>
-                </div>
-
-                <div class="grid grid-cols-2 gap-8 pt-6 border-t border-white/15 max-w-md">
-                  <div>
-                    <div class="text-3xl sm:text-4xl font-semibold tracking-tight text-white tabular-nums">
-                      0
-                    </div>
-                    <div class="mt-1 text-xs text-slate-400">数据上传</div>
-                  </div>
-                  <div>
-                    <div class="text-3xl sm:text-4xl font-semibold tracking-tight text-[#165DFF] tabular-nums">
-                      100%
-                    </div>
-                    <div class="mt-1 text-xs text-slate-400">本地生成</div>
-                  </div>
-                </div>
-              </div>
-            </div>
-          </section>
-
-          <!-- Architecture / Simplicity -->
-          <section
-            id="architecture"
-            class="relative lg:h-screen lg:overflow-hidden min-h-[600px] py-20 lg:py-0 px-4 sm:px-6 flex flex-col justify-end bg-[#06070A] text-white"
-          >
-            <div class="relative overflow-hidden bg-[#0B0D12] absolute inset-0 w-full h-full">
-              <img
-                src="assets/images/workflow.jpg"
-                alt="极简暗调钢构与烟熏玻璃空间"
-                referrerpolicy="no-referrer"
-                class="w-full h-full object-cover opacity-65"
-              />
-            </div>
-            <div
-              aria-hidden="true"
-              class="absolute inset-0 bg-gradient-to-t from-[#06070A] via-[#06070A]/65 to-[#06070A]/30"
-            ></div>
-
-            <div class="relative z-10 max-w-6xl mx-auto w-full pb-8 lg:pb-16 space-y-10">
-              <div class="max-w-2xl space-y-3">
-                <h2
-                  class="text-3xl sm:text-4xl lg:text-5xl font-semibold tracking-tight text-white leading-[1.15]"
-                  style="text-wrap: balance"
-                >
-                  三步开始，右键即用
-                </h2>
-                <p class="text-base sm:text-lg text-slate-300">
-                  安装后无需配置，任何网页都能快速生成二维码。
-                </p>
-              </div>
-
-              <div class="grid grid-cols-1 md:grid-cols-3 gap-6 pt-6 border-t border-white/15">
-                <div class="space-y-1.5">
-                  <div class="flex items-center gap-2.5">
-                    <span class="font-mono text-xs text-[#165DFF] tabular-nums">01</span>
-                    <h3 class="text-base font-semibold text-white">右键生成</h3>
-                  </div>
-                  <p class="text-sm text-slate-400">在页面任意位置右键，选择生成二维码。</p>
-                </div>
-                <div class="space-y-1.5">
-                  <div class="flex items-center gap-2.5">
-                    <span class="font-mono text-xs text-[#165DFF] tabular-nums">02</span>
-                    <h3 class="text-base font-semibold text-white">调整外观</h3>
-                  </div>
-                  <p class="text-sm text-slate-400">在设置抽屉中选择配色、纠错等级与边距。</p>
-                </div>
-                <div class="space-y-1.5">
-                  <div class="flex items-center gap-2.5">
-                    <span class="font-mono text-xs text-[#165DFF] tabular-nums">03</span>
-                    <h3 class="text-base font-semibold text-white">复制或导出</h3>
-                  </div>
-                  <p class="text-sm text-slate-400">复制内容或直接把二维码保存为 PNG。</p>
-                </div>
-              </div>
-            </div>
-          </section>
-
-          <!-- Enterprise -->
-          <section
-            id="enterprise"
-            class="relative lg:h-screen lg:overflow-hidden min-h-[600px] py-20 lg:py-0 px-4 sm:px-6 flex items-center bg-[#06070A] text-white"
-          >
-            <div class="relative overflow-hidden bg-[#0B0D12] absolute inset-0 w-full h-full">
-              <img
-                src="assets/images/faq.jpg"
-                alt="暗色玻璃幕墙与数据中心走廊"
-                referrerpolicy="no-referrer"
-                class="w-full h-full object-cover opacity-70"
-              />
-            </div>
-            <div
-              aria-hidden="true"
-              class="absolute inset-0 bg-gradient-to-t from-[#06070A]/95 via-[#06070A]/55 to-[#06070A]/75"
-            ></div>
-
-            <div class="relative z-10 max-w-6xl mx-auto w-full text-center flex flex-col items-center">
-              <div class="max-w-2xl space-y-5">
-                <h2
-                  class="text-3xl sm:text-4xl lg:text-5xl font-semibold tracking-tight text-white leading-[1.15]"
-                  style="text-wrap: balance"
-                >
-                  适配 Edge 与 Chromium 浏览器
-                </h2>
-                <p class="text-base sm:text-lg text-slate-300 leading-relaxed">
-                  支持 Edge、Chrome 等 Chromium 内核浏览器，样式运行在 Shadow DOM 中，不影响网页本身。
-                </p>
-              </div>
-            </div>
-          </section>
-
-          <!-- Final CTA -->
-          <section
-            id="cta"
-            class="relative lg:h-screen lg:overflow-hidden pt-20 px-4 sm:px-6 flex flex-col justify-between bg-white dark:bg-[#06070A]"
-          >
-            <div
-              aria-hidden="true"
-              class="pointer-events-none absolute inset-0 bg-[radial-gradient(ellipse_at_center,rgba(22,93,255,0.10),transparent_60%)]"
-            ></div>
-
-            <div class="relative z-10 flex-1 flex items-center justify-center py-20 lg:py-0">
-              <div class="max-w-2xl w-full text-center space-y-7">
-                <h2
-                  class="text-3xl sm:text-4xl lg:text-5xl font-semibold tracking-tight text-slate-900 dark:text-white leading-[1.15]"
-                  style="text-wrap: balance"
-                >
-                  右键一下，二维码到手
-                </h2>
-                <p class="text-base sm:text-lg text-slate-600 dark:text-slate-400">
-                  打开任意网页，右键即可生成二维码。
-                </p>
-
-                <div class="flex flex-wrap items-center justify-center gap-3.5">
-                  <button
-                    type="button"
-                    data-goto="1"
-                    class="inline-flex items-center justify-center gap-2 font-medium rounded-lg transition-colors duration-150 whitespace-nowrap shrink-0 cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#165DFF] disabled:opacity-50 disabled:pointer-events-none bg-[#165DFF] text-white hover:bg-[#0E4BE0] active:bg-[#0A3EC2] shadow-lg shadow-[#165DFF]/30 h-11 px-6 text-sm lg:h-14 lg:px-10 lg:text-base lg:font-semibold lg:rounded-xl"
-                  >
-                    回看功能预览
-                  </button>
-                </div>
-              </div>
-            </div>
-
-            <footer class="relative z-10 max-w-6xl mx-auto w-full border-t border-slate-200 dark:border-white/10 py-6 flex flex-col sm:flex-row items-center justify-between gap-4 text-xs text-slate-500 dark:text-slate-400">
-              <div class="flex items-center gap-3">
-                <span class="font-semibold text-slate-900 dark:text-white">文龙二维码助手</span>
-                <span aria-hidden="true">·</span>
-                <span>© 2026 吴文龙</span>
-              </div>
-
-              <div class="flex items-center gap-6">
-                <button type="button" data-goto="1" class="hover:text-slate-900 dark:hover:text-white transition-colors cursor-pointer">功能预览</button>
-                <button type="button" data-goto="2" class="hover:text-slate-900 dark:hover:text-white transition-colors cursor-pointer">核心功能</button>
-                <button type="button" data-goto="5" class="hover:text-slate-900 dark:hover:text-white transition-colors cursor-pointer">兼容安装</button>
-                <button type="button" data-goto="0" class="inline-flex items-center gap-1 text-[#165DFF] hover:underline cursor-pointer">
-                  返回顶部
-                  <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="w-3 h-3" aria-hidden="true"><path d="m5 12 7-7 7 7" /><path d="M12 19V5" /></svg>
-                </button>
-              </div>
-            </footer>
-          </section>
-        </div>
       </main>
 
     </div>
@@ -617,24 +337,10 @@
         });
 
         /* ---------------- Section navigation ---------------- */
-        var SECTIONS = [
-          'hero',
-          'video-demo',
-          'core-engine',
-          'precision',
-          'architecture',
-          'enterprise',
-          'cta',
-        ];
+        var SECTIONS = ['hero', 'video-demo'];
         var TOTAL_SECTIONS = SECTIONS.length;
-        var TRANSITION_COOLDOWN_MS = 650;
-
         var activeSection = 0;
-        var isTransitioning = false;
-        var mediaQuery = window.matchMedia('(min-width: 1024px)');
-        var isDesktop = mediaQuery.matches;
 
-        var track = document.getElementById('sections-track');
         var navButtons = Array.prototype.slice.call(document.querySelectorAll('[data-nav-index]'));
         var mobileMenu = document.getElementById('mobile-menu');
         var mobileMenuToggle = document.getElementById('mobile-menu-toggle');
@@ -657,7 +363,7 @@
         var DOT_MARK_INACTIVE =
           'w-2 h-2 bg-slate-300 group-hover:bg-slate-500 dark:bg-white/25 dark:group-hover:bg-white/60';
 
-        var DOT_LABELS = ['首屏概览', '功能预览', '核心功能', '隐私安全', '使用方式', '兼容安装', '立即开始'];
+        var DOT_LABELS = ['首屏概览', '功能预览'];
         var sideDotNav = document.getElementById('side-dot-nav');
 
         sideDotNav.innerHTML = DOT_LABELS.map(function (label, index) {
@@ -697,37 +403,19 @@
           });
         }
 
-        function applyLayout() {
-          if (isDesktop) {
-            track.style.transform = 'translateY(-' + activeSection * 100 + 'vh)';
-          } else {
-            track.style.transform = '';
-          }
-        }
-
         function setActiveSection(index) {
           activeSection = index;
-          applyLayout();
           updateNav();
           updateDots();
         }
 
         function navigateToSection(targetIndex) {
           var clamped = Math.max(0, Math.min(TOTAL_SECTIONS - 1, targetIndex));
-          if (!isDesktop) {
-            var el = document.getElementById(SECTIONS[clamped]);
-            if (el) {
-              el.scrollIntoView({ behavior: 'smooth', block: 'start' });
-            }
-            setActiveSection(clamped);
-            return;
+          var el = document.getElementById(SECTIONS[clamped]);
+          if (el) {
+            el.scrollIntoView({ behavior: 'smooth', block: 'start' });
           }
-          if (clamped === activeSection) return;
-          isTransitioning = true;
           setActiveSection(clamped);
-          window.setTimeout(function () {
-            isTransitioning = false;
-          }, TRANSITION_COOLDOWN_MS);
         }
 
         navButtons.forEach(function (btn) {
@@ -785,87 +473,10 @@
           setMobileMenu(!mobileMenuOpen);
         });
 
-        /* ---------------- Wheel / keyboard / touch ---------------- */
-        var wheelDeltaAccumulator = 0;
-        var wheelResetTimer = null;
-
-        window.addEventListener(
-          'wheel',
-          function (e) {
-            if (!isDesktop) return;
-
-            e.preventDefault();
-            if (isTransitioning) return;
-
-            wheelDeltaAccumulator += e.deltaY;
-            if (wheelResetTimer) {
-              window.clearTimeout(wheelResetTimer);
-            }
-            wheelResetTimer = window.setTimeout(function () {
-              wheelDeltaAccumulator = 0;
-            }, 160);
-
-            if (Math.abs(wheelDeltaAccumulator) >= 35) {
-              var direction = wheelDeltaAccumulator > 0 ? 1 : -1;
-              wheelDeltaAccumulator = 0;
-              navigateToSection(activeSection + direction);
-            }
-          },
-          { passive: false }
-        );
-
-        window.addEventListener('keydown', function (e) {
-          if (!isDesktop) return;
-          var activeTag = document.activeElement && document.activeElement.tagName.toLowerCase();
-          if (activeTag === 'input' || activeTag === 'textarea' || activeTag === 'select') {
-            return;
-          }
-
-          if (e.key === 'ArrowDown' || e.key === 'PageDown') {
-            e.preventDefault();
-            if (!isTransitioning) navigateToSection(activeSection + 1);
-          } else if (e.key === 'ArrowUp' || e.key === 'PageUp') {
-            e.preventDefault();
-            if (!isTransitioning) navigateToSection(activeSection - 1);
-          } else if (e.key === 'Home') {
-            e.preventDefault();
-            navigateToSection(0);
-          } else if (e.key === 'End') {
-            e.preventDefault();
-            navigateToSection(TOTAL_SECTIONS - 1);
-          }
-        });
-
-        var touchStartY = null;
-
-        window.addEventListener(
-          'touchstart',
-          function (e) {
-            if (!isDesktop) return;
-            touchStartY = e.touches[0] ? e.touches[0].clientY : null;
-          },
-          { passive: true }
-        );
-
-        window.addEventListener(
-          'touchend',
-          function (e) {
-            if (touchStartY === null || isTransitioning) return;
-            if (!isDesktop) return;
-            var endY = e.changedTouches[0] ? e.changedTouches[0].clientY : touchStartY;
-            var deltaY = touchStartY - endY;
-            touchStartY = null;
-            if (Math.abs(deltaY) >= 48) {
-              navigateToSection(activeSection + (deltaY > 0 ? 1 : -1));
-            }
-          },
-          { passive: true }
-        );
-
+        /* ---------------- Active section on scroll ---------------- */
         window.addEventListener(
           'scroll',
           function () {
-            if (isDesktop) return;
             var scrollMid = window.scrollY + window.innerHeight * 0.35;
             for (var i = SECTIONS.length - 1; i >= 0; i--) {
               var el = document.getElementById(SECTIONS[i]);
@@ -877,44 +488,6 @@
           },
           { passive: true }
         );
-
-        mediaQuery.addEventListener('change', function (e) {
-          isDesktop = e.matches;
-          if (!isDesktop) {
-            track.style.transform = '';
-          } else {
-            track.style.transform = 'translateY(-' + activeSection * 100 + 'vh)';
-          }
-        });
-
-        /* ---------------- Core highlights ---------------- */
-        var highlightButtons = Array.prototype.slice.call(
-          document.querySelectorAll('[data-highlight]')
-        );
-        var HL_INDEX_BASE = 'font-mono text-xs pt-1 tabular-nums transition-colors ';
-        var HL_INDEX_ACTIVE = 'text-[#165DFF] font-semibold';
-        var HL_INDEX_INACTIVE = 'text-slate-400 dark:text-slate-500';
-        var HL_TITLE_BASE = 'text-base font-medium transition-colors ';
-        var HL_TITLE_ACTIVE = 'text-slate-950 dark:text-white';
-        var HL_TITLE_INACTIVE =
-          'text-slate-700 group-hover:text-slate-950 dark:text-slate-300 dark:group-hover:text-white';
-
-        function setActiveHighlight(index) {
-          highlightButtons.forEach(function (btn, i) {
-            var isActive = i === index;
-            btn.querySelector('[data-hl-index]').className =
-              HL_INDEX_BASE + (isActive ? HL_INDEX_ACTIVE : HL_INDEX_INACTIVE);
-            btn.querySelector('[data-hl-title]').className =
-              HL_TITLE_BASE + (isActive ? HL_TITLE_ACTIVE : HL_TITLE_INACTIVE);
-          });
-        }
-
-        highlightButtons.forEach(function (btn, i) {
-          btn.addEventListener('click', function () {
-            setActiveHighlight(i);
-          });
-        });
-        setActiveHighlight(0);
 
         /* ---------------- Product video showcase ---------------- */
         var videoChapters = [

@@ -48,7 +48,7 @@
 
   .qr-panel {
     position: fixed;
-    width: 264px;
+    width: 350px;
     max-width: calc(100vw - 24px);
     display: flex;
     flex-direction: column;
