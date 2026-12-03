@@ -7,7 +7,6 @@ import {
   ChevronDown,
   ChevronRight,
   Folder,
-  FolderInput,
   LayoutGrid,
   List,
   Plus,
@@ -50,6 +49,7 @@ const BOOKMARK_FOLDER_DND_MIME = 'application/x-wenlong-bookmark-folder';
 const MIN_SIDEBAR_WIDTH = 200;
 const MAX_SIDEBAR_WIDTH = 480;
 const DEFAULT_SIDEBAR_WIDTH = 264;
+const PAGE_SIZE = 80;
 
 type FavoritesViewMode = 'list' | 'grid';
 
@@ -181,6 +181,7 @@ export const FavoritesModal: React.FC<FavoritesModalProps> = ({
   const [selectedKey, setSelectedKey] = useState<string>(ALL_KEY);
   const [expandedKeys, setExpandedKeys] = useState<Set<string>>(() => new Set());
   const [searchQuery, setSearchQuery] = useState('');
+  const [visibleCount, setVisibleCount] = useState(PAGE_SIZE);
   const [sidebarWidth, setSidebarWidth] = useState(loadSidebarWidth);
   const [viewMode, setViewMode] = useState<FavoritesViewMode>(loadViewMode);
   const [bookmarkToDelete, setBookmarkToDelete] = useState<BookmarkEntry | null>(null);
@@ -189,8 +190,14 @@ export const FavoritesModal: React.FC<FavoritesModalProps> = ({
   const resizingRef = useRef(false);
   const sidebarWidthRef = useRef(sidebarWidth);
   const dragEndAtRef = useRef(0);
+  const listScrollRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => saveViewMode(viewMode), [viewMode]);
+
+  useEffect(() => {
+    setVisibleCount(PAGE_SIZE);
+    listScrollRef.current?.scrollTo({ top: 0 });
+  }, [selectedKey, searchQuery]);
 
   useEffect(() => {
     const handleEsc = (e: KeyboardEvent) => {
@@ -225,6 +232,50 @@ export const FavoritesModal: React.FC<FavoritesModalProps> = ({
       );
     });
   }, [bookmarks, selectedKey, searchQuery]);
+
+  const visibleBookmarks = useMemo(
+    () => filteredBookmarks.slice(0, visibleCount),
+    [filteredBookmarks, visibleCount]
+  );
+  const visibleTrash = useMemo(
+    () => trashEntries.slice(0, visibleCount),
+    [trashEntries, visibleCount]
+  );
+
+  const loadMore = () => {
+    const total = selectedKey === TRASH_KEY ? trashEntries.length : filteredBookmarks.length;
+    setVisibleCount((prev) => (prev < total ? prev + PAGE_SIZE : prev));
+  };
+
+  const handleListScroll = (e: React.UIEvent<HTMLDivElement>) => {
+    const el = e.currentTarget;
+    if (el.scrollTop + el.clientHeight < el.scrollHeight - 120) return;
+    loadMore();
+  };
+
+  const renderLoadMoreHint = () => {
+    const total = selectedKey === TRASH_KEY ? trashEntries.length : filteredBookmarks.length;
+    return (
+      <div className="py-4 text-center text-[11px] text-slate-400 dark:text-slate-500">
+        {visibleCount < total ? (
+          <>
+            <div className="mb-2">
+              已显示 {Math.min(visibleCount, total)} / {total} 项
+            </div>
+            <button
+              type="button"
+              onClick={loadMore}
+              className="px-3 py-1.5 rounded-lg text-xs font-medium text-blue-600 dark:text-blue-400 border border-slate-200 dark:border-[var(--app-dark-border)] hover:bg-blue-500/10 transition-colors"
+            >
+              点击加载更多
+            </button>
+          </>
+        ) : (
+          `已加载全部 ${total} 项`
+        )}
+      </div>
+    );
+  };
 
   const handleOpenBookmark = (url: string) => {
     const target = normalizeUrl(url);
@@ -432,7 +483,7 @@ export const FavoritesModal: React.FC<FavoritesModalProps> = ({
             onClick={() => onAddToDesktop(bm, null)}
             className="text-blue-600 dark:text-blue-400"
           >
-            <FolderInput className="w-3.5 h-3.5" />
+            <Plus className="w-3.5 h-3.5" />
           </Button>
         </HintTooltip>
         <HintTooltip label="移入回收站" side="top">
@@ -450,7 +501,7 @@ export const FavoritesModal: React.FC<FavoritesModalProps> = ({
   };
 
   const renderBookmarkList = () =>
-    filteredBookmarks.map((bm) => (
+    visibleBookmarks.map((bm) => (
       <div
         key={bm.id}
         draggable
@@ -499,7 +550,7 @@ export const FavoritesModal: React.FC<FavoritesModalProps> = ({
 
   const renderBookmarkGrid = () => (
     <div className="grid grid-cols-[repeat(auto-fill,minmax(96px,1fr))] gap-x-8 gap-y-10 justify-items-center py-4">
-      {filteredBookmarks.map((bm) => (
+      {visibleBookmarks.map((bm) => (
         <div
           key={bm.id}
           draggable
@@ -523,7 +574,7 @@ export const FavoritesModal: React.FC<FavoritesModalProps> = ({
                   label="添加到桌面"
                   onClick={() => onAddToDesktop(bm, null)}
                 >
-                  <FolderInput className="w-3.5 h-3.5" />
+                  <Plus className="w-3.5 h-3.5" />
                 </ItemTileActionButton>
                 <ItemTileActionButton
                   className="h-6 w-6"
@@ -707,6 +758,8 @@ export const FavoritesModal: React.FC<FavoritesModalProps> = ({
             </div>
 
             <div
+              ref={listScrollRef}
+              onScroll={handleListScroll}
               className={`flex-1 overflow-y-auto desk-scroll px-5 ${
                 viewMode === 'list' || selectedKey === TRASH_KEY
                   ? 'divide-y divide-slate-200/70 dark:divide-white/10'
@@ -719,7 +772,8 @@ export const FavoritesModal: React.FC<FavoritesModalProps> = ({
                     回收站为空
                   </div>
                 ) : (
-                  trashEntries.map((entry) => (
+                  <>
+                    {visibleTrash.map((entry) => (
                     <div
                       key={entry.id}
                       className="flex items-center justify-between gap-3 py-3.5 px-1"
@@ -763,7 +817,9 @@ export const FavoritesModal: React.FC<FavoritesModalProps> = ({
                         </HintTooltip>
                       </div>
                     </div>
-                  ))
+                    ))}
+                    {renderLoadMoreHint()}
+                  </>
                 )
               ) : bookmarksLoading ? (
                 <div className="py-16 text-center text-xs text-slate-500 dark:text-[var(--app-dark-muted)]">
@@ -785,9 +841,15 @@ export const FavoritesModal: React.FC<FavoritesModalProps> = ({
                   没有找到符合条件的收藏网页
                 </div>
               ) : viewMode === 'grid' ? (
-                renderBookmarkGrid()
+                <>
+                  {renderBookmarkGrid()}
+                  {renderLoadMoreHint()}
+                </>
               ) : (
-                renderBookmarkList()
+                <>
+                  {renderBookmarkList()}
+                  {renderLoadMoreHint()}
+                </>
               )}
             </div>
           </div>

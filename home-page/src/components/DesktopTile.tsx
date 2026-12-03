@@ -68,14 +68,19 @@ export const DesktopTile: React.FC<DesktopTileProps> = ({
     ) : null);
 
   return (
-    <div className={cn('group relative flex w-24 select-none flex-col items-center', className)}>
+    <div
+      onClick={onOpen}
+      className={cn(
+        'group relative flex w-24 select-none flex-col items-center cursor-pointer',
+        className
+      )}
+    >
       {indicators}
       <div className="relative">
         {(() => {
           const iconButton = (
             <button
               type="button"
-              onClick={onOpen}
               style={{ width: 'var(--tile-size)', height: 'var(--tile-size)' }}
               className={cn(
                 'relative flex items-center justify-center rounded-[20px] border backdrop-blur-xl transition-all duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500',
@@ -130,7 +135,6 @@ export const DesktopTile: React.FC<DesktopTileProps> = ({
         <div className="relative mt-2 flex h-6 w-full items-center justify-center">
           <button
             type="button"
-            onClick={onOpen}
             className={cn(
               'flex w-full items-center justify-center px-1 text-center text-xs font-medium leading-snug transition-opacity duration-150 group-hover:opacity-0 group-focus-within:opacity-0',
               iconButtonCursorClass,
@@ -140,6 +144,7 @@ export const DesktopTile: React.FC<DesktopTileProps> = ({
             <span className="w-full truncate">{title}</span>
           </button>
           <div
+            data-no-drag
             onClick={(e) => e.stopPropagation()}
             className="absolute inset-0 flex items-center justify-center gap-1 opacity-0 pointer-events-none transition-opacity duration-150 group-hover:opacity-100 group-hover:pointer-events-auto group-focus-within:opacity-100 group-focus-within:pointer-events-auto"
           >
@@ -149,7 +154,6 @@ export const DesktopTile: React.FC<DesktopTileProps> = ({
       ) : (
         <button
           type="button"
-          onClick={onOpen}
           className={cn(
             'mt-2 w-full truncate px-1 text-center text-xs font-medium leading-snug',
             iconButtonCursorClass,

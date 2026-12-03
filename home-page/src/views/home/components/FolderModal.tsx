@@ -1,10 +1,10 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { motion } from 'motion/react';
 import {
-  ArrowUpFromLine,
   Check,
   ChevronRight,
   Pencil,
+  Plus,
   Trash2,
   X,
 } from 'lucide-react';
@@ -347,7 +347,7 @@ export const FolderModal: React.FC<FolderModalProps> = ({
                             label="发送到桌面"
                             onClick={() => onMoveItemOutToDesktop(entry.id)}
                           >
-                            <ArrowUpFromLine className="w-3.5 h-3.5" />
+                            <Plus className="w-3.5 h-3.5" />
                           </ItemTileActionButton>
                           <ItemTileActionButton
                             className="h-6 w-6"
