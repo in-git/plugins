@@ -1,5 +1,5 @@
 import { MotionConfig } from 'motion/react';
-import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom';
+import { BrowserRouter, HashRouter, Navigate, Route, Routes } from 'react-router-dom';
 import { Toaster } from 'sonner';
 import { Navbar } from './components/layout/Navbar';
 import { PromptProvider } from './context/PromptContext';
@@ -7,10 +7,18 @@ import { CreatePromptPage } from './pages/CreatePromptPage';
 import { HomePage } from './pages/HomePage';
 import { MyPromptsPage } from './pages/MyPromptsPage';
 
+// http(s) 部署用 history 模式；file:// 与扩展页面等环境 history API 受限，自动回退 hash
+const isHistory = window.location.protocol === 'http:' || window.location.protocol === 'https:';
+const Router = isHistory ? BrowserRouter : HashRouter;
+// 支持部署在子目录（如 /prompt-note/），按当前访问目录推断路由基址
+const basename = isHistory
+  ? new URL('.', window.location.href).pathname.replace(/\/$/, '') || '/'
+  : undefined;
+
 export default function App() {
   return (
     <MotionConfig reducedMotion="user">
-      <BrowserRouter>
+      <Router basename={basename}>
         <PromptProvider>
         <div className="min-h-screen flex flex-col bg-[#F5F5F7] text-[#1D1D1F]">
           <Navbar />
@@ -47,7 +55,7 @@ export default function App() {
           />
         </div>
         </PromptProvider>
-      </BrowserRouter>
+      </Router>
     </MotionConfig>
   );
 }

@@ -28,6 +28,12 @@
 
 `npm run build`
 
+## 前端构建（history 模式）
+
+`npm run build:frontend`
+
+生成 `releases/frontend/`（index.html + assets），部署在 `/prompt-note/` 子目录。路由为 history 模式，部署时需由静态服务器把未命中的路径回退到 index.html。
+
 ## 环境变量
 
 | 变量 | 说明 |

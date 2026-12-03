@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "Prompt Note 灵感便签",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "description": "在任意网页以可拖拽、可缩放的模态框打开 Prompt Note 提示词卡片库。",
   "action": {
     "default_title": "显示 Prompt Note 面板",

@@ -32,9 +32,10 @@ const pkg = JSON.parse(readFileSync(join(root, 'package.json'), 'utf8'));
 const pkgName = pkg.name || basename(root);
 const version = JSON.parse(readFileSync(join(extensionDir, 'manifest.json'), 'utf8')).version;
 
-// 产物名固定：每次打包覆盖同名文件
-const releaseDir = join(root, 'releases', pkgName);
-const zipPath = join(root, 'releases', `${pkgName}.zip`);
+// 产物名固定：每次打包覆盖同名文件；插件产物统一放在 releases/plugin 下
+const pluginDir = join(root, 'releases', 'plugin');
+const releaseDir = join(pluginDir, pkgName);
+const zipPath = join(pluginDir, `${pkgName}.zip`);
 
 function walk(dir, base = dir) {
   const out = [];
@@ -139,7 +140,7 @@ eocd.writeUInt16LE(0, 20);
 
 const zip = Buffer.concat([...localChunks, centralBuf, eocd]);
 
-mkdirSync(join(root, 'releases'), { recursive: true });
+mkdirSync(pluginDir, { recursive: true });
 writeFileSync(zipPath, zip);
 
 // 同时生成可"加载解压缩的扩展"的目录

@@ -1,13 +1,14 @@
 {
   "name": "wenlong-prompt-note",
   "private": true,
-  "version": "0.0.0",
+  "version": "1.0.1",
   "type": "module",
   "scripts": {
     "dev": "node server/dev-all.mjs",
     "dev:web": "vite --port=3030 --host=0.0.0.0",
     "dev:api": "tsx watch server/index.ts",
     "build": "vite build",
+    "build:frontend": "vite build --config vite.frontend.config.ts",
     "build:extension": "vite build && node scripts/build-extension.mjs",
     "pack": "npm run build:extension && node pack.mjs",
     "preview": "vite preview",
