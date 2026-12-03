@@ -126,7 +126,7 @@ motion.article            外层卡片容器（白色、22px 圆角、轻阴影�
 
 **实现步骤**
 
-1. **决定列数**：默认列数由环境决定——网页 5 列，浏览器扩展（含 Edge）2 列；`getColumnCount(window.innerWidth)` 在网页上按 ≥1280px 为 5 列、≥960px 为 3 列、≥600px 为 2 列、否则 1 列，在扩展中固定 2 列。初始化时做 `typeof window !== 'undefined'` 判断，兼容非浏览器环境。
+1. **决定列数**：默认列数由环境决定——网页 5 列，浏览器扩展（含 Edge）2 列；`getColumnCount(window.innerWidth)` 在网页上按 ≥1280px 为 5 列、≥960px 为 3 列、≥600px 为 2 列、否则 1 列，在扩展中固定 2 列。初始化时做 `typeof window !== 'undefined'` 判断，兼容非浏览器环境。列数分段控件网页提供 1–6 列，扩展提供 1–5 列。
 2. **响应窗口变化**：`useEffect` 注册 `resize` 监听，窗口变化时重新计算列数并重新分配卡片。
 3. **分配卡片**（`useMemo`，依赖 `items` 与 `columnCount`）：
    - `cols = Array.from({ length: columnCount }, () => [])` 按列数建空数组；

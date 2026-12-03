@@ -41,6 +41,8 @@ interface AdminPageProps {
   token: string;
 }
 
+const PAGE_SIZE_OPTIONS = [12, 20, 50];
+
 const EMPTY_FORM: CreatePromptPayload = {
   title: '',
   description: '',
@@ -58,6 +60,8 @@ export function AdminPage({ token }: AdminPageProps) {
   const [prompts, setPrompts] = useState<(PromptCard & { isFavorite: boolean })[]>([]);
   const [loading, setLoading] = useState(true);
   const [search, setSearch] = useState('');
+  const [page, setPage] = useState(1);
+  const [pageSize, setPageSize] = useState(20);
   const [editingId, setEditingId] = useState<string | null>(null);
   const [showEdit, setShowEdit] = useState(false);
   const [form, setForm] = useState<CreatePromptPayload>(EMPTY_FORM);
@@ -213,6 +217,26 @@ export function AdminPage({ token }: AdminPageProps) {
     return result;
   }, [prompts, search, activeCategory]);
 
+  const pageCount = Math.max(1, Math.ceil(filtered.length / pageSize));
+  const safePage = Math.min(page, pageCount);
+  const pagedItems = useMemo(
+    () => filtered.slice((safePage - 1) * pageSize, safePage * pageSize),
+    [filtered, safePage, pageSize]
+  );
+  const pageNumbers = useMemo(() => {
+    const size = Math.min(5, pageCount);
+    const start = Math.max(1, Math.min(safePage - 2, pageCount - size + 1));
+    return Array.from({ length: size }, (_, i) => start + i);
+  }, [safePage, pageCount]);
+
+  useEffect(() => {
+    setPage(1);
+  }, [search, activeCategory, pageSize]);
+
+  useEffect(() => {
+    setPage((prev) => Math.min(prev, pageCount));
+  }, [pageCount]);
+
   const formatUpdatedAt = (value: number) =>
     new Date(value).toLocaleString('zh-CN', {
       year: 'numeric',
@@ -265,12 +289,12 @@ export function AdminPage({ token }: AdminPageProps) {
   };
 
   const allVisibleSelected =
-    filtered.length > 0 && filtered.every((p) => selectedIds.includes(p.id));
+    pagedItems.length > 0 && pagedItems.every((p) => selectedIds.includes(p.id));
   const toggleSelectAll = () => {
     if (allVisibleSelected) {
-      setSelectedIds((prev) => prev.filter((id) => !filtered.some((p) => p.id === id)));
+      setSelectedIds((prev) => prev.filter((id) => !pagedItems.some((p) => p.id === id)));
     } else {
-      setSelectedIds((prev) => Array.from(new Set([...prev, ...filtered.map((p) => p.id)])));
+      setSelectedIds((prev) => Array.from(new Set([...prev, ...pagedItems.map((p) => p.id)])));
     }
   };
 
@@ -500,7 +524,7 @@ export function AdminPage({ token }: AdminPageProps) {
                         checked={allVisibleSelected}
                         onChange={toggleSelectAll}
                         className="h-4 w-4 accent-[#1D1D1F] cursor-pointer"
-                        aria-label="全选当前列表"
+                        aria-label="全选本页卡片"
                       />
                     </th>
                   )}
@@ -513,7 +537,7 @@ export function AdminPage({ token }: AdminPageProps) {
                 </tr>
               </thead>
               <tbody>
-                {filtered.map((p) => (
+                {pagedItems.map((p) => (
                   <tr
                     key={p.id}
                     className={`border-t border-black/[0.05] hover:bg-[#FAFAFC] ${p.isVisible ? '' : 'opacity-50'}`}
@@ -607,6 +631,62 @@ export function AdminPage({ token }: AdminPageProps) {
           </div>
         )}
       </div>
+
+      {!loading && filtered.length > 0 && (
+        <div className="mt-4 flex flex-wrap items-center justify-between gap-3 px-1 text-[12px] text-[#86868B]">
+          <div className="flex items-center gap-2">
+            <span className="tabular-nums">
+              共 {filtered.length} 张卡片 · 第 {safePage} / {pageCount} 页
+            </span>
+            <label className="inline-flex items-center gap-1.5">
+              <span>每页</span>
+              <select
+                value={pageSize}
+                onChange={(e) => setPageSize(Number(e.target.value))}
+                aria-label="每页条数"
+                className="h-8 rounded-lg border border-black/[0.08] bg-white px-2 text-[12px] text-[#1D1D1F] focus:outline-none focus:ring-2 focus:ring-[#1D1D1F]/10 cursor-pointer"
+              >
+                {PAGE_SIZE_OPTIONS.map((n) => (
+                  <option key={n} value={n}>{n} 条</option>
+                ))}
+              </select>
+            </label>
+          </div>
+          <div className="flex items-center gap-1.5">
+            <button
+              type="button"
+              onClick={() => setPage(Math.max(1, safePage - 1))}
+              disabled={safePage <= 1}
+              className="h-8 px-3 rounded-full border border-black/[0.08] bg-white text-[#1D1D1F] hover:bg-[#F5F5F7] disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer transition-colors"
+            >
+              上一页
+            </button>
+            {pageNumbers.map((n) => (
+              <button
+                key={n}
+                type="button"
+                onClick={() => setPage(n)}
+                aria-current={n === safePage ? 'page' : undefined}
+                className={`h-8 min-w-8 px-2 rounded-full border text-[12px] font-medium tabular-nums transition-colors cursor-pointer ${
+                  n === safePage
+                    ? 'bg-[#1D1D1F] text-white border-[#1D1D1F]'
+                    : 'bg-white text-[#6E6E73] border-black/[0.08] hover:bg-[#F5F5F7]'
+                }`}
+              >
+                {n}
+              </button>
+            ))}
+            <button
+              type="button"
+              onClick={() => setPage(Math.min(pageCount, safePage + 1))}
+              disabled={safePage >= pageCount}
+              className="h-8 px-3 rounded-full border border-black/[0.08] bg-white text-[#1D1D1F] hover:bg-[#F5F5F7] disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer transition-colors"
+            >
+              下一页
+            </button>
+          </div>
+        </div>
+      )}
 
       {popover && (
         <PromptContentPopover

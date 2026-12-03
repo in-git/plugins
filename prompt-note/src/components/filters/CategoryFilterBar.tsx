@@ -1,6 +1,7 @@
 import { Search, X } from 'lucide-react';
 import { motion } from 'motion/react';
 import { PromptCategory } from '../../types/prompt';
+import { isExtensionPage } from '../../utils/runtime';
 
 interface CategoryFilterBarProps {
   /** 由调用方传入当前页面可用的标签，统一来自分类接口与卡片数据 */
@@ -17,7 +18,7 @@ interface CategoryFilterBarProps {
   onColumnCountChange?: (count: number) => void;
 }
 
-const COLUMN_OPTIONS = [1, 2, 3, 4, 5];
+const COLUMN_OPTIONS = isExtensionPage() ? [1, 2, 3, 4, 5] : [1, 2, 3, 4, 5, 6];
 
 /** 列数分段控件：白底胶囊 + 黑色圆形高亮（发现广场与我的提示词共用） */
 function ColumnSegmentedControl({

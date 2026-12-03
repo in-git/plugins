@@ -12,7 +12,7 @@ interface MasonryGridProps {
   onSelect: (prompt: PromptCard) => void;
   onCopy: (prompt: PromptCard, e: React.MouseEvent) => void;
   onToggleFavorite: (id: string, e: React.MouseEvent) => void;
-  /** 1-5 列；传入时优先于按屏幕宽度自动计算的列数 */
+  /** 1-6 列；传入时优先于按屏幕宽度自动计算的列数 */
   columnsOverride?: number;
 }
 
@@ -51,7 +51,7 @@ export function MasonryGrid({
   }, []);
 
   const finalColumnCount =
-    columnsOverride && columnsOverride >= 1 && columnsOverride <= 5
+    columnsOverride && columnsOverride >= 1 && columnsOverride <= 6
       ? columnsOverride
       : autoColumnCount;
 
