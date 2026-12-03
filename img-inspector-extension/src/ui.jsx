@@ -489,11 +489,12 @@ function FolderPickerDialog({ actions, onClose }) {
     const active = target.id === node.id;
     return (
       <div key={node.id}>
-        <div className={'ii-folder-row' + (active ? ' is-on' : '')} style={{ paddingLeft: 8 + depth * 14 }}>
+        <div className={'ii-folder-row' + (active ? ' is-on' : '')} style={{ paddingLeft: 8 + depth * 14 }}
+          onClick={() => setTarget({ id: node.id, name: node.name })}>
           {node.children.length ? (
             <button type="button" className="ii-folder-caret" data-tip={open ? '收起子目录' : '展开子目录'}
               aria-label={(open ? '收起 ' : '展开 ') + node.name}
-              onClick={() => toggle(node.id)}>
+              onClick={(e) => { e.stopPropagation(); toggle(node.id); }}>
               <Icon name={open ? 'chevronDown' : 'chevronRight'} size={12} />
             </button>
           ) : <span className="ii-folder-caret" />}
@@ -554,7 +555,8 @@ function FolderPickerDialog({ actions, onClose }) {
             </div>
           ) : (
             <>
-              <div className={'ii-folder-row' + (target.id === 'root' ? ' is-on' : '')} style={{ paddingLeft: 8 }}>
+              <div className={'ii-folder-row' + (target.id === 'root' ? ' is-on' : '')} style={{ paddingLeft: 8 }}
+                onClick={() => setTarget(ROOT_FOLDER)}>
                 <span className="ii-folder-caret" />
                 <button type="button" className="ii-folder-name" onClick={() => setTarget(ROOT_FOLDER)}>
                   <Icon name="home" size={14} />

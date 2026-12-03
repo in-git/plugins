@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "文龙图片下载助手",
-  "version": "1.0.64",
+  "version": "1.0.65",
   "description": "扫描当前网页中的所有图片，支持瀑布流预览、多选与一键打包下载。",
   "permissions": ["scripting", "downloads", "declarativeNetRequestWithHostAccess"],
   "host_permissions": ["<all_urls>"],

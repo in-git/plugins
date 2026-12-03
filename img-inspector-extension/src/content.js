@@ -1,5 +1,5 @@
 (function () {
-  const VERSION = '1.0.64';
+  const VERSION = '1.0.65';
 
   // 纯逻辑层：扫描、布局、下载、状态管理。
   // DOM 渲染完全交给 React（src/ui.jsx → ui.js）。
@@ -150,7 +150,8 @@
 
   // ==================== 状态（useSyncExternalStore） ====================
 
-  let images = [];
+  let images = [];
+
   let layout = [];
   let visible = [];
   let canvasHeight = 0;
