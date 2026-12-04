@@ -65,9 +65,9 @@ export function PromptDetailModal({
   const [showAdvanced, setShowAdvanced] = useState(false);
   const [availableCategories, setAvailableCategories] = useState<PromptCategory[]>(PROMPT_CATEGORIES);
   const rightRef = useRef<HTMLDivElement | null>(null);
-  const bottomRef = useRef<HTMLDivElement | null>(null);
   const [coverHeight, setCoverHeight] = useState<number | null>(null);
   const [isDesktop, setIsDesktop] = useState(false);
+  const isExtension = isExtensionPage();
 
   useEffect(() => {
     setVariableValues(prompt?.variableDefaults ?? {});
@@ -81,12 +81,12 @@ export function PromptDetailModal({
   }, [prompt?.id]);
 
   useLayoutEffect(() => {
-    const media = window.matchMedia('(min-width: 768px)');
+    const media = window.matchMedia(isExtension ? '(min-width: 600px)' : '(min-width: 640px)');
     const sync = () => setIsDesktop(media.matches);
     sync();
     media.addEventListener('change', sync);
     return () => media.removeEventListener('change', sync);
-  }, []);
+  }, [isExtension]);
 
   useLayoutEffect(() => {
     if (!isDesktop || !prompt) {
@@ -94,18 +94,16 @@ export function PromptDetailModal({
       return;
     }
     const right = rightRef.current;
-    const bottom = bottomRef.current;
-    if (!right || !bottom) return;
+    if (!right) return;
     const update = () => {
-      // 左列总高度 = 色块 + 16px 间距 + 分类/按钮区，整体与右列等高
-      setCoverHeight(Math.max(0, right.offsetHeight - bottom.offsetHeight - 16));
+      // 左列封面与右列内容等高，底部通栏不计入
+      setCoverHeight(Math.max(0, right.offsetHeight));
     };
     update();
     const observer = new ResizeObserver(update);
     observer.observe(right);
-    observer.observe(bottom);
     return () => observer.disconnect();
-  }, [isDesktop, prompt?.id, editing]);
+  }, [isDesktop, isExtension, prompt?.id, editing]);
 
   useEffect(() => {
     if (!prompt) return;
@@ -145,7 +143,12 @@ export function PromptDetailModal({
   }, [prompt, variableValues]);
 
   const canEdit = Boolean(prompt && isLocal?.(prompt.id) && onUpdateLocal);
-  const modalMinHeightClass = isExtensionPage() ? 'min-h-[360px]' : 'min-h-[520px]';
+  const modalMinHeightClass = 'min-h-[68vh]';
+  const smallActionWidthClass = isExtension
+    ? 'w-[calc((100%_-_20px)*0.748/3)] sm:w-[108px]'
+    : 'w-[calc((100%_-_20px)/3)] sm:w-[144px]';
+  const copyActionWidthClass = isExtension ? 'w-[75%] sm:w-[216px]' : 'w-full sm:w-[288px]';
+  const actionRowWidthClass = isExtension ? 'sm:w-[569px]' : 'sm:w-[760px]';
 
   const openEdit = () => {
     if (!prompt) return;
@@ -222,7 +225,7 @@ export function PromptDetailModal({
             animate={{ opacity: 1, scale: 1, y: 0 }}
             exit={{ opacity: 0, scale: 0.96, y: 12 }}
             transition={{ type: 'spring', stiffness: 400, damping: 32 }}
-            className={`relative z-10 flex w-full max-w-4xl ${modalMinHeightClass} max-h-[90vh] overflow-y-auto rounded-[26px] bg-white shadow-[0_24px_80px_rgba(0,0,0,0.22)] border border-black/[0.06]`}
+            className={`relative z-10 flex w-full min-w-[240px] max-w-[1344px] ${modalMinHeightClass} max-h-[90vh] ${isExtension ? 'overflow-hidden' : 'overflow-y-auto'} rounded-[26px] bg-white shadow-[0_24px_80px_rgba(0,0,0,0.22)] border border-black/[0.06]`}
           >
             {/* Close Button */}
             <button
@@ -234,11 +237,12 @@ export function PromptDetailModal({
               <X className="w-4 h-4" strokeWidth={2.2} />
             </button>
 
-            <div className="grid flex-1 grid-cols-1 md:grid-cols-12 gap-6 p-5 sm:p-8">
+            <div className={`flex flex-1 flex-col gap-6 p-5 sm:p-8 ${isExtension ? 'min-h-0' : 'sm:grid sm:grid-cols-12'}`}>
+              <div className={`flex flex-col ${isExtension ? 'min-h-0 flex-1 overflow-y-auto min-[600px]:grid min-[600px]:grid-cols-12 min-[600px]:gap-6' : 'sm:contents'}`}>
               {/* Left Column: Visual Quote Cover (editing 时实时预览草稿) */}
-              <div className="md:col-span-5 flex flex-col justify-between gap-4">
+              <div className={`shrink-0 ${isExtension ? 'min-[600px]:col-span-4' : 'sm:col-span-4'}`}>
                 <div
-                  className="shrink-0"
+                  className="shrink-0 max-sm:[&>div]:min-h-[220px]"
                   style={isDesktop && coverHeight !== null ? { height: coverHeight } : undefined}
                 >
                   <QuoteCover
@@ -251,41 +255,10 @@ export function PromptDetailModal({
                     fillHeight={isDesktop && coverHeight !== null}
                   />
                 </div>
-
-                <div ref={bottomRef} className="space-y-3">
-                  <div className="px-1 text-[12px] text-[#86868B]">
-                    {(editing && draft ? draft.categories : prompt.categories).join(' · ')}
-                  </div>
-                  {!editing && canEdit && (
-                    <div className="flex gap-2.5">
-                      <button
-                        type="button"
-                        onClick={openEdit}
-                        className="flex-1 h-10 inline-flex items-center justify-center gap-1.5 rounded-xl bg-[#F5F5F7] hover:bg-[#EAEAEF] text-[#1D1D1F] text-[13px] font-medium transition-colors cursor-pointer"
-                      >
-                        <Pencil className="w-4 h-4" strokeWidth={2} />
-                        <span>编辑卡片</span>
-                      </button>
-                      {onDeleteCustom && (
-                        <button
-                          type="button"
-                          onClick={() => {
-                            onDeleteCustom(prompt.id);
-                            onClose();
-                          }}
-                          className="flex-1 h-10 inline-flex items-center justify-center gap-1.5 rounded-xl bg-[#FFF0F0] hover:bg-[#FFE5E5] text-[#FF3B30] text-[13px] font-medium transition-colors cursor-pointer"
-                        >
-                          <Trash2 className="w-4 h-4" strokeWidth={2} />
-                          <span>删除卡片</span>
-                        </button>
-                      )}
-                    </div>
-                  )}
-                </div>
               </div>
 
               {/* Right Column: 详情态 / 编辑态 */}
-              <div ref={rightRef} className="md:col-span-7 flex flex-col justify-between gap-5">
+              <div ref={rightRef} className={`flex flex-col gap-5 ${isExtension ? 'min-[600px]:col-span-8 min-[600px]:min-h-0 min-[600px]:flex-1' : 'sm:col-span-8 sm:min-h-0 sm:flex-1'}`}>
                 {editing && draft ? (
                   <div className="space-y-4 pr-2">
                     <h2
@@ -434,7 +407,7 @@ export function PromptDetailModal({
                     </div>
                   </div>
                 ) : (
-                  <div className="space-y-4">
+                  <div className={`flex flex-col space-y-4 ${isExtension ? 'min-[600px]:min-h-0 min-[600px]:flex-1' : 'sm:min-h-0 sm:flex-1'}`}>
                     <div className="pr-8">
                       <h2
                         id="prompt-modal-title"
@@ -478,23 +451,31 @@ export function PromptDetailModal({
                     )}
 
                     {/* Full Prompt Content */}
-                    <div>
+                    <div className={`flex min-h-0 flex-col ${isExtension ? 'min-[600px]:flex-1' : 'sm:flex-1'}`}>
                       <div className="flex items-center justify-between mb-2">
                         <span className="text-[12px] font-medium text-[#86868B]">完整提示词模板</span>
                         <span className="text-[11px] text-[#86868B] tabular-nums">
                           {finalPromptText.length} 字符
                         </span>
                       </div>
-                      <pre className="w-full max-h-[260px] overflow-y-auto rounded-2xl bg-[#F5F5F7] border border-black/[0.05] p-4 text-[13px] leading-[1.65] text-[#1D1D1F] whitespace-pre-wrap break-words font-[inherit]">
+                      <pre className={`w-full min-h-[200px] rounded-2xl bg-[#F5F5F7] border border-black/[0.05] p-4 text-[13px] leading-[1.65] text-[#1D1D1F] whitespace-pre-wrap break-words font-[inherit] ${isExtension ? 'min-[600px]:min-h-0 min-[600px]:flex-1' : 'sm:min-h-0 sm:flex-1'}`}>
                         {finalPromptText}
                       </pre>
                     </div>
                   </div>
                 )}
 
-                {/* Primary Modal Actions */}
+              </div>
+              </div>
+
+              {/* 底部通栏分隔线：左侧分类标签，右侧操作按钮 */}
+              <div className="flex shrink-0 flex-col gap-4 border-t border-black/[0.06] pt-5 sm:flex-row sm:items-center sm:justify-between sm:col-span-12">
+                <div className="px-1 text-[12px] text-[#86868B]">
+                  {(editing && draft ? draft.categories : prompt.categories).join(' · ')}
+                </div>
+
                 {editing ? (
-                  <div className="flex items-center gap-3 pt-2">
+                  <div className="ml-auto flex w-full shrink-0 items-center justify-end gap-3 self-end sm:w-[520px]">
                     <motion.button
                       type="button"
                       whileTap={{ scale: 0.97 }}
@@ -517,12 +498,57 @@ export function PromptDetailModal({
                     </motion.button>
                   </div>
                 ) : (
-                  <div className="flex items-center gap-3 pt-2">
+                  <div className={`ml-auto flex w-full flex-wrap items-center justify-end self-end ${actionRowWidthClass} sm:flex-nowrap ${isExtension ? 'gap-[9px] sm:gap-[9px]' : 'gap-2.5 sm:gap-3'}`}>
+                    {canEdit && (
+                      <>
+                        <motion.button
+                          type="button"
+                          whileTap={{ scale: 0.94 }}
+                          onClick={openEdit}
+                          className={`h-11 ${smallActionWidthClass} shrink-0 rounded-full border border-black/[0.1] bg-white text-[#1D1D1F] text-[14px] font-medium inline-flex items-center justify-center gap-2 px-2 transition-colors hover:bg-[#F5F5F7] cursor-pointer sm:px-3`}
+                        >
+                          <Pencil className="w-4 h-4" strokeWidth={2} />
+                          <span>编辑卡片</span>
+                        </motion.button>
+                        {onDeleteCustom && (
+                          <motion.button
+                            type="button"
+                            whileTap={{ scale: 0.94 }}
+                            onClick={() => {
+                              onDeleteCustom(prompt.id);
+                              onClose();
+                            }}
+                            className={`h-11 ${smallActionWidthClass} shrink-0 rounded-full border border-[#FF3B30]/25 bg-[#FFF0F0] text-[#FF3B30] text-[14px] font-medium inline-flex items-center justify-center gap-2 px-2 transition-colors hover:bg-[#FFE5E5] cursor-pointer sm:px-3`}
+                          >
+                            <Trash2 className="w-4 h-4" strokeWidth={2} />
+                            <span>删除卡片</span>
+                          </motion.button>
+                        )}
+                      </>
+                    )}
+
+                    <motion.button
+                      type="button"
+                      whileTap={{ scale: 0.94 }}
+                      onClick={() => onToggleFavorite(prompt.id)}
+                      className={`h-11 ${smallActionWidthClass} shrink-0 rounded-full border text-[14px] font-medium inline-flex items-center justify-center gap-2 px-2 transition-colors cursor-pointer sm:px-3 ${
+                        isFavorited
+                          ? 'bg-[#FFF0F0] border-[#FF3B30]/25 text-[#FF3B30]'
+                          : 'bg-white border-black/[0.1] text-[#1D1D1F] hover:bg-[#F5F5F7]'
+                      }`}
+                    >
+                      <Heart
+                        className={`w-4 h-4 ${isFavorited ? 'fill-[#FF3B30] text-[#FF3B30]' : ''}`}
+                        strokeWidth={2}
+                      />
+                      <span>{isFavorited ? '已收藏' : '收藏'}</span>
+                    </motion.button>
+
                     <motion.button
                       type="button"
                       whileTap={{ scale: 0.97 }}
                       onClick={() => onCopyText(finalPromptText, prompt.id)}
-                      className="flex-1 h-11 rounded-full bg-[#1D1D1F] hover:bg-black text-white text-[14px] font-medium inline-flex items-center justify-center gap-2 shadow-[0_4px_14px_rgba(0,0,0,0.28)] transition-colors cursor-pointer"
+                      className={`h-11 ${copyActionWidthClass} rounded-full bg-[#1D1D1F] hover:bg-black text-white text-[14px] font-medium inline-flex items-center justify-center gap-2 shadow-[0_4px_14px_rgba(0,0,0,0.28)] transition-colors cursor-pointer`}
                     >
                       {isCopied ? (
                         <>
@@ -535,23 +561,6 @@ export function PromptDetailModal({
                           <span>一键复制提示词</span>
                         </>
                       )}
-                    </motion.button>
-
-                    <motion.button
-                      type="button"
-                      whileTap={{ scale: 0.94 }}
-                      onClick={() => onToggleFavorite(prompt.id)}
-                      className={`h-11 px-5 rounded-full border text-[14px] font-medium inline-flex items-center justify-center gap-2 transition-colors cursor-pointer ${
-                        isFavorited
-                          ? 'bg-[#FFF0F0] border-[#FF3B30]/25 text-[#FF3B30]'
-                          : 'bg-white border-black/[0.1] text-[#1D1D1F] hover:bg-[#F5F5F7]'
-                      }`}
-                    >
-                      <Heart
-                        className={`w-4 h-4 ${isFavorited ? 'fill-[#FF3B30] text-[#FF3B30]' : ''}`}
-                        strokeWidth={2}
-                      />
-                      <span>{isFavorited ? '已收藏' : '收藏'}</span>
                     </motion.button>
                   </div>
                 )}
