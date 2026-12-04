@@ -180,13 +180,18 @@ export const DesktopTile: React.FC<DesktopTileProps> = ({
 
 export interface FolderTilePreviewProps {
   folder: FolderItem;
+  isLightSurface?: boolean;
 }
 
 /**
  * 文件夹磁贴中的四项内容预览，主页与文件夹模态框共用。
  */
-export const FolderTilePreview: React.FC<FolderTilePreviewProps> = ({ folder }) => {
+export const FolderTilePreview: React.FC<FolderTilePreviewProps> = ({
+  folder,
+  isLightSurface = false,
+}) => {
   const previewItems = folder.items.slice(0, 4);
+  const previewBg = isLightSurface ? '#eee' : undefined;
   return (
     <div className="grid h-[90%] w-[90%] grid-cols-2 grid-rows-2 gap-1 rounded-2xl border border-white/15 bg-white/12 p-1.5 backdrop-blur-md">
       {previewItems.length === 0 ? (
@@ -198,7 +203,10 @@ export const FolderTilePreview: React.FC<FolderTilePreviewProps> = ({ folder }) 
           sub.type === 'folder' ? (
             <div
               key={sub.id}
-              className="flex h-full w-full items-center justify-center rounded-[5px] bg-blue-500/25 text-blue-300"
+              style={previewBg ? { backgroundColor: previewBg } : undefined}
+              className={`flex h-full w-full items-center justify-center rounded-[5px] ${
+                isLightSurface ? 'text-blue-600' : 'bg-blue-500/25 text-blue-300'
+              }`}
             >
               <Folder className="h-[55%] w-[55%]" />
             </div>
@@ -209,6 +217,8 @@ export const FolderTilePreview: React.FC<FolderTilePreviewProps> = ({ folder }) 
               url={sub.url}
               accentColor={sub.accentColor}
               size="xs"
+              backgroundColor={previewBg}
+              initialClassName={isLightSurface ? 'text-slate-700' : 'text-white'}
               className="h-full w-full rounded-[5px]"
             />
           )

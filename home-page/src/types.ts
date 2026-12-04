@@ -39,6 +39,13 @@ export interface BookmarkEntry {
   source?: 'browser' | 'local';
 }
 
+export interface BookmarkFolderEntry {
+  id: string;
+  name: string;
+  path: string[];
+  parentId?: string;
+}
+
 export interface WallpaperOption {
   id: string;
   name: string;

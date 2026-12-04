@@ -55,7 +55,6 @@ export const FolderModal: React.FC<FolderModalProps> = ({
     id: string;
     mode: 'before' | 'after' | 'inside';
   } | null>(null);
-  const [isDraggingOut, setIsDraggingOut] = useState(false);
   const draggedIdRef = useRef<string | null>(null);
   const dropTargetRef = useRef<{ id: string; mode: 'before' | 'after' | 'inside' } | null>(null);
   const inputRef = useRef<HTMLInputElement>(null);
@@ -126,11 +125,9 @@ export const FolderModal: React.FC<FolderModalProps> = ({
         if (Array.from(e.dataTransfer.types).includes(FOLDER_ITEM_DND_MIME)) {
           e.preventDefault();
           e.dataTransfer.dropEffect = 'move';
-          setIsDraggingOut(true);
         }
       }}
       onDrop={(e) => {
-        setIsDraggingOut(false);
         if (e.defaultPrevented) return;
         const itemId = e.dataTransfer.getData(FOLDER_ITEM_DND_MIME);
         if (!itemId) return;
@@ -144,18 +141,12 @@ export const FolderModal: React.FC<FolderModalProps> = ({
     >
       <motion.div
         initial={{ opacity: 0, scale: 0.95, y: 8 }}
-        animate={{ opacity: isDraggingOut ? 0.1 : 1, scale: 1, y: 0 }}
+        animate={{ opacity: 1, scale: 1, y: 0 }}
         exit={{ opacity: 0, scale: 0.96, y: 6 }}
         transition={{ duration: 0.18, ease: [0.16, 1, 0.3, 1] }}
         onClick={(e) => e.stopPropagation()}
-        onDragOver={(e) => {
-          setIsDraggingOut(false);
-          e.stopPropagation();
-        }}
-        onDrop={(e) => {
-          setIsDraggingOut(false);
-          e.stopPropagation();
-        }}
+        onDragOver={(e) => e.stopPropagation()}
+        onDrop={(e) => e.stopPropagation()}
         className="w-[min(90vw,96vh)] h-[min(60vh,56.3vw)] max-h-[90vh] rounded-3xl border border-slate-200/80 dark:border-[var(--app-dark-border)] bg-white/95 dark:bg-[var(--app-dark-surface-strong)] backdrop-blur-2xl shadow-2xl overflow-hidden text-slate-900 dark:text-[var(--app-dark-text)] flex flex-col"
       >
         <div className="px-6 py-4 border-b border-slate-200/70 dark:border-[var(--app-dark-border)] shrink-0 bg-slate-50/90 dark:bg-slate-950/50">
@@ -264,7 +255,6 @@ export const FolderModal: React.FC<FolderModalProps> = ({
                     transition={{ type: 'spring', stiffness: 460, damping: 34 }}
                     draggable
                     onDragStartCapture={(e) => {
-                      setIsDraggingOut(false);
                       updateDraggedId(entry.id);
                       e.dataTransfer.effectAllowed = 'move';
                       e.dataTransfer.setData('text/plain', entry.id);
@@ -308,7 +298,6 @@ export const FolderModal: React.FC<FolderModalProps> = ({
                       updateDropTarget(null);
                     }}
                     onDragEndCapture={() => {
-                      setIsDraggingOut(false);
                       updateDraggedId(null);
                       updateDropTarget(null);
                     }}
@@ -319,7 +308,7 @@ export const FolderModal: React.FC<FolderModalProps> = ({
                       count={entry.type === 'folder' ? entry.items.length : undefined}
                       isLightSurface={isLightSurface}
                       isInsideTarget={isInsideTarget}
-                      tooltip={entry.type === 'site' ? `${entry.title} — ${entry.url}` : entry.name}
+                      tooltip={entry.type === 'site' ? entry.title : entry.name}
                       onOpen={() =>
                         entry.type === 'folder'
                           ? onSelectFolder(entry.id)
@@ -327,7 +316,9 @@ export const FolderModal: React.FC<FolderModalProps> = ({
                       }
                       dragCursor
                       icon={
-                        entry.type === 'folder' ? <FolderTilePreview folder={entry} /> : undefined
+                        entry.type === 'folder' ? (
+                          <FolderTilePreview folder={entry} isLightSurface={isLightSurface} />
+                        ) : undefined
                       }
                       site={entry.type === 'site' ? entry : undefined}
                       indicators={

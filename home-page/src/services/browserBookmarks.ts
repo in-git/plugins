@@ -1,4 +1,4 @@
-import { BookmarkEntry } from '../types';
+import { BookmarkEntry, BookmarkFolderEntry } from '../types';
 import { normalizeUrl } from '../utils/url';
 
 type BookmarkNode = chrome.bookmarks.BookmarkTreeNode;
@@ -7,6 +7,11 @@ type BookmarksApi = typeof chrome.bookmarks;
 const SEED_FLAG_KEY = 'wenlong_home_browser_bookmark_seed_v1';
 const TRASH_STORAGE_KEY = 'wenlong_home_bookmark_trash_v2';
 const TEST_FOLDER_NAME = '文龙主页测试收藏';
+
+export interface BrowserBookmarksData {
+  bookmarks: BookmarkEntry[];
+  folders: BookmarkFolderEntry[];
+}
 
 export interface TrashBookmarkEntry extends BookmarkEntry {
   deletedAt: number;
@@ -62,6 +67,14 @@ function removeNode(api: BookmarksApi, id: string): Promise<void> {
   return promisifyVoid((callback) => api.remove(id, callback));
 }
 
+function moveNode(
+  api: BookmarksApi,
+  id: string,
+  destination: chrome.bookmarks.MoveDestination
+): Promise<void> {
+  return promisifyVoid((callback) => api.move(id, destination, callback));
+}
+
 function formatDate(timestamp?: number): string {
   if (!timestamp) return '';
   return new Date(timestamp).toISOString().slice(0, 10);
@@ -91,6 +104,23 @@ function flattenBookmarks(nodes: BookmarkNode[], path: string[]): BookmarkEntry[
     }
 
     return [];
+  });
+}
+
+function flattenBookmarkFolders(nodes: BookmarkNode[], path: string[]): BookmarkFolderEntry[] {
+  return nodes.flatMap((node) => {
+    if (node.url) return [];
+    const name = node.title || '未命名文件夹';
+    const nextPath = [...path, name];
+    return [
+      {
+        id: String(node.id),
+        name,
+        path: nextPath,
+        parentId: node.parentId ? String(node.parentId) : undefined,
+      },
+      ...flattenBookmarkFolders(node.children || [], nextPath),
+    ];
   });
 }
 
@@ -147,21 +177,22 @@ function setSeedFlag(): void {
   }
 }
 
-export async function readBrowserBookmarks(): Promise<BookmarkEntry[]> {
+export async function readBrowserBookmarks(): Promise<BrowserBookmarksData> {
   const api = getBookmarksApi();
-  if (!api) return [];
+  if (!api) return { bookmarks: [], folders: [] };
   const tree = await getTree(api);
   const userRoots = tree.flatMap((node) => node.children || []);
-  const entries = flattenBookmarks(userRoots, []);
-  console.log('[WenlongHome] 浏览器收藏夹数据:', entries);
-  return entries;
+  const bookmarks = flattenBookmarks(userRoots, []);
+  const folders = flattenBookmarkFolders(userRoots, []);
+  console.log('[WenlongHome] 浏览器收藏夹数据:', bookmarks);
+  return { bookmarks, folders };
 }
 
 async function seedTestBookmarksIfEmpty(api: BookmarksApi): Promise<void> {
   if (hasSeedFlag()) return;
 
   const existing = await readBrowserBookmarks();
-  if (existing.length > 0) {
+  if (existing.bookmarks.length > 0) {
     setSeedFlag();
     return;
   }
@@ -187,16 +218,16 @@ async function seedTestBookmarksIfEmpty(api: BookmarksApi): Promise<void> {
   setSeedFlag();
 }
 
-export async function ensureBrowserBookmarksReady(): Promise<BookmarkEntry[]> {
+export async function ensureBrowserBookmarksReady(): Promise<BrowserBookmarksData> {
   const api = getBookmarksApi();
-  if (!api) return [];
+  if (!api) return { bookmarks: [], folders: [] };
 
   try {
     await seedTestBookmarksIfEmpty(api);
     return await readBrowserBookmarks();
   } catch (error) {
     console.error('[WenlongHome] 读取浏览器收藏夹失败:', error);
-    return [];
+    return { bookmarks: [], folders: [] };
   }
 }
 
@@ -205,6 +236,21 @@ export async function removeBrowserBookmark(id: string): Promise<void> {
   if (!api) throw new Error('当前环境不支持浏览器收藏夹 API');
   console.log('[WenlongHome] 触发浏览器收藏夹删除事件:', id);
   await removeNode(api, id);
+}
+
+// targetFolderId 为 null 时移动到浏览器默认收藏根目录。
+export async function moveBrowserBookmark(id: string, targetFolderId: string | null): Promise<void> {
+  const api = getBookmarksApi();
+  if (!api) throw new Error('当前环境不支持浏览器收藏夹 API');
+
+  let parentId = targetFolderId;
+  if (!parentId) {
+    const tree = await getTree(api);
+    parentId = getDefaultRootId(tree);
+  }
+
+  console.log('[WenlongHome] 触发浏览器收藏夹移动事件:', id, '→', parentId);
+  await moveNode(api, id, { parentId, index: -1 });
 }
 
 export async function clearTestBookmarks(): Promise<void> {

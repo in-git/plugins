@@ -271,11 +271,11 @@ export const DesktopGrid: React.FC<DesktopGridProps> = ({
                 isLightSurface={isLightSurface}
                 isInsideTarget={isInsideTarget}
                 onOpen={() => handleItemClick(item)}
-                tooltip={item.type === 'site' ? `${item.title} — ${item.url}` : itemLabel}
+                tooltip={item.type === 'site' ? item.title : itemLabel}
                 onMore={item.type !== 'action' ? (e) => onMoreClickItem(e, item) : undefined}
                 icon={
                   item.type === 'folder'
-                    ? <FolderTilePreview folder={item} />
+                    ? <FolderTilePreview folder={item} isLightSurface={isLightSurface} />
                     : item.type === 'action'
                       ? renderActionIcon(item)
                       : undefined

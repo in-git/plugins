@@ -71,6 +71,7 @@ export const DesktopView: React.FC<DesktopViewProps> = ({ controller }) => {
               actions.handleUpdateSettings({ searchEngine: engine })
             }
             onOpenFolder={actions.openFolder}
+            onAddBookmarkToDesktop={actions.handleAddBookmarkToDesktop}
           />
 
           <DesktopGrid

@@ -7,6 +7,8 @@ interface SiteIconProps {
   accentColor?: string;
   size?: 'xs' | 'sm' | 'md' | 'lg';
   className?: string;
+  backgroundColor?: string;
+  initialClassName?: string;
 }
 
 const SIZE_CLASSES: Record<NonNullable<SiteIconProps['size']>, string> = {
@@ -38,6 +40,8 @@ export const SiteIcon: React.FC<SiteIconProps> = ({
   accentColor,
   size = 'md',
   className = '',
+  backgroundColor,
+  initialClassName = 'text-white',
 }) => {
   const [imgFailed, setImgFailed] = useState(false);
   const [imgLoaded, setImgLoaded] = useState(false);
@@ -72,10 +76,13 @@ export const SiteIcon: React.FC<SiteIconProps> = ({
   return (
     <div
       className={`@container relative flex items-center justify-center shrink-0 overflow-hidden select-none ${SIZE_CLASSES[size]} ${className}`}
-      style={{ backgroundColor: imgLoaded && !imgFailed ? 'rgba(255, 255, 255, 0.94)' : bg }}
+      style={{
+        backgroundColor:
+          backgroundColor ?? (imgLoaded && !imgFailed ? 'rgba(255, 255, 255, 0.94)' : bg),
+      }}
     >
       {!imgLoaded || imgFailed ? (
-        <span className={`font-semibold text-white tracking-tight leading-none ${INITIAL_TEXT_CLASSES[size]}`}>
+        <span className={`font-semibold tracking-tight leading-none ${initialClassName} ${INITIAL_TEXT_CLASSES[size]}`}>
           {initial}
         </span>
       ) : null}

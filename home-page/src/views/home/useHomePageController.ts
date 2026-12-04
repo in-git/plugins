@@ -11,6 +11,7 @@ import {
   ensureBrowserBookmarksReady,
   getBookmarkTrashEntries,
   isBrowserBookmarksSupported,
+  moveBrowserBookmark,
   readBrowserBookmarks,
   removeBookmarkFromTrash,
   removeBrowserBookmark,
@@ -21,6 +22,7 @@ import {
 import {
   AppSettings,
   BookmarkEntry,
+  BookmarkFolderEntry,
   DesktopItem,
   FolderItem,
   SystemActionKind,
@@ -108,6 +110,7 @@ export function useHomePageController() {
     ...loadStored<Partial<AppSettings>>(STORAGE_KEYS.settings, {}),
   }));
   const [bookmarks, setBookmarks] = useState<BookmarkEntry[]>([]);
+  const [bookmarkFolders, setBookmarkFolders] = useState<BookmarkFolderEntry[]>([]);
   const [bookmarksLoading, setBookmarksLoading] = useState(true);
   const [bookmarksError, setBookmarksError] = useState<string | null>(null);
   const [customWallpaperBroken, setCustomWallpaperBroken] = useState(false);
@@ -174,7 +177,8 @@ export function useHomePageController() {
     setBookmarksLoading(true);
     try {
       const data = await ensureBrowserBookmarksReady();
-      setBookmarks(data);
+      setBookmarks(data.bookmarks);
+      setBookmarkFolders(data.folders);
       setTrashEntries(getBookmarkTrashEntries());
       setBookmarksError(null);
     } catch {
@@ -189,7 +193,8 @@ export function useHomePageController() {
     const unsubscribe = subscribeBrowserBookmarks(() => {
       void readBrowserBookmarks()
         .then((data) => {
-          setBookmarks(data);
+          setBookmarks(data.bookmarks);
+          setBookmarkFolders(data.folders);
           setTrashEntries(getBookmarkTrashEntries());
         })
         .catch(() => setBookmarksError('同步浏览器收藏夹失败。'));
@@ -568,6 +573,19 @@ export function useHomePageController() {
     [bookmarks, showToast]
   );
 
+  const handleMoveBookmarkToFolder = useCallback(
+    async (id: string, targetFolderId: string | null) => {
+      try {
+        await moveBrowserBookmark(id, targetFolderId);
+        await reloadBookmarks();
+        showToast(targetFolderId ? '已移动收藏到目标目录' : '已移动收藏到根目录');
+      } catch {
+        showToast('移动收藏失败，请检查浏览器收藏夹权限。');
+      }
+    },
+    [reloadBookmarks, showToast]
+  );
+
   const handleRestoreBookmark = useCallback(
     async (id: string) => {
       try {
@@ -710,6 +728,7 @@ export function useHomePageController() {
     desktopItems,
     settings,
     bookmarks,
+    bookmarkFolders,
     bookmarksLoading,
     bookmarksError,
     contextMenu,
@@ -751,6 +770,7 @@ export function useHomePageController() {
       handleAddBookmarkToDesktop,
       handleAddBookmarkFolderToDesktop,
       handleDeleteBookmark,
+      handleMoveBookmarkToFolder,
       handleRestoreBookmark,
       handleDeleteBookmarkPermanently,
       reloadBookmarks,

@@ -18,6 +18,7 @@ export const ModalHost: React.FC<ModalHostProps> = ({ controller }) => {
   const {
     settings,
     bookmarks,
+    bookmarkFolders,
     bookmarksLoading,
     bookmarksError,
     desktopItems,
@@ -57,7 +58,9 @@ export const ModalHost: React.FC<ModalHostProps> = ({ controller }) => {
         <FavoritesModal
           key="favorites-modal"
           bookmarks={bookmarks}
+          bookmarkFolders={bookmarkFolders}
           trashEntries={trashEntries}
+          desktopItems={desktopItems}
           isLightSurface={isLightSurface}
           openInNewTab={settings.openInNewTab}
           bookmarksLoading={bookmarksLoading}
@@ -67,6 +70,7 @@ export const ModalHost: React.FC<ModalHostProps> = ({ controller }) => {
           onAddToDesktop={actions.handleAddBookmarkToDesktop}
           onAddFolderToDesktop={actions.handleAddBookmarkFolderToDesktop}
           onDeleteBookmark={actions.handleDeleteBookmark}
+          onMoveBookmark={actions.handleMoveBookmarkToFolder}
           onRestoreTrashEntry={actions.handleRestoreBookmark}
           onDeleteTrashEntryPermanently={actions.handleDeleteBookmarkPermanently}
         />

@@ -1,5 +1,5 @@
-import React, { useEffect, useLayoutEffect, useRef, useState } from 'react';
-import { ArrowUpRight, FolderOpen, Search, X } from 'lucide-react';
+import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { ArrowUpRight, Check, FolderOpen, Plus, Search, X } from 'lucide-react';
 import { SEARCH_ENGINES } from '../../../data/mockData';
 import { BookmarkEntry, DesktopItem, SearchEngineId, WebSiteItem } from '../../../types';
 import { extractDomain, looksLikeUrl, normalizeUrl } from '../../../utils/url';
@@ -22,6 +22,7 @@ interface ClockAndSearchProps {
   bookmarks: BookmarkEntry[];
   onChangeSearchEngine: (engine: SearchEngineId) => void;
   onOpenFolder: (folderId: string) => void;
+  onAddBookmarkToDesktop: (bookmark: BookmarkEntry, targetFolderId: string | null) => void;
 }
 
 const WEEKDAYS = ['星期日', '星期一', '星期二', '星期三', '星期四', '星期五', '星期六'];
@@ -36,13 +37,16 @@ export const ClockAndSearch: React.FC<ClockAndSearchProps> = ({
   bookmarks,
   onChangeSearchEngine,
   onOpenFolder,
+  onAddBookmarkToDesktop,
 }) => {
   const [now, setNow] = useState(() => new Date());
   const [query, setQuery] = useState('');
   const [focused, setFocused] = useState(false);
+  const [activeIndex, setActiveIndex] = useState(-1);
   const inputRef = useRef<HTMLInputElement>(null);
   const containerRef = useRef<HTMLDivElement>(null);
   const searchBarRef = useRef<HTMLDivElement>(null);
+  const matchItemRefs = useRef<Array<HTMLElement | null>>([]);
   const [dropdownPosition, setDropdownPosition] = useState({ top: 0, left: 0, width: 0 });
 
   useEffect(() => {
@@ -156,6 +160,68 @@ export const ClockAndSearch: React.FC<ClockAndSearchProps> = ({
 
   const hasQuickMatches = desktopMatches.length > 0 || bookmarkMatches.length > 0;
 
+  const visibleDesktopMatches = desktopMatches.slice(0, 6);
+  const visibleBookmarkMatches = bookmarkMatches.slice(0, 6);
+  const quickMatches: Array<DesktopMatch | BookmarkMatch> = [
+    ...visibleDesktopMatches,
+    ...visibleBookmarkMatches,
+  ];
+
+  const addedBookmarkUrls = useMemo(() => {
+    const urls = new Set<string>();
+    const collect = (items: DesktopItem[]) => {
+      for (const item of items) {
+        if (item.type === 'site') urls.add(normalizeUrl(item.url));
+        else if (item.type === 'folder') collect(item.items);
+      }
+    };
+    collect(desktopItems);
+    return urls;
+  }, [desktopItems]);
+
+  useEffect(() => {
+    setActiveIndex(-1);
+  }, [query]);
+
+  useEffect(() => {
+    if (!focused) setActiveIndex(-1);
+  }, [focused]);
+
+  useEffect(() => {
+    if (activeIndex < 0) return;
+    matchItemRefs.current[activeIndex]?.scrollIntoView({ block: 'nearest' });
+  }, [activeIndex]);
+
+  const activateMatch = (match: DesktopMatch | BookmarkMatch) => {
+    if (match.kind === 'folder') {
+      onOpenFolder(match.id);
+      setFocused(false);
+      setQuery('');
+      return;
+    }
+    const url = match.kind === 'site' ? match.site.url : match.bookmark.url;
+    openUrl(normalizeUrl(url));
+    setFocused(false);
+  };
+
+  const handleSearchKeyDown = (e: React.KeyboardEvent<HTMLInputElement>) => {
+    if (!focused || quickMatches.length === 0) return;
+    if (e.key === 'ArrowDown') {
+      e.preventDefault();
+      setActiveIndex((prev) => (prev + 1) % quickMatches.length);
+    } else if (e.key === 'ArrowUp') {
+      e.preventDefault();
+      setActiveIndex((prev) => (prev <= 0 ? quickMatches.length - 1 : prev - 1));
+    } else if (e.key === 'Enter' && activeIndex >= 0 && activeIndex < quickMatches.length) {
+      e.preventDefault();
+      activateMatch(quickMatches[activeIndex]);
+    } else if (e.key === 'Escape') {
+      e.preventDefault();
+      setFocused(false);
+      setActiveIndex(-1);
+    }
+  };
+
   useLayoutEffect(() => {
     if (!focused || !hasQuickMatches) return;
 
@@ -179,9 +245,12 @@ export const ClockAndSearch: React.FC<ClockAndSearchProps> = ({
   const matchSectionHeaderClass = `px-4 py-2 text-[11px] font-medium border-b ${
     isLightSurface ? 'text-slate-500 border-slate-100' : 'text-slate-400 border-white/10'
   }`;
-  const matchItemClass = `w-full flex items-center justify-between px-4 py-2.5 text-left transition-colors ${
-    isLightSurface ? 'hover:bg-slate-100' : 'hover:bg-white/10'
-  }`;
+  const matchItemClass = (index: number) =>
+    `w-full flex items-center justify-between gap-2 px-4 py-2.5 text-left transition-colors cursor-pointer ${
+      isLightSurface ? 'hover:bg-slate-100' : 'hover:bg-white/10'
+    } ${
+      activeIndex === index ? (isLightSurface ? 'bg-slate-100' : 'bg-white/10') : ''
+    }`;
   const shadowStyle = isLightSurface
     ? undefined
     : { textShadow: '0 2px 18px rgba(0, 0, 0, 0.35)' };
@@ -260,6 +329,7 @@ export const ClockAndSearch: React.FC<ClockAndSearchProps> = ({
               value={query}
               onFocus={() => setFocused(true)}
               onChange={(e) => setQuery(e.target.value)}
+              onKeyDown={handleSearchKeyDown}
               placeholder={SEARCH_ENGINES[searchEngine].placeholder}
               className={`flex-1 h-full bg-transparent px-3.5 text-sm outline-none ${
                 isLightSurface
@@ -324,20 +394,23 @@ export const ClockAndSearch: React.FC<ClockAndSearchProps> = ({
               }`}
             >
               <div className="max-h-80 overflow-y-auto desk-scroll py-1">
-                {desktopMatches.length > 0 && (
+                {visibleDesktopMatches.length > 0 && (
                   <>
                     <div className={matchSectionHeaderClass}>桌面直达</div>
-                    {desktopMatches.slice(0, 6).map((match) =>
+                    {visibleDesktopMatches.map((match, index) =>
                       match.kind === 'folder' ? (
                         <button
                           key={`match-folder-${match.id}`}
                           type="button"
+                          ref={(el) => {
+                            matchItemRefs.current[index] = el;
+                          }}
                           onClick={() => {
                             onOpenFolder(match.id);
                             setFocused(false);
                             setQuery('');
                           }}
-                          className={matchItemClass}
+                          className={matchItemClass(index)}
                         >
                           <div className="flex items-center gap-3 min-w-0">
                             <div
@@ -362,11 +435,14 @@ export const ClockAndSearch: React.FC<ClockAndSearchProps> = ({
                         <button
                           key={`match-site-${match.site.id}`}
                           type="button"
+                          ref={(el) => {
+                            matchItemRefs.current[index] = el;
+                          }}
                           onClick={() => {
                             openUrl(normalizeUrl(match.site.url));
                             setFocused(false);
                           }}
-                          className={matchItemClass}
+                          className={matchItemClass(index)}
                         >
                           <div className="flex items-center gap-3 min-w-0">
                             <SiteIcon
@@ -390,38 +466,65 @@ export const ClockAndSearch: React.FC<ClockAndSearchProps> = ({
                   </>
                 )}
 
-                {bookmarkMatches.length > 0 && (
+                {visibleBookmarkMatches.length > 0 && (
                   <>
                     <div
                       className={`${matchSectionHeaderClass} ${
-                        desktopMatches.length > 0 ? 'border-t mt-1' : ''
+                        visibleDesktopMatches.length > 0 ? 'border-t mt-1' : ''
                       }`}
                     >
                       收藏夹
                     </div>
-                    {bookmarkMatches.slice(0, 6).map(({ bookmark }) => (
-                      <button
-                        key={`match-bookmark-${bookmark.id}`}
-                        type="button"
-                        onClick={() => {
-                          openUrl(normalizeUrl(bookmark.url));
-                          setFocused(false);
-                        }}
-                        className={matchItemClass}
-                      >
-                        <div className="flex items-center gap-3 min-w-0">
-                          <SiteIcon title={bookmark.title} url={bookmark.url} size="sm" />
-                          <div className="min-w-0">
-                            <div className="text-sm font-medium truncate">{bookmark.title}</div>
-                            <div className="text-xs opacity-60 truncate">
-                              {extractDomain(bookmark.url)}
-                              {bookmark.category ? ` · ${bookmark.category}` : ''}
+                    {visibleBookmarkMatches.map(({ bookmark }, index) => {
+                      const itemIndex = visibleDesktopMatches.length + index;
+                      const added = addedBookmarkUrls.has(normalizeUrl(bookmark.url));
+                      return (
+                        <div
+                          key={`match-bookmark-${bookmark.id}`}
+                          ref={(el) => {
+                            matchItemRefs.current[itemIndex] = el;
+                          }}
+                          onClick={() => {
+                            openUrl(normalizeUrl(bookmark.url));
+                            setFocused(false);
+                          }}
+                          className={matchItemClass(itemIndex)}
+                        >
+                          <div className="flex items-center gap-3 min-w-0">
+                            <SiteIcon title={bookmark.title} url={bookmark.url} size="sm" />
+                            <div className="min-w-0">
+                              <div className="text-sm font-medium truncate">{bookmark.title}</div>
+                              <div className="text-xs opacity-60 truncate">
+                                {extractDomain(bookmark.url)}
+                                {bookmark.category ? ` · ${bookmark.category}` : ''}
+                              </div>
                             </div>
                           </div>
+                          <div
+                            className="flex items-center gap-1 shrink-0"
+                            onClick={(e) => e.stopPropagation()}
+                          >
+                            <button
+                              type="button"
+                              aria-label={added ? '已添加到桌面' : '添加到桌面'}
+                              title={added ? '已添加到桌面' : '添加到桌面'}
+                              disabled={added}
+                              onClick={() => onAddBookmarkToDesktop(bookmark, null)}
+                              className={`flex h-7 w-7 items-center justify-center rounded-lg transition-colors ${
+                                added
+                                  ? 'text-green-600 dark:text-green-400 cursor-default'
+                                  : isLightSurface
+                                    ? 'text-slate-400 hover:bg-slate-200 hover:text-blue-600'
+                                    : 'text-white/60 hover:bg-white/15 hover:text-white'
+                              }`}
+                            >
+                              {added ? <Check className="w-4 h-4" /> : <Plus className="w-4 h-4" />}
+                            </button>
+                            <ArrowUpRight className="w-4 h-4 opacity-50 shrink-0" />
+                          </div>
                         </div>
-                        <ArrowUpRight className="w-4 h-4 opacity-50 shrink-0" />
-                      </button>
-                    ))}
+                      );
+                    })}
                   </>
                 )}
               </div>
