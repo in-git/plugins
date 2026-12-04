@@ -39,6 +39,7 @@ import {
   updateFolderById,
 } from '../../utils/desktopTree';
 import { createId, getDeterministicColor, normalizeUrl } from '../../utils/url';
+import { showToast } from '../../components/Toast';
 
 export type SettingsTab = 'behavior' | 'about' | 'data';
 
@@ -137,7 +138,6 @@ export function useHomePageController() {
     folderId?: string | null;
   }>({ open: false });
   const [contextMenu, setContextMenu] = useState<ContextMenuTarget | null>(null);
-  const [toastMessage, setToastMessage] = useState<string | null>(null);
 
   useEffect(() => {
     try {
@@ -161,10 +161,6 @@ export function useHomePageController() {
     } catch {
       // Ignore storage errors
     }
-  }, []);
-
-  const showToast = useCallback((msg: string) => {
-    setToastMessage(msg);
   }, []);
 
   const reloadBookmarks = useCallback(async () => {
@@ -201,12 +197,6 @@ export function useHomePageController() {
     });
     return unsubscribe;
   }, [reloadBookmarks]);
-
-  useEffect(() => {
-    if (!toastMessage) return;
-    const t = window.setTimeout(() => setToastMessage(null), 2400);
-    return () => window.clearTimeout(t);
-  }, [toastMessage]);
 
   const activeBuiltInWallpaper = useMemo(
     () =>
@@ -368,8 +358,7 @@ export function useHomePageController() {
           return prev;
         }
 
-        const label = removed.type === 'folder' ? removed.name : removed.title;
-        showToast(`已将「${label}」放入「${targetFolder.name}」`);
+        showToast('添加成功');
 
         return updateFolderById(nextItems, targetFolderId, (folder) => ({
           ...folder,
@@ -385,8 +374,7 @@ export function useHomePageController() {
       setDesktopItems((prev) => {
         const { nextItems, removed } = removeItemById(prev, itemId);
         if (!removed || removed.type === 'action') return prev;
-        const label = removed.type === 'folder' ? removed.name : removed.title;
-        showToast(`已将「${label}」发送到桌面`);
+        showToast('添加成功');
         return [...nextItems, removed];
       });
     },
@@ -538,21 +526,19 @@ export function useHomePageController() {
             items: [...folder.items, newSite],
           }))
         );
-        const folderName =
-          allFolderOptions.find((f) => f.folder.id === targetFolderId)?.folder.name || '文件夹';
-        showToast(`已将「${bm.title}」添加到「${folderName}」`);
+        showToast('添加成功');
       } else {
         setDesktopItems((prev) => [...prev, newSite]);
-        showToast(`已将「${bm.title}」添加到桌面`);
+        showToast('添加成功');
       }
     },
-    [allFolderOptions, showToast]
+    [showToast]
   );
 
   const handleAddBookmarkFolderToDesktop = useCallback(
     (folder: FolderItem) => {
       setDesktopItems((prev) => [...prev, folder]);
-      showToast(`已将文件夹「${folder.name}」添加到桌面`);
+      showToast('添加成功');
     },
     [showToast]
   );
@@ -732,7 +718,6 @@ export function useHomePageController() {
     bookmarksLoading,
     bookmarksError,
     contextMenu,
-    toastMessage,
     isLightSurface,
     activeBuiltInWallpaper,
     isCustomImage:

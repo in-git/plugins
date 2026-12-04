@@ -1,5 +1,4 @@
 import React from 'react';
-import { AnimatePresence, motion } from 'motion/react';
 import { ClockAndSearch } from './components/ClockAndSearch';
 import { ContextMenu } from './components/ContextMenu';
 import { DesktopGrid } from './components/DesktopGrid';
@@ -88,20 +87,6 @@ export const DesktopView: React.FC<DesktopViewProps> = ({ controller }) => {
           />
         </div>
       </main>
-
-      <AnimatePresence>
-        {controller.toastMessage && (
-          <motion.div
-            initial={{ opacity: 0, y: 12 }}
-            animate={{ opacity: 1, y: 0 }}
-            exit={{ opacity: 0, y: 8 }}
-            transition={{ duration: 0.16 }}
-            className="fixed bottom-8 left-1/2 -translate-x-1/2 z-50 px-4 py-2 rounded-xl border border-slate-200/80 dark:border-[var(--app-dark-border)] bg-white/95 dark:bg-[var(--app-dark-surface-strong)] backdrop-blur-xl shadow-lg text-xs font-medium text-slate-800 dark:text-[var(--app-dark-text)] whitespace-nowrap pointer-events-none"
-          >
-            {controller.toastMessage}
-          </motion.div>
-        )}
-      </AnimatePresence>
 
       {controller.contextMenu && (
         <ContextMenu
