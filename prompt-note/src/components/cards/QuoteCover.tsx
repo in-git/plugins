@@ -10,7 +10,7 @@ interface QuoteCoverProps {
   highlightText?: string;
   styleId: CardStyleId;
   heightPreset?: CardHeightPreset;
-  size?: 'feed' | 'modal' | 'preview';
+  size?: 'feed' | 'modal' | 'preview' | 'mini';
   children?: React.ReactNode;
   /** 自定义/随机配色，有值时优先于 styleId */
   styleConfig?: CardStyleConfig;
@@ -38,7 +38,9 @@ export function QuoteCover({
       : getCardMinHeightClass(heightPreset);
 
   const quoteSizeClass =
-    size === 'modal'
+    size === 'mini'
+      ? 'text-[15px]'
+      : size === 'modal'
       ? 'text-[22px] sm:text-[24px]'
       : isExtensionPage()
       ? 'text-[21px] sm:text-[24px]'
@@ -75,7 +77,7 @@ export function QuoteCover({
 
   return (
     <div
-      className={`relative w-full ${fillHeight ? 'h-full min-h-0' : minHeightClass} rounded-[18px] border flex flex-col justify-between p-6 select-none transition-colors duration-300`}
+      className={`relative w-full ${fillHeight ? 'h-full min-h-0' : minHeightClass} rounded-[18px] border flex flex-col justify-between ${size === 'mini' ? 'p-3' : 'p-6'} select-none transition-colors duration-300`}
       style={{
         backgroundColor: style.bgColor,
         borderColor: style.borderColor,
@@ -84,8 +86,8 @@ export function QuoteCover({
       {/* Top row: Signature opening quotation mark + optional overlay controls */}
       <div className="flex items-start justify-between gap-2">
         <svg
-          width="32"
-          height="24"
+          width={size === 'mini' ? 20 : 32}
+          height={size === 'mini' ? 15 : 24}
           viewBox="0 0 36 28"
           fill="none"
           aria-hidden="true"
@@ -101,7 +103,7 @@ export function QuoteCover({
       </div>
 
       {/* Center: title and legacy cover text merged into one text block */}
-      <div className="my-auto py-5">
+      <div className={`my-auto ${size === 'mini' ? 'py-2' : 'py-5'}`}>
         <p
           className={`${quoteSizeClass} font-medium leading-[1.65] tracking-[-0.01em] whitespace-pre-line break-words transition-colors duration-300`}
           style={{ color: style.textColor }}
@@ -114,7 +116,7 @@ export function QuoteCover({
       <div className="flex justify-end">
         <span
           aria-hidden="true"
-          className="inline-block w-5 h-[4px] rounded-[1px] transition-colors duration-300"
+          className={`inline-block ${size === 'mini' ? 'w-3 h-[3px]' : 'w-5 h-[4px]'} rounded-[1px] transition-colors duration-300`}
           style={{ backgroundColor: style.accentColor }}
         />
       </div>

@@ -2,7 +2,6 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { motion } from 'motion/react';
 import {
   ArrowLeft,
-  Check,
   Download,
   Eye,
   EyeOff,
@@ -15,21 +14,13 @@ import {
 } from 'lucide-react';
 import { toast } from 'sonner';
 import { CARD_STYLE_LIST, HEIGHT_PRESET_LABELS } from '../constants/cardStyles';
-import { countTitleChars, TITLE_MAX_LENGTH, truncateTitle } from '../constants/limits';
 import { CategoryManager, CategoryItem } from '../components/admin/CategoryManager';
 import { CategoryTagBar } from '../components/admin/CategoryTagBar';
 import { BulkEditBar } from '../components/admin/BulkEditBar';
 import { PromptContentPopover } from '../components/admin/PromptContentPopover';
 import { useCategories } from '../context/CategoryContext';
 import { CreatePromptPage } from './CreatePromptPage';
-import {
-  CardHeightPreset,
-  CardStyleConfig,
-  CardStyleId,
-  CreatePromptPayload,
-  PromptCard,
-  PromptCategory,
-} from '../types/prompt';
+import { PromptCard } from '../types/prompt';
 import {
   CloudBackupApplyResult,
   CloudBackupImportMode,
@@ -43,31 +34,15 @@ interface AdminPageProps {
 
 const PAGE_SIZE_OPTIONS = [12, 20, 50];
 
-const EMPTY_FORM: CreatePromptPayload = {
-  title: '',
-  description: '',
-  coverQuote: '',
-  highlightText: '',
-  promptContent: '',
-  categories: [],
-  styleId: 'lemon-note',
-  heightPreset: 'standard',
-};
-
 export function AdminPage({ token }: AdminPageProps) {
   const { notifyCategoriesChanged } = useCategories();
-  const [view, setView] = useState<'list' | 'create'>('list');
+  const [view, setView] = useState<'list' | 'create' | 'edit'>('list');
   const [prompts, setPrompts] = useState<(PromptCard & { isFavorite: boolean })[]>([]);
   const [loading, setLoading] = useState(true);
   const [search, setSearch] = useState('');
   const [page, setPage] = useState(1);
   const [pageSize, setPageSize] = useState(20);
-  const [editingId, setEditingId] = useState<string | null>(null);
-  const [showEdit, setShowEdit] = useState(false);
-  const [form, setForm] = useState<CreatePromptPayload>(EMPTY_FORM);
-  const [extendedStyleConfig, setExtendedStyleConfig] = useState<CardStyleConfig | undefined>();
-  const [useExtendedStyle, setUseExtendedStyle] = useState(false);
-  const [saving, setSaving] = useState(false);
+  const [editingCard, setEditingCard] = useState<PromptCard | null>(null);
   const [deleteTarget, setDeleteTarget] = useState<PromptCard | null>(null);
   const [showCategories, setShowCategories] = useState(false);
   const [categoryItems, setCategoryItems] = useState<CategoryItem[]>([]);
@@ -305,64 +280,8 @@ export function AdminPage({ token }: AdminPageProps) {
   };
 
   const openEdit = (p: PromptCard) => {
-    setEditingId(p.id);
-    setExtendedStyleConfig(p.styleConfig);
-    setUseExtendedStyle(Boolean(p.styleConfig));
-    setForm({
-      title: p.title,
-      description: p.description,
-      coverQuote: p.title,
-      highlightText: p.highlightText ?? '',
-      promptContent: p.promptContent,
-      categories: [...p.categories],
-      styleId: p.styleId,
-      heightPreset: p.heightPreset,
-      styleConfig: p.styleConfig,
-      variableDefaults: p.variableDefaults,
-    });
-    setShowEdit(true);
-  };
-
-  const toggleCategory = (cat: PromptCategory) => {
-    setForm((prev) => {
-      if (prev.categories.includes(cat)) {
-        return { ...prev, categories: prev.categories.filter((c) => c !== cat) };
-      }
-      return { ...prev, categories: [...prev.categories, cat] };
-    });
-  };
-
-  const handleSaveEdit = async () => {
-    if (!form.title.trim() || !form.promptContent.trim()) {
-      toast.error('标题、提示词内容均为必填');
-      return;
-    }
-    if (countTitleChars(form.title.trim()) > TITLE_MAX_LENGTH) {
-      toast.error(`标题不能超过 ${TITLE_MAX_LENGTH} 个字`);
-      return;
-    }
-    setSaving(true);
-    try {
-      const res = await fetch(`/api/prompts/${encodeURIComponent(editingId!)}`, {
-        method: 'PUT',
-        headers: {
-          'Content-Type': 'application/json',
-          Authorization: `Bearer ${token}`,
-        },
-        body: JSON.stringify({ ...form, coverQuote: form.title.trim() }),
-      });
-      if (!res.ok) {
-        const detail = (await res.json().catch(() => null)) as { error?: string } | null;
-        throw new Error(detail?.error || '保存失败');
-      }
-      toast.success('卡片已更新');
-      setShowEdit(false);
-      loadPrompts();
-    } catch (error) {
-      toast.error(error instanceof Error ? error.message : '保存失败');
-    } finally {
-      setSaving(false);
-    }
+    setEditingCard(p);
+    setView('edit');
   };
 
   const handleDelete = async () => {
@@ -381,15 +300,38 @@ export function AdminPage({ token }: AdminPageProps) {
     }
   };
 
-  // 新建卡片：复用前台创作页（后台内嵌模式）
-  if (view === 'create') {
+  // 新建 / 编辑卡片：统一复用前台创作页布局
+  if (view === 'create' || view === 'edit') {
     return (
       <CreatePromptPage
         embedded
         authToken={token}
+        initialCard={view === 'edit' ? editingCard ?? undefined : undefined}
         onCancel={() => setView('list')}
+        onSave={
+          view === 'edit'
+            ? async (payload) => {
+                if (!editingCard) throw new Error('未找到要编辑的卡片');
+                const res = await fetch(`/api/prompts/${encodeURIComponent(editingCard.id)}`, {
+                  method: 'PUT',
+                  headers: {
+                    'Content-Type': 'application/json',
+                    Authorization: `Bearer ${token}`,
+                  },
+                  body: JSON.stringify({ ...payload, coverQuote: payload.title.trim() }),
+                });
+                if (!res.ok) {
+                  const detail = (await res.json().catch(() => null)) as { error?: string } | null;
+                  throw new Error(detail?.error || '保存失败');
+                }
+                toast.success('卡片已更新');
+                return (await res.json()) as PromptCard;
+              }
+            : undefined
+        }
         onCreated={() => {
           setView('list');
+          setEditingCard(null);
           loadPrompts();
         }}
       />
@@ -695,169 +637,6 @@ export function AdminPage({ token }: AdminPageProps) {
           anchor={popover.anchor}
           onClose={() => setPopover(null)}
         />
-      )}
-
-      {/* 编辑弹窗 */}
-      {showEdit && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 sm:p-6">
-          <div className="absolute inset-0 bg-black/35 backdrop-blur-md" onClick={() => setShowEdit(false)} />
-          <motion.div
-            initial={{ opacity: 0, scale: 0.96, y: 16 }}
-            animate={{ opacity: 1, scale: 1, y: 0 }}
-            className="relative z-10 w-full max-w-2xl max-h-[90vh] overflow-y-auto rounded-[24px] bg-white shadow-[0_24px_80px_rgba(0,0,0,0.22)] p-6 sm:p-8"
-          >
-            <div className="flex items-start justify-between mb-6">
-              <div>
-                <h2 className="text-[20px] font-bold text-[#1D1D1F]">编辑卡片</h2>
-              </div>
-              <button
-                type="button"
-                onClick={() => setShowEdit(false)}
-                className="h-8 w-8 rounded-full bg-black/[0.05] hover:bg-black/[0.1] flex items-center justify-center cursor-pointer"
-              >
-                <X className="w-4 h-4" />
-              </button>
-            </div>
-
-            <div className="space-y-5">
-              <div>
-                <div className="flex items-baseline justify-between gap-3 mb-2">
-                  <label className="block text-[13px] font-semibold text-[#1D1D1F]">
-                    标题 *（最多 {TITLE_MAX_LENGTH} 字）
-                  </label>
-                  <span
-                    className={`text-[11px] tabular-nums ${
-                      countTitleChars(form.title) >= TITLE_MAX_LENGTH ? 'text-[#FF3B30]' : 'text-[#AEAEB2]'
-                    }`}
-                  >
-                    {countTitleChars(form.title)} / {TITLE_MAX_LENGTH}
-                  </span>
-                </div>
-                <textarea
-                  rows={2}
-                  value={form.title}
-                  onChange={(e) => setForm({ ...form, title: truncateTitle(e.target.value) })}
-                  placeholder="请输入标题（支持换行）"
-                  className="w-full min-h-[56px] px-3.5 py-2.5 rounded-xl bg-[#F5F5F7] text-[13px] leading-[1.6] focus:outline-none focus:ring-2 focus:ring-[#0071E3]/20 resize-y"
-                />
-              </div>
-              <div>
-                <label className="block text-[13px] font-semibold text-[#1D1D1F] mb-2">
-                  完整提示词 *
-                </label>
-                <textarea
-                  rows={6}
-                  value={form.promptContent}
-                  onChange={(e) => setForm({ ...form, promptContent: e.target.value })}
-                  className="w-full px-3.5 py-2.5 rounded-xl bg-[#F5F5F7] text-[13px] leading-[1.6] resize-none focus:outline-none focus:ring-2 focus:ring-[#0071E3]/20"
-                />
-              </div>
-              <div>
-                <label className="block text-[13px] font-semibold text-[#1D1D1F] mb-2">高亮关键词</label>
-                <input
-                  value={form.highlightText ?? ''}
-                  onChange={(e) => setForm({ ...form, highlightText: e.target.value })}
-                  className="w-full h-10 px-3.5 rounded-xl bg-[#F5F5F7] text-[13px] focus:outline-none focus:ring-2 focus:ring-[#0071E3]/20"
-                />
-                <label className="block text-[13px] font-semibold text-[#1D1D1F] mt-4 mb-2">卡片高度</label>
-                <select
-                  value={form.heightPreset}
-                  onChange={(e) => setForm({ ...form, heightPreset: e.target.value as CardHeightPreset })}
-                  className="w-full h-10 px-3.5 rounded-xl bg-[#F5F5F7] text-[13px] focus:outline-none focus:ring-2 focus:ring-[#0071E3]/20"
-                >
-                  {(Object.keys(HEIGHT_PRESET_LABELS) as CardHeightPreset[]).map((k) => (
-                    <option key={k} value={k}>{HEIGHT_PRESET_LABELS[k].label}</option>
-                  ))}
-                </select>
-              </div>
-              <div>
-                <label className="block text-[13px] font-semibold text-[#1D1D1F] mb-2">视觉风格</label>
-                <div className="flex flex-wrap gap-2">
-                  {CARD_STYLE_LIST.map((s) => (
-                    <button
-                      key={s.id}
-                      type="button"
-                      onClick={() => {
-                        setUseExtendedStyle(false);
-                        setForm({ ...form, styleId: s.id as CardStyleId, styleConfig: undefined });
-                      }}
-                      className={`px-3 py-1.5 rounded-full text-[12px] border cursor-pointer transition-colors ${
-                        !useExtendedStyle && form.styleId === s.id
-                          ? 'bg-[#1D1D1F] text-white border-[#1D1D1F]'
-                          : 'bg-white text-[#6E6E73] border-black/[0.08] hover:border-black/[0.2]'
-                      }`}
-                    >
-                      {s.name}
-                    </button>
-                  ))}
-                  {extendedStyleConfig && (
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setUseExtendedStyle(true);
-                        setForm({ ...form, styleConfig: extendedStyleConfig });
-                      }}
-                      className={`px-3 py-1.5 rounded-full text-[12px] border cursor-pointer transition-colors ${
-                        useExtendedStyle
-                          ? 'bg-[#1D1D1F] text-white border-[#1D1D1F]'
-                          : 'bg-white text-[#6E6E73] border-black/[0.08] hover:border-black/[0.2]'
-                      }`}
-                    >
-                      扩展配色
-                    </button>
-                  )}
-                </div>
-              </div>
-              <div>
-                <label className="block text-[13px] font-semibold text-[#1D1D1F] mb-2">分类</label>
-                <div className="flex flex-wrap gap-2">
-                  {Array.from(new Set([...dynamicCategories, ...form.categories])).map((cat) => (
-                    <button
-                      key={cat}
-                      type="button"
-                      onClick={() => toggleCategory(cat)}
-                      className={`px-3 py-1.5 rounded-full text-[12px] border cursor-pointer transition-colors ${
-                        form.categories.includes(cat)
-                          ? 'bg-[#1D1D1F] text-white border-[#1D1D1F]'
-                          : 'bg-white text-[#6E6E73] border-black/[0.08]'
-                      }`}
-                    >
-                      {cat}
-                    </button>
-                  ))}
-                </div>
-              </div>
-              <div>
-                <label className="block text-[13px] font-semibold text-[#1D1D1F] mb-2">描述</label>
-                <textarea
-                  rows={2}
-                  value={form.description}
-                  onChange={(e) => setForm({ ...form, description: e.target.value })}
-                  className="w-full px-3.5 py-2.5 rounded-xl bg-[#F5F5F7] text-[13px] resize-none focus:outline-none focus:ring-2 focus:ring-[#0071E3]/20"
-                />
-              </div>
-            </div>
-
-            <div className="flex items-center justify-end gap-3 mt-7">
-              <button
-                type="button"
-                onClick={() => setShowEdit(false)}
-                className="px-5 py-2.5 rounded-full border border-black/[0.1] text-[13px] text-[#1D1D1F] hover:bg-[#F5F5F7] cursor-pointer"
-              >
-                取消
-              </button>
-              <button
-                type="button"
-                onClick={handleSaveEdit}
-                disabled={saving}
-                className="inline-flex items-center gap-1.5 px-6 py-2.5 rounded-full bg-[#1D1D1F] hover:bg-black text-white text-[13px] font-medium disabled:opacity-60 cursor-pointer"
-              >
-                <Check className="w-4 h-4" strokeWidth={2.3} />
-                {saving ? '保存中…' : '保存到数据库'}
-              </button>
-            </div>
-          </motion.div>
-        </div>
       )}
 
       {/* 分类标签管理 */}

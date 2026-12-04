@@ -2,10 +2,11 @@ import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { motion } from 'motion/react';
 import { Download, Heart, LayoutGrid, Plus, Sparkles, Upload, X } from 'lucide-react';
 import { toast } from 'sonner';
-import { Link, useLocation } from 'react-router-dom';
+import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { CategoryFilterBar } from '../components/filters/CategoryFilterBar';
 import { getDefaultColumnCount, MasonryGrid } from '../components/masonry/MasonryGrid';
 import { PromptDetailModal } from '../components/modal/PromptDetailModal';
+import { CreatePromptPage } from './CreatePromptPage';
 import { useCategories } from '../context/CategoryContext';
 import { usePromptStore } from '../context/PromptContext';
 import { useCopyToClipboard } from '../hooks/useCopyToClipboard';
@@ -23,6 +24,7 @@ const TAB_META: { key: TabKey; label: string; path: string; icon: React.ReactNod
 
 export function MyPromptsPage() {
   const location = useLocation();
+  const navigate = useNavigate();
   const {
     prompts,
     isFavorite,
@@ -118,6 +120,7 @@ export function MyPromptsPage() {
   const [selectedCategory, setSelectedCategory] = useState<PromptCategory | null>(null);
   const [searchQuery, setSearchQuery] = useState('');
   const [activePrompt, setActivePrompt] = useState<PromptCard | null>(null);
+  const [editingLocal, setEditingLocal] = useState<PromptCard | null>(null);
   const [columnCount, setColumnCount] = useState<number>(getDefaultColumnCount);
 
   const sourcePrompts = useMemo(() => {
@@ -180,6 +183,28 @@ export function MyPromptsPage() {
 
   const activeMeta = TAB_META.find((t) => t.key === activeTab)!;
 
+  if (editingLocal) {
+    return (
+      <CreatePromptPage
+        initialCard={editingLocal}
+        onCancel={() => setEditingLocal(null)}
+        onSave={async (payload) => {
+          const updated = updateLocalPrompt(editingLocal.id, {
+            ...payload,
+            coverQuote: payload.title.trim(),
+          });
+          if (!updated) throw new Error('保存失败');
+          return updated;
+        }}
+        onCreated={() => {
+          setEditingLocal(null);
+          setActivePrompt(null);
+          navigate('/myprompts');
+        }}
+      />
+    );
+  }
+
   return (
     <motion.main
       initial={{ opacity: 0, y: 8 }}
@@ -201,7 +226,7 @@ export function MyPromptsPage() {
             title="导入本地卡片"
             className="group relative inline-flex h-10 w-10 items-center justify-center rounded-full border border-black/[0.1] bg-white text-[#1D1D1F] transition-colors hover:bg-[#F5F5F7] cursor-pointer"
           >
-            <Upload className="w-4 h-4" strokeWidth={2} />
+            <Download className="w-4 h-4" strokeWidth={2} />
             <span className="pointer-events-none absolute left-1/2 bottom-full z-20 mb-2 -translate-x-1/2 whitespace-nowrap rounded-lg bg-[#1D1D1F] px-2.5 py-1.5 text-[11px] font-medium text-white opacity-0 shadow-lg transition-opacity duration-150 group-hover:opacity-100 group-focus-visible:opacity-100">
               导入本地卡片
             </span>
@@ -213,7 +238,7 @@ export function MyPromptsPage() {
             title="导出本地卡片"
             className="group relative inline-flex h-10 w-10 items-center justify-center rounded-full border border-black/[0.1] bg-white text-[#1D1D1F] transition-colors hover:bg-[#F5F5F7] cursor-pointer"
           >
-            <Download className="w-4 h-4" strokeWidth={2} />
+            <Upload className="w-4 h-4" strokeWidth={2} />
             <span className="pointer-events-none absolute left-1/2 bottom-full z-20 mb-2 -translate-x-1/2 whitespace-nowrap rounded-lg bg-[#1D1D1F] px-2.5 py-1.5 text-[11px] font-medium text-white opacity-0 shadow-lg transition-opacity duration-150 group-hover:opacity-100 group-focus-visible:opacity-100">
               导出本地卡片
             </span>
@@ -321,6 +346,7 @@ export function MyPromptsPage() {
         onToggleFavorite={toggleFavorite}
         onDeleteCustom={deleteCustomPrompt}
         onUpdateLocal={handleUpdateLocal}
+        onEditLocal={setEditingLocal}
         isLocal={isLocalCard}
       />
 

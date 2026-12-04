@@ -6,9 +6,15 @@ declare global {
 
 const PATCHED_FLAG = Symbol.for('promptnote.apiBaseFetch');
 
-/** 默认后端：部署在 WorkBuddy 的 API 入口（含 sharecode） */
+/** 非本地环境默认后端：部署在 WorkBuddy 的 API 入口（含 sharecode） */
 const DEFAULT_API_BASE =
   'https://a2eb76d3263cbb385.app.workbuddy.host/api?sharecode=AMYNFESSRT';
+
+/** 本地开发时保持相对路径，交给 Vite 代理到本机 API，避免误连远程后端 */
+function resolveDefaultApiBase(): string {
+  const hostname = window.location.hostname;
+  return hostname === 'localhost' || hostname === '127.0.0.1' ? '' : DEFAULT_API_BASE;
+}
 
 /**
  * 把相对 /api/... 请求拼到基址上。
@@ -32,7 +38,7 @@ function buildApiUrl(base: string, input: string): string {
 export function configureApiBase(): void {
   const fromGlobal = window.__PROMPTNOTE_API_BASE__?.trim();
   const fromQuery = new URLSearchParams(window.location.search).get('apiBase')?.trim();
-  const base = (fromQuery || fromGlobal || DEFAULT_API_BASE).replace(/\/$/, '');
+  const base = (fromQuery || fromGlobal || resolveDefaultApiBase()).replace(/\/$/, '');
 
   if ((window as unknown as Record<symbol, boolean>)[PATCHED_FLAG]) return;
 

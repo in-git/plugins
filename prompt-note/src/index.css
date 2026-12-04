@@ -40,8 +40,8 @@
 
 /* Custom subtle Apple-style scrollbar */
 ::-webkit-scrollbar {
-  width: 6px;
-  height: 6px;
+  width: 3px !important;
+  height: 3px !important;
 }
 
 ::-webkit-scrollbar-track {
@@ -49,12 +49,26 @@
 }
 
 ::-webkit-scrollbar-thumb {
-  background: rgba(0, 0, 0, 0.14);
+  background: rgba(0, 0, 0, 0.18);
   border-radius: 9999px;
 }
 
 ::-webkit-scrollbar-thumb:hover {
-  background: rgba(0, 0, 0, 0.25);
+  background: rgba(0, 0, 0, 0.3);
+}
+
+/* 新建/编辑卡片页隐藏前台页脚，保持页面不滚动 */
+body.prompt-editor-open footer {
+  display: none;
+}
+
+/* 左栏更细的滚动条 */
+.left-scroll::-webkit-scrollbar {
+  width: 3px !important;
+}
+
+.left-scroll::-webkit-scrollbar-thumb {
+  background: rgba(0, 0, 0, 0.2);
 }
 
 /* Hide horizontal scrollbar on category strip while preserving scroll */

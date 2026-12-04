@@ -13,6 +13,7 @@ import {
   CardHeightPreset,
   CardStyleConfig,
   CardStyleId,
+  CreatePromptPayload,
   PromptCategory,
   PromptCard,
 } from '../types/prompt';
@@ -25,34 +26,67 @@ interface CreatePromptPageProps {
   authToken?: string;
   onCancel?: () => void;
   onCreated?: (card: PromptCard) => void;
+  /** 编辑模式：传入已有卡片数据 */
+  initialCard?: PromptCard;
+  /** 编辑模式：由调用方负责保存到后端 */
+  onSave?: (payload: CreatePromptPayload) => Promise<PromptCard>;
 }
 
-export function CreatePromptPage({ embedded = false, authToken, onCancel, onCreated }: CreatePromptPageProps) {
+export function CreatePromptPage({
+  embedded = false,
+  authToken,
+  onCancel,
+  onCreated,
+  initialCard,
+  onSave,
+}: CreatePromptPageProps) {
   const navigate = useNavigate();
   const { addPrompt, publishPrompt } = usePromptStore();
   const { categories } = useCategories();
+  const isEdit = Boolean(initialCard);
 
-  const [title, setTitle] = useState('');
-  const [promptContent, setPromptContent] = useState('');
-  const [selectedCategories, setSelectedCategories] = useState<PromptCategory[]>([]);
+  const [title, setTitle] = useState(initialCard?.title ?? '');
+  const [promptContent, setPromptContent] = useState(initialCard?.promptContent ?? '');
+  const [selectedCategories, setSelectedCategories] = useState<PromptCategory[]>(
+    initialCard?.categories ?? []
+  );
 
   // 高级选项
-  const [showAdvanced, setShowAdvanced] = useState(false);
-  const [description, setDescription] = useState('');
-  const [highlightText, setHighlightText] = useState('');
+  const [showAdvanced, setShowAdvanced] = useState(() =>
+    Boolean(
+      initialCard?.styleConfig ||
+        (initialCard?.variableDefaults && Object.keys(initialCard.variableDefaults).length > 0)
+    )
+  );
+  const [description, setDescription] = useState(initialCard?.description ?? '');
+  const [highlightText, setHighlightText] = useState(initialCard?.highlightText ?? '');
   const [styleId, setStyleId] = useState<CardStyleId>(() => {
+    if (initialCard?.styleId) return initialCard.styleId;
     const pick = CARD_STYLE_LIST[Math.floor(Math.random() * CARD_STYLE_LIST.length)];
     return (pick?.id ?? 'lemon-note') as CardStyleId;
   });
-  const [styleConfig, setStyleConfig] = useState<CardStyleConfig | undefined>();
-  const [heightPreset, setHeightPreset] = useState<CardHeightPreset>('standard');
-  const [variableDefaults, setVariableDefaults] = useState<Record<string, string>>({});
-  const [isVisible, setIsVisible] = useState(true);
+  const [styleConfig, setStyleConfig] = useState<CardStyleConfig | undefined>(
+    initialCard?.styleConfig
+  );
+  const [heightPreset, setHeightPreset] = useState<CardHeightPreset>(
+    initialCard?.heightPreset ?? 'standard'
+  );
+  const [variableDefaults, setVariableDefaults] = useState<Record<string, string>>(
+    initialCard?.variableDefaults ?? {}
+  );
+  const [isVisible, setIsVisible] = useState(initialCard?.isVisible ?? true);
+
+  // 新建/编辑页独占屏幕高度，隐藏前台页脚避免页面出现滚动条
+  useEffect(() => {
+    document.body.classList.add('prompt-editor-open');
+    return () => document.body.classList.remove('prompt-editor-open');
+  }, []);
 
   // 后台分类变更同步过来后，仅移除已失效的选中项，不再自动补默认值
   useEffect(() => {
+    if (isEdit) return;
     setSelectedCategories((prev) => prev.filter((c) => categories.includes(c)));
-  }, [categories]);
+  }, [categories, isEdit]);
 
   const variables = useMemo(
     () => extractPromptVariables(promptContent),
@@ -116,6 +150,12 @@ export function CreatePromptPage({ embedded = false, authToken, onCancel, onCrea
         variableDefaults,
         isVisible,
       };
+      if (isEdit && onSave) {
+        const card = await onSave(payload);
+        onCreated?.(card);
+        return;
+      }
+
       const card = embedded
         ? await publishPrompt(payload, authToken!)
         : await addPrompt(payload);
@@ -134,18 +174,18 @@ export function CreatePromptPage({ embedded = false, authToken, onCancel, onCrea
       initial={{ opacity: 0, y: 10 }}
       animate={{ opacity: 1, y: 0 }}
       transition={{ duration: 0.3, ease: [0.16, 1, 0.3, 1] }}
-      className="page-container w-full py-6 sm:py-9"
+      className="page-container w-full py-6 sm:py-9 lg:flex lg:h-[calc(100vh_-_84px)] lg:flex-col lg:overflow-hidden lg:py-0"
     >
       {/* Breadcrumb Back Navigation */}
-      <div className="mb-6">
-        {embedded ? (
+      <div className="my-4 lg:flex lg:h-[76px] lg:shrink-0 lg:flex-col lg:justify-center">
+        {embedded || isEdit ? (
           <button
             type="button"
             onClick={onCancel}
             className="inline-flex items-center gap-1.5 text-[13px] font-medium text-[#6E6E73] hover:text-[#1D1D1F] transition-colors cursor-pointer"
           >
             <ArrowLeft className="w-4 h-4" />
-            <span>返回管理后台</span>
+            <span>{isEdit ? '返回卡片列表' : '返回管理后台'}</span>
           </button>
         ) : (
           <Link
@@ -157,16 +197,14 @@ export function CreatePromptPage({ embedded = false, authToken, onCancel, onCrea
           </Link>
         )}
         <h1 className="mt-3 text-[26px] sm:text-[30px] font-bold tracking-tight text-[#1D1D1F]">
-          新建卡片
+          {isEdit ? '编辑卡片' : '新建卡片'}
         </h1>
       </div>
 
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
-        {/* Left Column: Form Studio */}
-        <form
-          onSubmit={handleSubmit}
-          className="lg:col-span-7 rounded-[24px] bg-white border border-black/[0.06] p-6 sm:p-8 shadow-[0_2px_12px_rgba(0,0,0,0.03)] space-y-7"
-        >
+      <form onSubmit={handleSubmit} className="grid grid-cols-1 lg:grid-cols-10 gap-8 items-start lg:h-[calc(100vh_-_200px)] lg:min-h-0 lg:items-stretch">
+        {/* 左：表单（基础设置 + 高级选项 + 提交） */}
+        <div className="lg:col-start-1 lg:col-span-3 rounded-[24px] bg-white border border-black/[0.06] p-7 sm:p-9 shadow-[0_2px_12px_rgba(0,0,0,0.03)] lg:h-full lg:min-h-0 lg:overflow-hidden lg:flex lg:flex-col">
+          <div className="left-scroll space-y-5 lg:min-h-0 lg:flex-1 lg:overflow-y-auto lg:pr-2">
           <div className="space-y-3">
             <div className="flex items-center justify-between gap-3">
               <label className="block text-[14px] font-semibold text-[#1D1D1F]">
@@ -264,7 +302,7 @@ export function CreatePromptPage({ embedded = false, authToken, onCancel, onCrea
           <div className="space-y-2">
             <div className="flex items-baseline justify-between gap-3">
               <label htmlFor="card-title" className="block text-[14px] font-semibold text-[#1D1D1F]">
-                3. 标题（最多 {TITLE_MAX_LENGTH} 字） <span className="text-[#FF3B30]">*</span>
+                3. 标题（限 {TITLE_MAX_LENGTH} 字） <span className="text-[#FF3B30]">*</span>
               </label>
               <span
                 className={`text-[11px] tabular-nums ${
@@ -280,24 +318,7 @@ export function CreatePromptPage({ embedded = false, authToken, onCancel, onCrea
               value={title}
               onChange={(e) => setTitle(truncateTitle(e.target.value))}
               placeholder="请输入标题（支持换行）"
-              className="w-full min-h-[64px] rounded-xl bg-[#F5F5F7] border border-transparent px-4 py-2.5 text-[14px] leading-[1.6] text-[#1D1D1F] placeholder:text-[#86868B] focus:bg-white focus:border-[#0071E3] focus:outline-none focus:ring-3 focus:ring-[#0071E3]/15 transition-all resize-y"
-            />
-          </div>
-
-          <div className="space-y-2">
-            <label
-              htmlFor="prompt-content"
-              className="block text-[14px] font-semibold text-[#1D1D1F]"
-            >
-              4. 提示词 <span className="text-[#FF3B30]">*</span>
-            </label>
-            <textarea
-              id="prompt-content"
-              rows={6}
-              value={promptContent}
-              onChange={(e) => setPromptContent(e.target.value)}
-              placeholder="提示词内容"
-              className="w-full rounded-2xl bg-[#F5F5F7] border border-transparent px-4 py-3 text-[13px] leading-[1.65] text-[#1D1D1F] placeholder:text-[#86868B] focus:bg-white focus:border-[#0071E3] focus:outline-none focus:ring-3 focus:ring-[#0071E3]/15 transition-all"
+              className="w-full min-h-[184px] rounded-xl bg-[#F5F5F7] border border-transparent px-4 py-2.5 text-[14px] leading-[1.6] text-[#1D1D1F] placeholder:text-[#86868B] focus:bg-white focus:border-[#0071E3] focus:outline-none focus:ring-3 focus:ring-[#0071E3]/15 transition-all resize-y"
             />
           </div>
 
@@ -327,6 +348,7 @@ export function CreatePromptPage({ embedded = false, authToken, onCancel, onCrea
                 </label>
                 <StylePicker
                   variant="presets"
+                  compactPresets
                   value={styleId}
                   onChange={setStyleId}
                   customConfig={styleConfig}
@@ -340,6 +362,7 @@ export function CreatePromptPage({ embedded = false, authToken, onCancel, onCrea
                 </label>
                 <StylePicker
                   variant="custom"
+                  compactPresets
                   value={styleId}
                   onChange={setStyleId}
                   customConfig={styleConfig}
@@ -421,8 +444,10 @@ export function CreatePromptPage({ embedded = false, authToken, onCancel, onCrea
             </motion.div>
           )}
 
+          </div>
+
           {/* Submit Row */}
-          <div className="flex items-center justify-end gap-3 pt-2">
+          <div className="flex items-center justify-end gap-3 pt-4 lg:shrink-0 lg:border-t lg:border-black/[0.06] lg:pt-5">
             {embedded ? (
               <button
                 type="button"
@@ -445,31 +470,51 @@ export function CreatePromptPage({ embedded = false, authToken, onCancel, onCrea
               className="inline-flex items-center gap-1.5 px-6 py-2.5 rounded-full bg-[#1D1D1F] hover:bg-black text-white text-[14px] font-medium shadow-[0_4px_14px_rgba(0,0,0,0.2)] transition-colors cursor-pointer"
             >
               <Check className="w-4 h-4" strokeWidth={2.3} />
-              <span>新建卡片</span>
+              <span>{isEdit ? '保存修改' : '新建卡片'}</span>
             </motion.button>
           </div>
-        </form>
+        </div>
 
-        {/* Right Column: Sticky Live Feed Card Preview */}
-        <aside className="lg:col-span-5 lg:sticky lg:top-24 space-y-3">
+        {/* 中：提示词大输入框 */}
+        <div className="lg:col-start-4 lg:col-span-5 rounded-[24px] bg-white border border-black/[0.06] p-6 sm:p-8 shadow-[0_2px_12px_rgba(0,0,0,0.03)] space-y-3 lg:h-full lg:min-h-0 lg:overflow-hidden lg:flex lg:flex-col">
+          <div className="flex items-baseline justify-between gap-3 lg:shrink-0">
+            <label htmlFor="prompt-content" className="block text-[14px] font-semibold text-[#1D1D1F]">
+              4. 提示词 <span className="text-[#FF3B30]">*</span>
+            </label>
+            <span className="text-[11px] tabular-nums text-[#AEAEB2]">
+              {promptContent.length} 字{variables.length > 0 ? ` · ${variables.length} 个变量` : ''}
+            </span>
+          </div>
+          <textarea
+            id="prompt-content"
+            value={promptContent}
+            onChange={(e) => setPromptContent(e.target.value)}
+            placeholder="提示词内容"
+            className="w-full min-h-[420px] lg:min-h-0 lg:flex-1 rounded-2xl bg-[#F5F5F7] border border-transparent px-4 py-3 text-[13px] leading-[1.65] text-[#1D1D1F] placeholder:text-[#86868B] focus:bg-white focus:border-[#0071E3] focus:outline-none focus:ring-3 focus:ring-[#0071E3]/15 transition-all resize-y lg:resize-none"
+          />
+        </div>
+
+        {/* 右：独立实时效果预览栏 */}
+        <div className="lg:col-start-9 lg:col-span-2 space-y-3 lg:h-full lg:min-h-0 lg:overflow-y-auto">
           <div>
             <span className="text-[13px] font-semibold text-[#1D1D1F]">实时效果预览</span>
           </div>
 
-          <div className="max-w-[400px] rounded-[22px] bg-white p-2.5 shadow-[0_8px_30px_rgba(0,0,0,0.06)] border border-black/[0.04]">
-            <QuoteCover
-              quote={title.trim() || '未命名提示词卡片标题'}
-              highlightText={highlightText}
-              styleId={styleId}
-              styleConfig={styleConfig}
-              heightPreset={heightPreset}
-              size="preview"
-            />
+          <div className="rounded-[22px] bg-white p-2.5 shadow-[0_2px_12px_rgba(0,0,0,0.035)]">
+            <div className="relative overflow-hidden rounded-[18px]">
+              <QuoteCover
+                quote={title.trim() || '未命名提示词卡片标题'}
+                highlightText={highlightText}
+                styleId={styleId}
+                styleConfig={styleConfig}
+                heightPreset={heightPreset}
+              />
+            </div>
 
             <div className="px-2 pt-3 pb-2">
               <div className="flex items-center justify-between gap-2">
                 <div className="flex flex-wrap items-center gap-1.5 min-w-0">
-                  {selectedCategories.map((c) => (
+                  {selectedCategories.slice(0, 2).map((c) => (
                     <span
                       key={c}
                       className="px-2 py-0.5 rounded-full bg-[#F5F5F7] text-[#86868B] text-[11px] font-medium whitespace-nowrap"
@@ -477,6 +522,11 @@ export function CreatePromptPage({ embedded = false, authToken, onCancel, onCrea
                       {c}
                     </span>
                   ))}
+                  {selectedCategories.length > 2 && (
+                    <span className="text-[11px] text-[#AEAEB2] shrink-0">
+                      +{selectedCategories.length - 2}
+                    </span>
+                  )}
                 </div>
                 <div className="flex items-center gap-1.5 shrink-0">
                   <span className="h-8 w-8 rounded-full border border-black/[0.06] bg-white flex items-center justify-center shadow-xs">
@@ -489,8 +539,8 @@ export function CreatePromptPage({ embedded = false, authToken, onCancel, onCrea
               </div>
             </div>
           </div>
-        </aside>
-      </div>
+        </div>
+      </form>
     </motion.main>
   );
 }

@@ -1,5 +1,5 @@
 import { MotionConfig } from 'motion/react';
-import { BrowserRouter, HashRouter, Navigate, Route, Routes } from 'react-router-dom';
+import { BrowserRouter, HashRouter, Navigate, Route, Routes, useLocation } from 'react-router-dom';
 import { Toaster } from 'sonner';
 import { Navbar } from './components/layout/Navbar';
 import { PromptProvider } from './context/PromptContext';
@@ -14,6 +14,16 @@ const Router = isHistory ? BrowserRouter : HashRouter;
 const basename = isHistory
   ? new URL('.', window.location.href).pathname.replace(/\/$/, '') || '/'
   : undefined;
+
+function Footer() {
+  const location = useLocation();
+  if (location.pathname.endsWith('/create')) return null;
+  return (
+    <footer className="py-8 text-center text-[12px] text-[#86868B] border-t border-black/[0.04] mt-12">
+      文龙提示词编辑器 — AI 提示词工具
+    </footer>
+  );
+}
 
 export default function App() {
   return (
@@ -34,9 +44,7 @@ export default function App() {
             </Routes>
           </div>
 
-          <footer className="py-8 text-center text-[12px] text-[#86868B] border-t border-black/[0.04] mt-12">
-            文龙提示词编辑器 — AI 提示词工具
-          </footer>
+          <Footer />
 
           <Toaster
             position="bottom-center"

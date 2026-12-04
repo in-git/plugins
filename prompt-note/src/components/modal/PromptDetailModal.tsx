@@ -19,6 +19,8 @@ interface PromptDetailModalProps {
   onToggleFavorite: (id: string) => void;
   onDeleteCustom?: (id: string) => void;
   onUpdateLocal?: (id: string, patch: Partial<CreatePromptPayload>) => void;
+  /** 本地卡片编辑走统一的编辑页 */
+  onEditLocal?: (prompt: PromptCard) => void;
   isLocal?: (id: string) => boolean;
 }
 
@@ -53,6 +55,7 @@ export function PromptDetailModal({
   onToggleFavorite,
   onDeleteCustom,
   onUpdateLocal,
+  onEditLocal,
   isLocal,
 }: PromptDetailModalProps) {
   const { categories } = useCategories();
@@ -146,6 +149,10 @@ export function PromptDetailModal({
 
   const openEdit = () => {
     if (!prompt) return;
+    if (onEditLocal) {
+      onEditLocal(prompt);
+      return;
+    }
     const nextDraft = { ...toDraft(prompt), coverQuote: prompt.title };
     setDraft(nextDraft);
     // 已失效的分类仍保留在选项中，避免编辑时丢失

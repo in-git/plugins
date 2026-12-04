@@ -13,6 +13,8 @@ interface StylePickerProps {
   onCustomConfigChange: (config: CardStyleConfig | undefined) => void;
   /** all=全部；presets=仅 6 套基础预设；custom=仅自选主色/随机配色 */
   variant?: 'all' | 'presets' | 'custom';
+  /** 窄栏里强制预设配色两列显示 */
+  compactPresets?: boolean;
 }
 
 type SwatchProps = {
@@ -77,6 +79,7 @@ export function StylePicker({
   customConfig,
   onCustomConfigChange,
   variant = 'all',
+  compactPresets = false,
 }: StylePickerProps) {
   const [showColorInput, setShowColorInput] = useState(false);
   const [draftColor, setDraftColor] = useState('#7C5CFC');
@@ -98,7 +101,7 @@ export function StylePicker({
   return (
     <div className="space-y-3">
       {showPresets && (
-        <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
+        <div className={`grid gap-3 ${compactPresets ? 'grid-cols-2' : 'grid-cols-2 sm:grid-cols-3'}`}>
           {CARD_STYLE_LIST.map((style) => (
             <StyleSwatch
               key={style.id}
