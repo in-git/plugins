@@ -1,0 +1,170 @@
+import React, { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
+import { useNavigate } from 'react-router-dom';
+import { toast } from 'sonner';
+import {
+  AuthUser,
+  clearAuthToken,
+  readAuthToken,
+  subscribeAuthTokenChange,
+  writeAuthToken,
+} from '../utils/auth';
+
+type AuthMode = 'login' | 'register';
+
+interface AuthModalState {
+  open: boolean;
+  mode: AuthMode;
+  redirect: string;
+}
+
+interface AuthContextValue {
+  user: AuthUser | null;
+  /** 登录态从本地/扩展存储恢复完成 */
+  ready: boolean;
+  authModal: AuthModalState;
+  openAuth: (mode?: AuthMode, redirect?: string) => void;
+  closeAuth: () => void;
+  /** 未登录时弹出登录框并返回 false */
+  requireAuth: (redirect?: string, mode?: AuthMode) => boolean;
+  login: (username: string, password: string) => Promise<void>;
+  register: (username: string, password: string) => Promise<void>;
+  logout: () => Promise<void>;
+}
+
+const AuthContext = createContext<AuthContextValue | null>(null);
+
+async function parseJson<T>(res: Response): Promise<T> {
+  const data = (await res.json().catch(() => null)) as (T & { error?: string }) | null;
+  if (!res.ok) throw new Error(data?.error || '请求失败，请稍后重试。');
+  return data as T;
+}
+
+export function AuthProvider({ children }: { children: React.ReactNode }) {
+  const navigate = useNavigate();
+  const [user, setUser] = useState<AuthUser | null>(null);
+  const [ready, setReady] = useState(false);
+  const [authModal, setAuthModal] = useState<AuthModalState>({
+    open: false,
+    mode: 'login',
+    redirect: '/myprompts',
+  });
+
+  const validate = useCallback(async (token: string | null) => {
+    if (!token) {
+      setUser(null);
+      setReady(true);
+      return;
+    }
+    try {
+      const data = await parseJson<{ user: AuthUser }>(
+        await fetch('/api/auth/me', { headers: { Authorization: `Bearer ${token}` } })
+      );
+      setUser(data.user);
+    } catch {
+      await clearAuthToken();
+      setUser(null);
+    } finally {
+      setReady(true);
+    }
+  }, []);
+
+  useEffect(() => {
+    let cancelled = false;
+    void readAuthToken().then((token) => {
+      if (!cancelled) void validate(token);
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [validate]);
+
+  useEffect(
+    () =>
+      subscribeAuthTokenChange((token) => {
+        void validate(token);
+      }),
+    [validate]
+  );
+
+  const openAuth = useCallback((mode: AuthMode = 'login', redirect = '/myprompts') => {
+    setAuthModal({ open: true, mode, redirect });
+  }, []);
+
+  const closeAuth = useCallback(() => {
+    setAuthModal((prev) => ({ ...prev, open: false }));
+  }, []);
+
+  const requireAuth = useCallback(
+    (redirect = '/myprompts', mode: AuthMode = 'login') => {
+      if (user) return true;
+      openAuth(mode, redirect);
+      return false;
+    },
+    [user, openAuth]
+  );
+
+  const completeAuth = useCallback(
+    async (endpoint: string, username: string, password: string) => {
+      const data = await parseJson<{ token: string; user: AuthUser }>(
+        await fetch(endpoint, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ username, password }),
+        })
+      );
+      await writeAuthToken(data.token);
+      setUser(data.user);
+      closeAuth();
+      toast.success(`欢迎回来，${data.user.username}`);
+      navigate(authModal.redirect);
+    },
+    [authModal.redirect, closeAuth, navigate]
+  );
+
+  const login = useCallback(
+    (username: string, password: string) => completeAuth('/api/auth/login', username, password),
+    [completeAuth]
+  );
+
+  const register = useCallback(
+    (username: string, password: string) => completeAuth('/api/auth/register', username, password),
+    [completeAuth]
+  );
+
+  const logout = useCallback(async () => {
+    try {
+      await fetch('/api/auth/logout', { method: 'POST' });
+    } catch {
+      // 网络异常时仍清除本地登录态
+    }
+    await clearAuthToken();
+    setUser(null);
+    toast('已退出登录');
+    navigate('/');
+  }, [navigate]);
+
+  const value = useMemo(
+    () => ({
+      user,
+      ready,
+      authModal,
+      openAuth,
+      closeAuth,
+      requireAuth,
+      login,
+      register,
+      logout,
+    }),
+    [user, ready, authModal, openAuth, closeAuth, requireAuth, login, register, logout]
+  );
+
+  return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
+}
+
+export function useAuth(): AuthContextValue {
+  const context = useContext(AuthContext);
+  if (!context) {
+    throw new Error('useAuth must be used within an AuthProvider');
+  }
+  return context;
+}

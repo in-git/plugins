@@ -1,4 +1,14 @@
 const TOGGLE_MESSAGE = 'toggle-promptnote-panel';
+const AUTH_TOKEN_KEY = 'promptnote:auth_token';
+
+chrome.runtime.onMessage.addListener((message) => {
+  if (!message) return;
+  if (message.type === 'promptnote:setAuthToken') {
+    void chrome.storage.local.set({ [AUTH_TOKEN_KEY]: message.token });
+  } else if (message.type === 'promptnote:clearAuthToken') {
+    void chrome.storage.local.remove([AUTH_TOKEN_KEY]);
+  }
+});
 
 chrome.action.onClicked.addListener((tab) => {
   void togglePanel(tab && tab.id);

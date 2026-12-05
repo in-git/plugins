@@ -1,201 +1,139 @@
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
 import { toast } from 'sonner';
-import { truncateTitle } from '../constants/limits';
-import { CreatePromptPayload, PromptCard } from '../types/prompt';
-import {
-  applyLocalBackup as applyLocalBackupToState,
-  buildLocalBackup as buildLocalBackupFromState,
-  LocalBackupApplyResult,
-  LocalBackupImportMode,
-  LocalCardsBackup,
-} from '../utils/localBackup';
+import { useAuth } from './AuthContext';
 import { CategoryProvider } from './CategoryContext';
+import { CreatePromptPayload, PromptCard } from '../types/prompt';
 
 interface PromptContextValue {
-  /** 我的提示词使用：本地卡片 + 后端允许显示的卡片 */
+  /** 我的创建 + 我收藏的卡片 */
   prompts: PromptCard[];
-  /** 发现广场使用：仅后端允许显示的卡片，不含本地卡片 */
+  /** 发现广场：管理员创建的卡片 */
   discoverPrompts: PromptCard[];
+  /** 当前用户创建的卡片 */
+  myPrompts: PromptCard[];
   favoriteIds: string[];
   favoritePrompts: PromptCard[];
   isFavorite: (id: string) => boolean;
   toggleFavorite: (id: string) => void;
-  /** 前台创建：只写浏览器本地存储，绝不写入后端数据库 */
+  /** 前台创建：写入后端并绑定到当前用户 */
   addPrompt: (payload: CreatePromptPayload) => Promise<PromptCard>;
-  /** 后台发布：写入后端数据库并进入发现广场，必须携带管理员 token */
+  /** 后台发布：写入后端并进入发现广场，必须携带管理员 token */
   publishPrompt: (payload: CreatePromptPayload, token: string) => Promise<PromptCard>;
-  /** 仅删除浏览器本地卡片；数据库卡片由后台管理 */
-  deleteCustomPrompt: (id: string) => void;
-  /** 判断是否为本地创建的卡片（仅此类卡片支持前台编辑） */
+  /** 删除当前用户创建的卡片 */
+  deleteCustomPrompt: (id: string) => Promise<void>;
+  /** 判断是否为当前用户创建的卡片（仅此类卡片支持前台编辑） */
   isLocalCard: (id: string) => boolean;
-  /** 更新本地卡片字段，保留 id/createdAt，刷新 updatedAt，返回更新后的卡片 */
-  updateLocalPrompt: (id: string, patch: Partial<CreatePromptPayload>) => PromptCard | undefined;
-  /** 导出本地卡片与本地收藏为版本化备份对象 */
-  buildLocalBackup: () => LocalCardsBackup;
-  /** 导入本地备份：merge 合并不丢数据，replace 覆盖 */
-  applyLocalBackup: (
-    backup: LocalCardsBackup,
-    mode: LocalBackupImportMode
-  ) => LocalBackupApplyResult;
+  /** 更新当前用户创建的卡片 */
+  updateLocalPrompt: (id: string, patch: Partial<CreatePromptPayload>) => Promise<PromptCard | undefined>;
 }
 
 const PromptContext = createContext<PromptContextValue | null>(null);
 
-const LOCAL_CARDS_KEY = 'promptnote:local_cards';
-const LOCAL_FAVORITES_KEY = 'promptnote:local_favorites';
+type CardWithFavorite = PromptCard & { isFavorite: boolean };
 
-function readLocalCards(): PromptCard[] {
-  try {
-    const raw = localStorage.getItem(LOCAL_CARDS_KEY);
-    const parsed = raw ? JSON.parse(raw) : [];
-    if (!Array.isArray(parsed)) return [];
-
-    const cards = (parsed as PromptCard[]).map((card) => {
-      const title = truncateTitle((card.title ?? '').trim());
-      const coverQuote =
-        card.coverQuote?.trim() === card.title?.trim() ? title : card.coverQuote;
-      return { ...card, title, coverQuote };
-    });
-    writeLocalCards(cards);
-    return cards;
-  } catch {
-    return [];
-  }
-}
-
-function writeLocalCards(cards: PromptCard[]) {
-  try {
-    localStorage.setItem(LOCAL_CARDS_KEY, JSON.stringify(cards));
-  } catch {
-    toast.error('本地存储空间不足，卡片未能保存');
-  }
-}
-
-function readLocalFavorites(): string[] {
-  try {
-    const raw = localStorage.getItem(LOCAL_FAVORITES_KEY);
-    const parsed = raw ? JSON.parse(raw) : [];
-    return Array.isArray(parsed) ? (parsed as string[]) : [];
-  } catch {
-    return [];
-  }
-}
-
-function writeLocalFavorites(ids: string[]) {
-  try {
-    localStorage.setItem(LOCAL_FAVORITES_KEY, JSON.stringify(ids));
-  } catch {
-    toast.error('本地存储空间不足，收藏未能保存');
-  }
+function readError(data: unknown, fallback: string): string {
+  return (data as { error?: string } | null)?.error || fallback;
 }
 
 export function PromptProvider({ children }: { children: React.ReactNode }) {
-  const [remoteCards, setRemoteCards] = useState<PromptCard[]>([]);
-  const [localCards, setLocalCards] = useState<PromptCard[]>(() => readLocalCards());
-  const [remoteFavoriteIds, setRemoteFavoriteIds] = useState<string[]>([]);
-  const [localFavoriteIds, setLocalFavoriteIds] = useState<string[]>(() => readLocalFavorites());
+  const { user, ready: authReady, requireAuth } = useAuth();
+  const [discoverCards, setDiscoverCards] = useState<PromptCard[]>([]);
+  const [myCards, setMyCards] = useState<PromptCard[]>([]);
+  const [favoriteIds, setFavoriteIds] = useState<string[]>([]);
   const [loading, setLoading] = useState(true);
 
-  // 后端卡片来自 API；用户自建卡片来自浏览器本地存储
   useEffect(() => {
+    if (!authReady) return;
     let cancelled = false;
 
-    fetch('/api/prompts')
-      .then((res) => {
-        if (!res.ok) throw new Error(`HTTP ${res.status}`);
-        return res.json() as Promise<(PromptCard & { isFavorite: boolean })[]>;
-      })
-      .then((data) => {
+    const load = async () => {
+      setLoading(true);
+      try {
+        const discoverRes = await fetch('/api/prompts?scope=discover');
+        if (!discoverRes.ok) throw new Error(`HTTP ${discoverRes.status}`);
+        const discover = (await discoverRes.json()) as CardWithFavorite[];
         if (cancelled) return;
-        // 后台隐藏的卡片在前台完全不显示
-        const visible = data.filter((p) => p.isVisible !== false);
-        setRemoteCards(visible);
-        setRemoteFavoriteIds(visible.filter((p) => p.isFavorite).map((p) => p.id));
-      })
-      .catch(() => {
-        if (!cancelled) toast.error('加载提示词卡片失败，请确认后端服务已启动');
-      })
-      .finally(() => {
-        if (!cancelled) setLoading(false);
-      });
+        setDiscoverCards(discover.filter((p) => p.isVisible !== false));
 
+        if (user) {
+          const [mineRes, favoritesRes] = await Promise.all([
+            fetch('/api/prompts?scope=mine'),
+            fetch('/api/favorites'),
+          ]);
+          if (!mineRes.ok || !favoritesRes.ok) throw new Error('加载个人数据失败');
+          const mine = (await mineRes.json()) as CardWithFavorite[];
+          const favorites = (await favoritesRes.json()) as string[];
+          if (cancelled) return;
+          setMyCards(mine);
+          setFavoriteIds(favorites);
+        } else {
+          setMyCards([]);
+          setFavoriteIds([]);
+        }
+      } catch {
+        if (!cancelled) toast.error('加载提示词卡片失败，请确认后端服务已启动');
+      } finally {
+        if (!cancelled) setLoading(false);
+      }
+    };
+
+    void load();
     return () => {
       cancelled = true;
     };
-  }, []);
+  }, [user?.id, authReady]);
 
-  const prompts = useMemo(() => [...localCards, ...remoteCards], [localCards, remoteCards]);
-  const favoriteIds = useMemo(
-    () => [...localFavoriteIds, ...remoteFavoriteIds],
-    [localFavoriteIds, remoteFavoriteIds]
-  );
+  const prompts = useMemo(() => {
+    const byId = new Map<string, PromptCard>();
+    [...myCards, ...discoverCards].forEach((card) => byId.set(card.id, card));
+    return Array.from(byId.values());
+  }, [myCards, discoverCards]);
+
   const favoriteSet = useMemo(() => new Set(favoriteIds), [favoriteIds]);
-  const localCardIds = useMemo(() => new Set(localCards.map((c) => c.id)), [localCards]);
   const isFavorite = useCallback((id: string) => favoriteSet.has(id), [favoriteSet]);
 
   const toggleFavorite = useCallback(
     (id: string) => {
-      const exists = favoriteSet.has(id);
-
-      // 本地卡片无法在后端收藏（接口会校验卡片必须存在），收藏状态一并存本地
-      if (localCardIds.has(id)) {
-        const next = exists
-          ? localFavoriteIds.filter((item) => item !== id)
-          : [id, ...localFavoriteIds];
-        setLocalFavoriteIds(next);
-        writeLocalFavorites(next);
-        if (exists) {
-          toast('已取消收藏');
-        } else {
-          toast.success('已添加到我的收藏');
-        }
+      if (!user) {
+        requireAuth('/myprompts');
+        toast('请先登录后再收藏');
         return;
       }
-
-      const method = exists ? 'DELETE' : 'POST';
-      fetch(`/api/favorites/${encodeURIComponent(id)}`, { method })
+      const exists = favoriteSet.has(id);
+      fetch(`/api/favorites/${encodeURIComponent(id)}`, {
+        method: exists ? 'DELETE' : 'POST',
+      })
         .then((res) => {
           if (!res.ok) throw new Error(`HTTP ${res.status}`);
           if (exists) {
             toast('已取消收藏');
-            setRemoteFavoriteIds((prev) => prev.filter((item) => item !== id));
+            setFavoriteIds((prev) => prev.filter((item) => item !== id));
           } else {
             toast.success('已添加到我的收藏');
-            setRemoteFavoriteIds((prev) => [id, ...prev]);
+            setFavoriteIds((prev) => [id, ...prev]);
           }
         })
         .catch(() => toast.error('收藏操作失败，请稍后重试'));
     },
-    [favoriteSet, localCardIds, localFavoriteIds]
+    [user, requireAuth, favoriteSet]
   );
 
   const addPrompt = useCallback(
     async (payload: CreatePromptPayload): Promise<PromptCard> => {
-      const now = Date.now();
-      const card: PromptCard = {
-        id: `local-${now}-${Math.random().toString(36).slice(2, 7)}`,
-        title: payload.title.trim(),
-        description: payload.description?.trim() ?? '',
-        coverQuote: payload.coverQuote.trim(),
-        highlightText: payload.highlightText?.trim() || undefined,
-        promptContent: payload.promptContent.trim(),
-        categories: payload.categories ?? [],
-        styleId: payload.styleId ?? 'lemon-note',
-        heightPreset: payload.heightPreset ?? 'standard',
-        createdAt: now,
-        updatedAt: now,
-        isVisible: payload.isVisible ?? true,
-        isCustom: true,
-        styleConfig: payload.styleConfig,
-        variableDefaults: payload.variableDefaults,
-      };
-      const next = [card, ...localCards];
-      setLocalCards(next);
-      writeLocalCards(next);
-      toast.success('新提示词卡片已保存到本地');
+      const res = await fetch('/api/user/prompts', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload),
+      });
+      if (!res.ok) {
+        throw new Error(readError(await res.json().catch(() => null), '创建失败'));
+      }
+      const card = (await res.json()) as PromptCard;
+      setMyCards((prev) => [card, ...prev]);
+      toast.success('新提示词卡片已保存到我的创建');
       return card;
     },
-    [localCards]
+    []
   );
 
   const publishPrompt = useCallback(
@@ -209,86 +147,51 @@ export function PromptProvider({ children }: { children: React.ReactNode }) {
         body: JSON.stringify(payload),
       });
       if (!res.ok) {
-        const detail = (await res.json().catch(() => null)) as { error?: string } | null;
-        throw new Error(detail?.error || '发布失败');
+        throw new Error(readError(await res.json().catch(() => null), '发布失败'));
       }
       const card = (await res.json()) as PromptCard;
-      setRemoteCards((prev) => [card, ...prev]);
+      setDiscoverCards((prev) => [card, ...prev]);
       toast.success('新提示词卡片已发布到发现广场');
       return card;
     },
     []
   );
 
-  const deleteCustomPrompt = useCallback(
-    (id: string) => {
-      if (!localCardIds.has(id)) {
-        toast.error('云端卡片请在管理后台删除');
-        return;
+  const deleteCustomPrompt = useCallback(async (id: string): Promise<void> => {
+    try {
+      const res = await fetch(`/api/user/prompts/${encodeURIComponent(id)}`, { method: 'DELETE' });
+      if (!res.ok) {
+        throw new Error(readError(await res.json().catch(() => null), '删除失败'));
       }
+      setMyCards((prev) => prev.filter((card) => card.id !== id));
+      setFavoriteIds((prev) => prev.filter((favId) => favId !== id));
+      toast('已删除卡片');
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : '删除失败');
+    }
+  }, []);
 
-      const nextCards = localCards.filter((card) => card.id !== id);
-      setLocalCards(nextCards);
-      writeLocalCards(nextCards);
-      const nextFavorites = localFavoriteIds.filter((favId) => favId !== id);
-      setLocalFavoriteIds(nextFavorites);
-      writeLocalFavorites(nextFavorites);
-      toast('已删除本地卡片');
-    },
-    [localCardIds, localCards, localFavoriteIds]
+  const isLocalCard = useCallback(
+    (id: string) => myCards.some((card) => card.id === id),
+    [myCards]
   );
-
-  const isLocalCard = useCallback((id: string) => localCardIds.has(id), [localCardIds]);
 
   const updateLocalPrompt = useCallback(
-    (id: string, patch: Partial<CreatePromptPayload>): PromptCard | undefined => {
-      if (!localCardIds.has(id)) return undefined;
-      const target = localCards.find((card) => card.id === id);
-      if (!target) return undefined;
-      const now = Date.now();
-      const updated: PromptCard = {
-        ...target,
-        title: patch.title?.trim() ?? target.title,
-        description: patch.description?.trim() ?? target.description,
-        coverQuote: patch.coverQuote?.trim() ?? target.coverQuote,
-        highlightText:
-          patch.highlightText !== undefined
-            ? patch.highlightText.trim() || undefined
-            : target.highlightText,
-        promptContent: patch.promptContent?.trim() ?? target.promptContent,
-        categories: patch.categories ?? target.categories,
-        styleId: patch.styleId ?? target.styleId,
-        heightPreset: patch.heightPreset ?? target.heightPreset,
-        styleConfig: patch.styleConfig !== undefined ? patch.styleConfig : target.styleConfig,
-        variableDefaults:
-          patch.variableDefaults !== undefined ? patch.variableDefaults : target.variableDefaults,
-        isVisible: patch.isVisible ?? target.isVisible,
-        updatedAt: now,
-      };
-      const next = localCards.map((card) => (card.id === id ? updated : card));
-      setLocalCards(next);
-      writeLocalCards(next);
-      toast.success('修改已保存到本地');
+    async (id: string, patch: Partial<CreatePromptPayload>): Promise<PromptCard | undefined> => {
+      const res = await fetch(`/api/user/prompts/${encodeURIComponent(id)}`, {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(patch),
+      });
+      if (!res.ok) {
+        throw new Error(readError(await res.json().catch(() => null), '保存失败'));
+      }
+      const updated = (await res.json()) as PromptCard;
+      setMyCards((prev) => prev.map((card) => (card.id === id ? updated : card)));
+      toast.success('修改已保存');
       return updated;
     },
-    [localCardIds, localCards]
-  );
-
-  const buildLocalBackup = useCallback(
-    () => buildLocalBackupFromState(localCards, localFavoriteIds),
-    [localCards, localFavoriteIds]
-  );
-
-  const applyLocalBackup = useCallback(
-    (backup: LocalCardsBackup, mode: LocalBackupImportMode): LocalBackupApplyResult => {
-      const next = applyLocalBackupToState(localCards, localFavoriteIds, backup, mode);
-      setLocalCards(next.cards);
-      writeLocalCards(next.cards);
-      setLocalFavoriteIds(next.favoriteIds);
-      writeLocalFavorites(next.favoriteIds);
-      return next.result;
-    },
-    [localCards, localFavoriteIds]
+    []
   );
 
   const favoritePrompts = useMemo(
@@ -299,7 +202,8 @@ export function PromptProvider({ children }: { children: React.ReactNode }) {
   const value = useMemo(
     () => ({
       prompts,
-      discoverPrompts: remoteCards,
+      discoverPrompts: discoverCards,
+      myPrompts: myCards,
       favoriteIds,
       favoritePrompts,
       isFavorite,
@@ -309,16 +213,27 @@ export function PromptProvider({ children }: { children: React.ReactNode }) {
       deleteCustomPrompt,
       isLocalCard,
       updateLocalPrompt,
-      buildLocalBackup,
-      applyLocalBackup,
     }),
-    [prompts, remoteCards, favoriteIds, favoritePrompts, isFavorite, toggleFavorite, addPrompt, publishPrompt, deleteCustomPrompt, isLocalCard, updateLocalPrompt, buildLocalBackup, applyLocalBackup]
+    [
+      prompts,
+      discoverCards,
+      myCards,
+      favoriteIds,
+      favoritePrompts,
+      isFavorite,
+      toggleFavorite,
+      addPrompt,
+      publishPrompt,
+      deleteCustomPrompt,
+      isLocalCard,
+      updateLocalPrompt,
+    ]
   );
 
   return (
     <CategoryProvider>
       <PromptContext.Provider value={value}>
-        {loading ? (
+        {!authReady || loading ? (
           <div className="min-h-screen flex items-center justify-center bg-[#F5F5F7] text-[#86868B] text-[14px]">
             正在加载提示词卡片…
           </div>

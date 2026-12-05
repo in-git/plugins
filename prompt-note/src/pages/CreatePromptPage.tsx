@@ -7,6 +7,7 @@ import { QuoteCover } from '../components/cards/QuoteCover';
 import { StylePicker } from '../components/create/StylePicker';
 import { CARD_STYLE_LIST, HEIGHT_PRESET_LABELS } from '../constants/cardStyles';
 import { countTitleChars, TITLE_MAX_LENGTH, truncateTitle } from '../constants/limits';
+import { useAuth } from '../context/AuthContext';
 import { useCategories } from '../context/CategoryContext';
 import { usePromptStore } from '../context/PromptContext';
 import {
@@ -22,7 +23,7 @@ import { extractPromptVariables } from '../utils/promptVariables';
 interface CreatePromptPageProps {
   /** 后台内嵌模式：不显示前台返回链接，提交成功后回调而非跳转首页 */
   embedded?: boolean;
-  /** 后台发布时必须传入管理员 token；前台创建不传，卡片只写 localStorage */
+  /** 后台发布时必须传入管理员 token；前台创建使用当前登录用户身份 */
   authToken?: string;
   onCancel?: () => void;
   onCreated?: (card: PromptCard) => void;
@@ -41,6 +42,7 @@ export function CreatePromptPage({
   onSave,
 }: CreatePromptPageProps) {
   const navigate = useNavigate();
+  const { user, requireAuth } = useAuth();
   const { addPrompt, publishPrompt } = usePromptStore();
   const { categories } = useCategories();
   const isEdit = Boolean(initialCard);
@@ -133,6 +135,10 @@ export function CreatePromptPage({
 
     if (embedded && !authToken) {
       toast.error('缺少管理员凭证，无法发布');
+      return;
+    }
+    if (!embedded && !user) {
+      requireAuth('/myprompts');
       return;
     }
 

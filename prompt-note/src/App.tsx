@@ -1,7 +1,18 @@
+import { useEffect } from 'react';
 import { MotionConfig } from 'motion/react';
-import { BrowserRouter, HashRouter, Navigate, Route, Routes, useLocation } from 'react-router-dom';
+import {
+  BrowserRouter,
+  HashRouter,
+  Navigate,
+  Route,
+  Routes,
+  useLocation,
+  useNavigate,
+} from 'react-router-dom';
 import { Toaster } from 'sonner';
+import { AuthModal } from './components/auth/AuthModal';
 import { Navbar } from './components/layout/Navbar';
+import { AuthProvider, useAuth } from './context/AuthContext';
 import { PromptProvider } from './context/PromptContext';
 import { CreatePromptPage } from './pages/CreatePromptPage';
 import { HomePage } from './pages/HomePage';
@@ -25,44 +36,63 @@ function Footer() {
   );
 }
 
+function CreateRoute() {
+  const { user, ready, requireAuth } = useAuth();
+  const navigate = useNavigate();
+
+  useEffect(() => {
+    if (!ready) return;
+    if (!user) {
+      requireAuth('/myprompts');
+      navigate('/myprompts', { replace: true });
+    }
+  }, [ready, user, requireAuth, navigate]);
+
+  if (!ready || !user) return null;
+  return <CreatePromptPage />;
+}
+
 export default function App() {
   return (
     <MotionConfig reducedMotion="user">
       <Router basename={basename}>
-        <PromptProvider>
-        <div className="min-h-screen flex flex-col bg-[#F5F5F7] text-[#1D1D1F]">
-          <Navbar />
+        <AuthProvider>
+          <PromptProvider>
+            <div className="min-h-screen flex flex-col bg-[#F5F5F7] text-[#1D1D1F]">
+              <Navbar />
 
-          <div className="flex-1">
-            <Routes>
-              <Route path="/" element={<HomePage />} />
-              <Route path="/myprompts" element={<MyPromptsPage />} />
-              <Route path="/myprompts/favorites" element={<MyPromptsPage />} />
-              <Route path="/myprompts/created" element={<MyPromptsPage />} />
-              <Route path="/create" element={<CreatePromptPage />} />
-              <Route path="*" element={<Navigate to="/" replace />} />
-            </Routes>
-          </div>
+              <div className="flex-1">
+                <Routes>
+                  <Route path="/" element={<HomePage />} />
+                  <Route path="/myprompts" element={<MyPromptsPage />} />
+                  <Route path="/myprompts/favorites" element={<MyPromptsPage />} />
+                  <Route path="/myprompts/created" element={<MyPromptsPage />} />
+                  <Route path="/create" element={<CreateRoute />} />
+                  <Route path="*" element={<Navigate to="/" replace />} />
+                </Routes>
+              </div>
 
-          <Footer />
+              <Footer />
 
-          <Toaster
-            position="bottom-center"
-            toastOptions={{
-              style: {
-                borderRadius: '9999px',
-                background: 'rgba(29, 29, 31, 0.92)',
-                color: '#FFFFFF',
-                backdropFilter: 'blur(16px)',
-                border: '1px solid rgba(255, 255, 255, 0.12)',
-                fontSize: '13px',
-                padding: '10px 18px',
-                boxShadow: '0 8px 24px rgba(0, 0, 0, 0.16)',
-              },
-            }}
-          />
-        </div>
-        </PromptProvider>
+              <AuthModal />
+              <Toaster
+                position="bottom-center"
+                toastOptions={{
+                  style: {
+                    borderRadius: '9999px',
+                    background: 'rgba(29, 29, 31, 0.92)',
+                    color: '#FFFFFF',
+                    backdropFilter: 'blur(16px)',
+                    border: '1px solid rgba(255, 255, 255, 0.12)',
+                    fontSize: '13px',
+                    padding: '10px 18px',
+                    boxShadow: '0 8px 24px rgba(0, 0, 0, 0.16)',
+                  },
+                }}
+              />
+            </div>
+          </PromptProvider>
+        </AuthProvider>
       </Router>
     </MotionConfig>
   );

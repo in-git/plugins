@@ -24,7 +24,8 @@
   "permissions": ["storage", "clipboardWrite"],
   "host_permissions": [
     "http://localhost/*",
-    "http://127.0.0.1/*"
+    "http://127.0.0.1/*",
+    "https://a2eb76d3263cbb385.app.workbuddy.host/*"
   ],
   "commands": {
     "toggle-promptnote-panel": {

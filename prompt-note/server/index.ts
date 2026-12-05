@@ -10,7 +10,9 @@ import { countTitleChars, truncateTitle } from '../src/constants/limits';
 const PORT = Number(process.env.API_PORT) || 3031;
 const TITLE_MAX_LENGTH = 64;
 const DATA_DIR = path.resolve(process.cwd(), 'data');
-const DB_PATH = path.join(DATA_DIR, 'promptnote.db');
+const DB_PATH = process.env.PROMPTNOTE_DB_PATH
+  ? path.resolve(process.env.PROMPTNOTE_DB_PATH)
+  : path.join(DATA_DIR, 'promptnote.db');
 
 fs.mkdirSync(DATA_DIR, { recursive: true });
 
@@ -32,13 +34,30 @@ db.exec(`
     updated_at      INTEGER,
     is_visible      INTEGER NOT NULL DEFAULT 1,
     is_custom       INTEGER NOT NULL DEFAULT 0,
+    owner_id        TEXT,
     style_config    TEXT,
     variable_defaults TEXT
   );
 
   CREATE TABLE IF NOT EXISTS favorites (
-    id         TEXT PRIMARY KEY,
-    created_at INTEGER NOT NULL
+    user_id     TEXT NOT NULL,
+    prompt_id   TEXT NOT NULL,
+    created_at  INTEGER NOT NULL,
+    PRIMARY KEY (user_id, prompt_id)
+  );
+
+  CREATE TABLE IF NOT EXISTS users (
+    id            TEXT PRIMARY KEY,
+    username      TEXT NOT NULL UNIQUE,
+    password_hash TEXT NOT NULL,
+    created_at    INTEGER NOT NULL
+  );
+
+  CREATE TABLE IF NOT EXISTS user_tokens (
+    token_hash TEXT PRIMARY KEY,
+    user_id    TEXT NOT NULL,
+    created_at INTEGER NOT NULL,
+    expires_at INTEGER NOT NULL
   );
 
   CREATE TABLE IF NOT EXISTS admin_meta (
@@ -60,7 +79,22 @@ db.exec(`
   );
 `);
 
-// 兼容已有数据库：补充 updated_at / is_visible 列并回填
+// 兼容已有数据库：收藏改为按用户隔离（旧表只有全局卡片 ID，无法迁移归属，直接丢弃）
+const favoriteColumns = db.prepare('PRAGMA table_info(favorites)').all() as unknown as { name: string }[];
+if (favoriteColumns.some((c) => c.name === 'id') && !favoriteColumns.some((c) => c.name === 'user_id')) {
+  db.exec(`
+    DROP TABLE favorites;
+    CREATE TABLE favorites (
+      user_id    TEXT NOT NULL,
+      prompt_id  TEXT NOT NULL,
+      created_at INTEGER NOT NULL,
+      PRIMARY KEY (user_id, prompt_id)
+    );
+  `);
+  console.log('[migrate] 已重建 favorites 表，收藏改为按用户隔离');
+}
+
+// 兼容已有数据库：补充 updated_at / is_visible / owner_id 列并回填
 const promptColumns = db.prepare('PRAGMA table_info(prompts)').all() as unknown as { name: string }[];
 const columnNames = new Set(promptColumns.map((c) => c.name));
 if (!columnNames.has('updated_at')) {
@@ -78,6 +112,10 @@ if (!columnNames.has('style_config')) {
 if (!columnNames.has('variable_defaults')) {
   db.exec('ALTER TABLE prompts ADD COLUMN variable_defaults TEXT');
   console.log('[migrate] 已添加 variable_defaults 列');
+}
+if (!columnNames.has('owner_id')) {
+  db.exec('ALTER TABLE prompts ADD COLUMN owner_id TEXT');
+  console.log('[migrate] 已添加 owner_id 列，存量卡片归管理员所有');
 }
 db.exec('UPDATE prompts SET updated_at = created_at WHERE updated_at IS NULL');
 
@@ -185,6 +223,7 @@ interface PromptRow {
   updated_at: number | null;
   is_visible: number;
   is_custom: number;
+  owner_id: string | null;
   style_config: string | null;
   variable_defaults: string | null;
 }
@@ -213,16 +252,18 @@ function rowToCard(row: PromptRow, favoriteIds: Set<string>): PromptCard & { isF
     updatedAt: row.updated_at ?? row.created_at,
     isVisible: Boolean(row.is_visible),
     isCustom: Boolean(row.is_custom),
+    ownerId: row.owner_id,
     styleConfig: parseJsonOrNull<PromptCard['styleConfig']>(row.style_config),
     variableDefaults: parseJsonOrNull<Record<string, string>>(row.variable_defaults),
     isFavorite: favoriteIds.has(row.id),
   };
 }
 
-// ===== 管理员鉴权 =====
-const SESSION_SECRET =
-  process.env.SESSION_SECRET?.trim() || crypto.randomBytes(32).toString('hex');
-const TOKEN_TTL_MS = 12 * 60 * 60 * 1000; // 12 小时
+// ===== 鉴权（管理员 + 普通用户） =====
+const TOKEN_TTL_MS = 12 * 60 * 60 * 1000; // 管理员 12 小时
+const USER_TOKEN_TTL_MS = 7 * 24 * 60 * 60 * 1000; // 普通用户 7 天
+const ADMIN_USERNAME = process.env.ADMIN_USERNAME?.trim() || 'admin0614';
+const ADMIN_PASSWORD = process.env.ADMIN_PASSCODE?.trim() || '123456';
 
 function hashToken(token: string): string {
   return crypto.createHash('sha256').update(token).digest('hex');
@@ -232,50 +273,40 @@ function generateToken(): string {
   return crypto.randomBytes(32).toString('base64url');
 }
 
-function hashPasscode(passcode: string): string {
+function safeEqual(a: string, b: string): boolean {
+  const left = Buffer.from(a, 'utf8');
+  const right = Buffer.from(b, 'utf8');
+  return left.length === right.length && crypto.timingSafeEqual(left, right);
+}
+
+function hashPassword(password: string): string {
   const salt = crypto.randomBytes(16).toString('hex');
-  const hash = crypto.scryptSync(passcode, salt, 64).toString('hex');
+  const hash = crypto.scryptSync(password, salt, 64).toString('hex');
   return `${salt}:${hash}`;
 }
 
-function verifyPasscode(passcode: string, stored: string): boolean {
+function verifyPassword(password: string, stored: string): boolean {
   const [salt, expectedHash] = stored.split(':');
   if (!salt || !expectedHash) return false;
-  const actualHash = crypto.scryptSync(passcode, salt, 64);
+  const actual = crypto.scryptSync(password, salt, 64);
   const expected = Buffer.from(expectedHash, 'hex');
-  if (actualHash.length !== expected.length) return false;
-  return crypto.timingSafeEqual(actualHash, expected);
+  return actual.length === expected.length && crypto.timingSafeEqual(actual, expected);
 }
 
-interface AdminMeta {
-  isClaimed: boolean;
-  envOverride: boolean;
+interface AuthUser {
+  id: string;
+  username: string;
 }
 
-function getAdminMeta(): AdminMeta {
-  if (process.env.ADMIN_PASSCODE?.trim()) {
-    return { isClaimed: true, envOverride: true };
-  }
-  const row = db
-    .prepare("SELECT value FROM admin_meta WHERE key = 'passcode_hash'")
-    .get() as { value: string } | undefined;
-  return { isClaimed: Boolean(row?.value), envOverride: false };
+type UserRequest = express.Request & { user?: AuthUser };
+
+function checkAdminCredentials(username: string, password: string): boolean {
+  const usernameOk = safeEqual(username, ADMIN_USERNAME);
+  const passwordOk = safeEqual(password, ADMIN_PASSWORD);
+  return usernameOk && passwordOk;
 }
 
-function checkPasscode(passcode: string): boolean {
-  const envCode = process.env.ADMIN_PASSCODE?.trim();
-  if (envCode) {
-    const a = Buffer.from(passcode, 'utf8');
-    const b = Buffer.from(envCode, 'utf8');
-    return a.length === b.length && crypto.timingSafeEqual(a, b);
-  }
-  const row = db
-    .prepare("SELECT value FROM admin_meta WHERE key = 'passcode_hash'")
-    .get() as { value: string } | undefined;
-  return row ? verifyPasscode(passcode, row.value) : false;
-}
-
-function issueToken(): string {
+function issueAdminToken(): string {
   const token = generateToken();
   const now = Date.now();
   db.prepare(
@@ -284,7 +315,7 @@ function issueToken(): string {
   return token;
 }
 
-function isTokenValid(token: string | null): boolean {
+function isAdminTokenValid(token: string | null): boolean {
   if (!token) return false;
   const row = db
     .prepare('SELECT expires_at FROM admin_tokens WHERE token_hash = ?')
@@ -295,6 +326,27 @@ function isTokenValid(token: string | null): boolean {
     return false;
   }
   return true;
+}
+
+function issueUserToken(userId: string): string {
+  const token = generateToken();
+  const now = Date.now();
+  db.prepare(
+    'INSERT INTO user_tokens (token_hash, user_id, created_at, expires_at) VALUES (?, ?, ?, ?)'
+  ).run(hashToken(token), userId, now, now + USER_TOKEN_TTL_MS);
+  return token;
+}
+
+function getUserByToken(token: string | null): AuthUser | null {
+  if (!token) return null;
+  const row = db
+    .prepare(`
+      SELECT u.id AS id, u.username AS username
+      FROM user_tokens t JOIN users u ON u.id = t.user_id
+      WHERE t.token_hash = ? AND t.expires_at > ?
+    `)
+    .get(hashToken(token), Date.now()) as AuthUser | undefined;
+  return row ?? null;
 }
 
 function extractToken(req: express.Request): string | null {
@@ -308,10 +360,20 @@ function requireAdmin(
   res: express.Response,
   next: express.NextFunction
 ): void {
-  if (!isTokenValid(extractToken(req))) {
+  if (!isAdminTokenValid(extractToken(req))) {
     res.status(401).json({ error: '需要管理员登录，请先登录后台。' });
     return;
   }
+  next();
+}
+
+function requireUser(req: express.Request, res: express.Response, next: express.NextFunction): void {
+  const user = getUserByToken(extractToken(req));
+  if (!user) {
+    res.status(401).json({ error: '登录已失效，请重新登录。' });
+    return;
+  }
+  (req as UserRequest).user = user;
   next();
 }
 
@@ -339,59 +401,95 @@ app.use((req, res, next) => {
 app.use(express.json({ limit: '2mb' }));
 
 // 清理过期会话（启动 + 每小时）
-db.prepare('DELETE FROM admin_tokens WHERE expires_at <= ?').run(Date.now());
-setInterval(() => {
-  db.prepare('DELETE FROM admin_tokens WHERE expires_at <= ?').run(Date.now());
-}, 60 * 60 * 1000).unref();
+const cleanExpiredTokens = () => {
+  const now = Date.now();
+  db.prepare('DELETE FROM admin_tokens WHERE expires_at <= ?').run(now);
+  db.prepare('DELETE FROM user_tokens WHERE expires_at <= ?').run(now);
+};
+cleanExpiredTokens();
+setInterval(cleanExpiredTokens, 60 * 60 * 1000).unref();
 
-// 后台鉴权状态
+// 后台鉴权状态（管理员账号固定，不再需要首次初始化）
 app.get('/api/admin/status', (req, res) => {
-  res.json({
-    ...getAdminMeta(),
-    authenticated: isTokenValid(extractToken(req)),
-  });
+  res.json({ authenticated: isAdminTokenValid(extractToken(req)) });
 });
 
-// 首次设置管理员口令
-app.post('/api/admin/claim', (req, res) => {
-  const passcode = typeof req.body?.passcode === 'string' ? req.body.passcode.trim() : '';
-  if (passcode.length < 6 || passcode.length > 64) {
-    res.status(400).json({ error: '口令长度需在 6 到 64 个字符之间。' });
-    return;
-  }
-  const meta = getAdminMeta();
-  if (meta.isClaimed) {
-    res.status(409).json({ error: meta.envOverride ? '环境变量已配置口令，无需初始化。' : '口令已初始化，请直接登录。' });
-    return;
-  }
-  db.prepare("INSERT INTO admin_meta (key, value) VALUES ('passcode_hash', ?)").run(
-    hashPasscode(passcode)
-  );
-  res.json({ token: issueToken() });
-});
-
-// 管理员登录
+// 管理员登录：用户名 + 密码
 app.post('/api/admin/login', (req, res) => {
-  const passcode = typeof req.body?.passcode === 'string' ? req.body.passcode.trim() : '';
-  if (!passcode) {
-    res.status(400).json({ error: '请输入管理员口令。' });
+  const username = typeof req.body?.username === 'string' ? req.body.username.trim() : '';
+  const password = typeof req.body?.password === 'string' ? req.body.password : '';
+  if (!username || !password) {
+    res.status(400).json({ error: '请输入管理员账号和密码。' });
     return;
   }
-  if (!getAdminMeta().isClaimed) {
-    res.status(409).json({ error: '后台尚未初始化，请先设置管理员口令。' });
+  if (!checkAdminCredentials(username, password)) {
+    res.status(401).json({ error: '管理员账号或密码不正确。' });
     return;
   }
-  if (!checkPasscode(passcode)) {
-    res.status(401).json({ error: '管理员口令不正确。' });
-    return;
-  }
-  res.json({ token: issueToken() });
+  res.json({ token: issueAdminToken() });
 });
 
 // 管理员登出
 app.post('/api/admin/logout', requireAdmin, (req, res) => {
   const token = extractToken(req);
   if (token) db.prepare('DELETE FROM admin_tokens WHERE token_hash = ?').run(hashToken(token));
+  res.json({ ok: true });
+});
+
+// ===== 普通用户注册 / 登录 =====
+const USERNAME_PATTERN = /^[A-Za-z0-9]{3,12}$/;
+
+function normalizeUsername(value: unknown): string {
+  return typeof value === 'string' ? value.trim() : '';
+}
+
+// 注册成功即签发 token，前端直接视为登录
+app.post('/api/auth/register', (req, res) => {
+  const username = normalizeUsername(req.body?.username);
+  const password = typeof req.body?.password === 'string' ? req.body.password : '';
+  if (!USERNAME_PATTERN.test(username)) {
+    res.status(400).json({ error: '用户名需为 3–12 位字母或数字。' });
+    return;
+  }
+  if (password.length < 4) {
+    res.status(400).json({ error: '密码至少需要 4 位。' });
+    return;
+  }
+  if (db.prepare('SELECT id FROM users WHERE username = ?').get(username)) {
+    res.status(409).json({ error: '该用户名已被注册。' });
+    return;
+  }
+  const id = `user-${Date.now()}-${crypto.randomBytes(4).toString('hex')}`;
+  db.prepare(
+    'INSERT INTO users (id, username, password_hash, created_at) VALUES (?, ?, ?, ?)'
+  ).run(id, username, hashPassword(password), Date.now());
+  res.status(201).json({ token: issueUserToken(id), user: { id, username } });
+});
+
+app.post('/api/auth/login', (req, res) => {
+  const username = normalizeUsername(req.body?.username);
+  const password = typeof req.body?.password === 'string' ? req.body.password : '';
+  if (!username || !password) {
+    res.status(400).json({ error: '请输入用户名和密码。' });
+    return;
+  }
+  const row = db
+    .prepare('SELECT id, username, password_hash FROM users WHERE username = ?')
+    .get(username) as { id: string; username: string; password_hash: string } | undefined;
+  if (!row || !verifyPassword(password, row.password_hash)) {
+    res.status(401).json({ error: '用户名或密码不正确。' });
+    return;
+  }
+  res.json({ token: issueUserToken(row.id), user: { id: row.id, username: row.username } });
+});
+
+app.get('/api/auth/me', requireUser, (req, res) => {
+  res.json({ user: (req as UserRequest).user });
+});
+
+app.post('/api/auth/logout', requireUser, (req, res) => {
+  const token = extractToken(req);
+  if (token) db.prepare('DELETE FROM user_tokens WHERE token_hash = ?').run(hashToken(token));
   res.json({ ok: true });
 });
 
@@ -410,7 +508,10 @@ interface CategoryRow {
 }
 
 function categoryUsage(name: string): number {
-  const rows = db.prepare('SELECT categories FROM prompts').all() as { categories: string }[];
+  // 后台列表只显示管理员卡片，统计口径需与之一致，不能把用户自建卡片算进来
+  const rows = db
+    .prepare('SELECT categories FROM prompts WHERE owner_id IS NULL')
+    .all() as { categories: string }[];
   return rows.filter((row) => (JSON.parse(row.categories) as string[]).includes(name)).length;
 }
 
@@ -538,15 +639,42 @@ app.delete('/api/categories/:id', requireAdmin, (req, res) => {
   res.json({ ok: true, affectedCards: affected });
 });
 
-// 读取全部卡片（自定义在前）+ 每张卡的收藏状态
-app.get('/api/prompts', (_req, res) => {
-  const favRows = db.prepare('SELECT id FROM favorites').all() as { id: string }[];
-  const favoriteIds = new Set(favRows.map((r) => r.id));
+// 读取卡片：scope=discover 前台广场（仅可见的管理员卡片）；scope=admin 后台全部管理员卡片；scope=mine 当前用户卡片
+app.get('/api/prompts', (req, res) => {
+  const user = getUserByToken(extractToken(req));
+  const favRows = user
+    ? (db.prepare('SELECT prompt_id FROM favorites WHERE user_id = ?').all(user.id) as { prompt_id: string }[])
+    : [];
+  const favoriteIds = new Set(favRows.map((r) => r.prompt_id));
+
+  const scope = typeof req.query.scope === 'string' ? req.query.scope : 'discover';
+  if (scope === 'admin') {
+    // 后台需要看到隐藏卡片并能重新操作，统计口径也与此一致
+    if (!isAdminTokenValid(extractToken(req))) {
+      res.status(401).json({ error: '需要管理员登录。' });
+      return;
+    }
+    const rows = db
+      .prepare('SELECT * FROM prompts WHERE owner_id IS NULL ORDER BY created_at DESC')
+      .all() as unknown as PromptRow[];
+    res.json(rows.map((row) => rowToCard(row, favoriteIds)));
+    return;
+  }
+  if (scope === 'mine') {
+    if (!user) {
+      res.status(401).json({ error: '请先登录查看我的卡片。' });
+      return;
+    }
+    const rows = db
+      .prepare('SELECT * FROM prompts WHERE owner_id = ? ORDER BY created_at DESC')
+      .all(user.id) as unknown as PromptRow[];
+    res.json(rows.map((row) => rowToCard(row, favoriteIds)));
+    return;
+  }
 
   const rows = db
-    .prepare('SELECT * FROM prompts ORDER BY created_at DESC')
+    .prepare('SELECT * FROM prompts WHERE owner_id IS NULL AND is_visible = 1 ORDER BY created_at DESC')
     .all() as unknown as PromptRow[];
-
   res.json(rows.map((row) => rowToCard(row, favoriteIds)));
 });
 
@@ -609,6 +737,121 @@ app.post('/api/prompts', requireAdmin, (req, res) => {
   res.status(201).json(rowToCard(row, new Set()));
 });
 
+// 普通用户新建卡片：卡片绑定到当前用户，不进入发现广场
+app.post('/api/user/prompts', requireUser, (req, res) => {
+  const user = (req as UserRequest).user!;
+  const body = req.body as CreatePromptPayload;
+  const invalid = validatePromptBody(body);
+  if (invalid) {
+    res.status(400).json({ error: invalid });
+    return;
+  }
+
+  const id = `user-card-${Date.now()}-${crypto.randomBytes(4).toString('hex')}`;
+  const createdAt = Date.now();
+  db.prepare(`
+    INSERT INTO prompts
+      (id, title, description, cover_quote, highlight_text, prompt_content,
+       categories, style_id, height_preset, created_at, updated_at, is_visible, is_custom,
+       owner_id, style_config, variable_defaults)
+    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1, 0, ?, ?, ?)
+  `).run(
+    id,
+    body.title.trim(),
+    body.description?.trim() ?? '',
+    body.coverQuote.trim(),
+    body.highlightText?.trim() || null,
+    body.promptContent.trim(),
+    JSON.stringify(body.categories ?? []),
+    body.styleId ?? 'lemon-note',
+    body.heightPreset ?? 'standard',
+    createdAt,
+    createdAt,
+    user.id,
+    body.styleConfig ? JSON.stringify(body.styleConfig) : null,
+    body.variableDefaults && Object.keys(body.variableDefaults).length
+      ? JSON.stringify(body.variableDefaults)
+      : null
+  );
+
+  const row = db.prepare('SELECT * FROM prompts WHERE id = ?').get(id) as unknown as PromptRow;
+  res.status(201).json(rowToCard(row, new Set()));
+});
+
+// 普通用户编辑自己的卡片
+app.put('/api/user/prompts/:id', requireUser, (req, res) => {
+  const user = (req as UserRequest).user!;
+  const { id } = req.params;
+  const body = req.body as CreatePromptPayload;
+  const invalid = validatePromptBody(body);
+  if (invalid) {
+    res.status(400).json({ error: invalid });
+    return;
+  }
+  const existing = db.prepare('SELECT owner_id FROM prompts WHERE id = ?').get(id) as
+    | { owner_id: string | null }
+    | undefined;
+  if (!existing) {
+    res.status(404).json({ error: '卡片不存在' });
+    return;
+  }
+  if (existing.owner_id !== user.id) {
+    res.status(403).json({ error: '只能编辑自己创建的卡片' });
+    return;
+  }
+
+  db.prepare(`
+    UPDATE prompts SET
+      title = ?, description = ?, cover_quote = ?, highlight_text = ?,
+      prompt_content = ?, categories = ?, style_id = ?, height_preset = ?,
+      style_config = ?, variable_defaults = ?, updated_at = ?
+    WHERE id = ?
+  `).run(
+    body.title.trim(),
+    body.description?.trim() ?? '',
+    body.coverQuote.trim(),
+    body.highlightText?.trim() || null,
+    body.promptContent.trim(),
+    JSON.stringify(body.categories ?? []),
+    body.styleId ?? 'lemon-note',
+    body.heightPreset ?? 'standard',
+    body.styleConfig ? JSON.stringify(body.styleConfig) : null,
+    body.variableDefaults && Object.keys(body.variableDefaults).length
+      ? JSON.stringify(body.variableDefaults)
+      : null,
+    Date.now(),
+    id
+  );
+
+  const row = db.prepare('SELECT * FROM prompts WHERE id = ?').get(id) as unknown as PromptRow;
+  const favIds = new Set(
+    (db.prepare('SELECT prompt_id FROM favorites WHERE user_id = ?').all(user.id) as { prompt_id: string }[]).map(
+      (r) => r.prompt_id
+    )
+  );
+  res.json(rowToCard(row, favIds));
+});
+
+// 普通用户删除自己的卡片
+app.delete('/api/user/prompts/:id', requireUser, (req, res) => {
+  const user = (req as UserRequest).user!;
+  const { id } = req.params;
+  const existing = db.prepare('SELECT owner_id FROM prompts WHERE id = ?').get(id) as
+    | { owner_id: string | null }
+    | undefined;
+  if (!existing) {
+    res.status(404).json({ error: '卡片不存在' });
+    return;
+  }
+  if (existing.owner_id !== user.id) {
+    res.status(403).json({ error: '只能删除自己创建的卡片' });
+    return;
+  }
+  db.prepare('DELETE FROM favorites WHERE user_id = ? AND prompt_id = ?').run(user.id, id);
+  db.prepare('DELETE FROM prompts WHERE id = ?').run(id);
+  res.json({ ok: true });
+});
+
 // 编辑卡片（管理后台用）
 app.put('/api/prompts/:id', requireAdmin, (req, res) => {
   const { id } = req.params;
@@ -649,9 +892,7 @@ app.put('/api/prompts/:id', requireAdmin, (req, res) => {
   );
 
   const row = db.prepare('SELECT * FROM prompts WHERE id = ?').get(id) as unknown as PromptRow;
-  const favIds = new Set(
-    (db.prepare('SELECT id FROM favorites').all() as { id: string }[]).map((r) => r.id)
-  );
+  const favIds = new Set<string>();
   res.json(rowToCard(row, favIds));
 });
 
@@ -663,7 +904,7 @@ app.delete('/api/prompts/:id', requireAdmin, (req, res) => {
     res.status(404).json({ error: '卡片不存在' });
     return;
   }
-  db.prepare('DELETE FROM favorites WHERE id = ?').run(id);
+  db.prepare('DELETE FROM favorites WHERE prompt_id = ?').run(id);
   db.prepare('DELETE FROM prompts WHERE id = ?').run(id);
   res.json({ ok: true });
 });
@@ -687,9 +928,7 @@ app.patch('/api/prompts/:id/visibility', requireAdmin, (req, res) => {
     id
   );
   const row = db.prepare('SELECT * FROM prompts WHERE id = ?').get(id) as unknown as PromptRow;
-  const favIds = new Set(
-    (db.prepare('SELECT id FROM favorites').all() as { id: string }[]).map((r) => r.id)
-  );
+  const favIds = new Set<string>();
   res.json(rowToCard(row, favIds));
 });
 
@@ -747,7 +986,7 @@ app.post('/api/prompts/bulk', requireAdmin, (req, res) => {
   }
 
   if (action === 'delete') {
-    const deleteFav = db.prepare('DELETE FROM favorites WHERE id = ?');
+    const deleteFav = db.prepare('DELETE FROM favorites WHERE prompt_id = ?');
     const deletePrompt = db.prepare('DELETE FROM prompts WHERE id = ?');
     let affected = 0;
     for (const id of idList) {
@@ -761,16 +1000,18 @@ app.post('/api/prompts/bulk', requireAdmin, (req, res) => {
   res.status(400).json({ error: '不支持的 action' });
 });
 
-// 读取收藏 id 列表
-app.get('/api/favorites', (_req, res) => {
+// 收藏按用户隔离，均需登录
+app.get('/api/favorites', requireUser, (req, res) => {
+  const user = (req as UserRequest).user!;
   const rows = db
-    .prepare('SELECT id FROM favorites ORDER BY created_at DESC')
-    .all() as { id: string }[];
-  res.json(rows.map((r) => r.id));
+    .prepare('SELECT prompt_id FROM favorites WHERE user_id = ? ORDER BY created_at DESC')
+    .all(user.id) as { prompt_id: string }[];
+  res.json(rows.map((r) => r.prompt_id));
 });
 
 // 添加收藏（幂等）
-app.post('/api/favorites/:id', (req, res) => {
+app.post('/api/favorites/:id', requireUser, (req, res) => {
+  const user = (req as UserRequest).user!;
   const { id } = req.params;
   const exists = db.prepare('SELECT id FROM prompts WHERE id = ?').get(id);
   if (!exists) {
@@ -778,20 +1019,23 @@ app.post('/api/favorites/:id', (req, res) => {
     return;
   }
   db.prepare(`
-    INSERT OR IGNORE INTO favorites (id, created_at) VALUES (?, ?)
-  `).run(id, Date.now());
+    INSERT OR IGNORE INTO favorites (user_id, prompt_id, created_at) VALUES (?, ?, ?)
+  `).run(user.id, id, Date.now());
   res.json({ ok: true });
 });
 
 // 取消收藏
-app.delete('/api/favorites/:id', (req, res) => {
-  db.prepare('DELETE FROM favorites WHERE id = ?').run(req.params.id);
+app.delete('/api/favorites/:id', requireUser, (req, res) => {
+  const user = (req as UserRequest).user!;
+  db.prepare('DELETE FROM favorites WHERE user_id = ? AND prompt_id = ?').run(user.id, req.params.id);
   res.json({ ok: true });
 });
 
 // ===== 云端卡片备份（管理后台导出/导入） =====
 const CLOUD_BACKUP_TYPE = 'cloud-cards-backup';
 const CLOUD_BACKUP_VERSION = 1;
+// 备份文件里的收藏归属于管理员的收藏桶，与用户收藏完全隔离
+const ADMIN_FAVORITE_USER_ID = '__admin__';
 
 function normalizeBackupCard(value: unknown, index: number): PromptCard {
   if (!value || typeof value !== 'object') {
@@ -870,9 +1114,11 @@ function insertPromptCard(card: PromptCard, id: string): void {
 }
 
 app.get('/api/admin/backup', requireAdmin, (_req, res) => {
-  const favoriteIds = (db.prepare('SELECT id FROM favorites').all() as { id: string }[]).map(
-    (r) => r.id
-  );
+  const favoriteIds = (
+    db
+      .prepare('SELECT prompt_id FROM favorites WHERE user_id = ?')
+      .all(ADMIN_FAVORITE_USER_ID) as { prompt_id: string }[]
+  ).map((r) => r.prompt_id);
   const rows = db
     .prepare('SELECT * FROM prompts ORDER BY created_at DESC')
     .all() as unknown as PromptRow[];
@@ -965,7 +1211,11 @@ app.post('/api/admin/backup/import', requireAdmin, (req, res) => {
       result.categoriesAdded = categories.length;
       for (const fav of favoriteIds) {
         if (!ids.has(fav)) continue;
-        db.prepare('INSERT INTO favorites (id, created_at) VALUES (?, ?)').run(fav, Date.now());
+        db.prepare('INSERT INTO favorites (user_id, prompt_id, created_at) VALUES (?, ?, ?)').run(
+          ADMIN_FAVORITE_USER_ID,
+          fav,
+          Date.now()
+        );
         result.favoritesAdded += 1;
       }
     } else {
@@ -980,7 +1230,7 @@ app.post('/api/admin/backup/import', requireAdmin, (req, res) => {
         const existingCard = rowToCard(existing, new Set());
         const left = { ...existingCard } as Record<string, unknown>;
         const right = { ...card } as Record<string, unknown>;
-        for (const key of ['isFavorite', 'createdAt', 'updatedAt']) {
+        for (const key of ['isFavorite', 'createdAt', 'updatedAt', 'ownerId']) {
           delete left[key];
           delete right[key];
         }
@@ -1003,14 +1253,22 @@ app.post('/api/admin/backup/import', requireAdmin, (req, res) => {
         result.categoriesAdded += 1;
       }
       const existingFavs = new Set(
-        (db.prepare('SELECT id FROM favorites').all() as { id: string }[]).map((r) => r.id)
+        (
+          db
+            .prepare('SELECT prompt_id FROM favorites WHERE user_id = ?')
+            .all(ADMIN_FAVORITE_USER_ID) as { prompt_id: string }[]
+        ).map((r) => r.prompt_id)
       );
       const existingPromptIds = new Set(
         (db.prepare('SELECT id FROM prompts').all() as { id: string }[]).map((r) => r.id)
       );
       for (const fav of favoriteIds) {
         if (existingFavs.has(fav) || !existingPromptIds.has(fav)) continue;
-        db.prepare('INSERT INTO favorites (id, created_at) VALUES (?, ?)').run(fav, Date.now());
+        db.prepare('INSERT INTO favorites (user_id, prompt_id, created_at) VALUES (?, ?, ?)').run(
+          ADMIN_FAVORITE_USER_ID,
+          fav,
+          Date.now()
+        );
         result.favoritesAdded += 1;
       }
     }

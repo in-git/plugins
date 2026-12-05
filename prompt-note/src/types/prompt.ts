@@ -39,6 +39,8 @@ export interface PromptCard {
   updatedAt: number;
   isVisible: boolean;
   isCustom?: boolean;
+  /** 后端卡片的归属用户 ID；为空表示管理员创建的广场卡片 */
+  ownerId?: string | null;
   /** 自定义/随机配色的完整色值；有值时优先于 styleId */
   styleConfig?: CardStyleConfig;
   /** {{变量名}} 的默认值，详情页填空时预填 */

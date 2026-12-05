@@ -1,3 +1,5 @@
+import { getCachedToken } from './auth';
+
 declare global {
   interface Window {
     __PROMPTNOTE_API_BASE__?: string;
@@ -10,10 +12,12 @@ const PATCHED_FLAG = Symbol.for('promptnote.apiBaseFetch');
 const DEFAULT_API_BASE =
   'https://a2eb76d3263cbb385.app.workbuddy.host/api?sharecode=AMYNFESSRT';
 
-/** 本地开发时保持相对路径，交给 Vite 代理到本机 API，避免误连远程后端 */
+/** 本地开发（含局域网 IP 访问 dev server）走相对路径，交给 Vite 代理到本机 API */
 function resolveDefaultApiBase(): string {
   const hostname = window.location.hostname;
-  return hostname === 'localhost' || hostname === '127.0.0.1' ? '' : DEFAULT_API_BASE;
+  const isLocalhost = hostname === 'localhost' || hostname === '127.0.0.1';
+  const isDevPort = window.location.port === '3030' || window.location.port === '3031';
+  return isLocalhost || isDevPort ? '' : DEFAULT_API_BASE;
 }
 
 /**
@@ -22,12 +26,20 @@ function resolveDefaultApiBase(): string {
  * /api/prompts -> https://host/api/prompts?sharecode=...
  */
 function buildApiUrl(base: string, input: string): string {
-  const queryIndex = base.indexOf('?');
-  if (queryIndex < 0) return `${base}${input}`;
-  const path = base.slice(0, queryIndex);
-  const query = base.slice(queryIndex);
-  const suffix = input.startsWith('/api') ? input.slice('/api'.length) : input;
-  return `${path}${suffix}${query}`;
+  // 本地开发 base 为空：保持原始相对路径，交给 Vite 代理转发到本机 API
+  if (!base) return input;
+
+  const baseQueryIndex = base.indexOf('?');
+  const basePath = baseQueryIndex < 0 ? base : base.slice(0, baseQueryIndex);
+  const baseQuery = baseQueryIndex < 0 ? '' : base.slice(baseQueryIndex + 1);
+
+  const inputQueryIndex = input.indexOf('?');
+  const inputPath = inputQueryIndex < 0 ? input : input.slice(0, inputQueryIndex);
+  const inputQuery = inputQueryIndex < 0 ? '' : input.slice(inputQueryIndex + 1);
+  const suffix = inputPath.startsWith('/api') ? inputPath.slice('/api'.length) : inputPath;
+
+  const query = [baseQuery, inputQuery].filter(Boolean).join('&');
+  return `${basePath}${suffix}${query ? `?${query}` : ''}`;
 }
 
 /**
@@ -45,7 +57,15 @@ export function configureApiBase(): void {
   const nativeFetch = window.fetch.bind(window);
   window.fetch = ((input: RequestInfo | URL, init?: RequestInit) => {
     if (typeof input === 'string' && input.startsWith('/api/')) {
-      return nativeFetch(buildApiUrl(base, input), init);
+      const token = getCachedToken();
+      const headers = new Headers(init?.headers);
+      if (token && !headers.has('Authorization')) {
+        headers.set('Authorization', `Bearer ${token}`);
+      }
+      return nativeFetch(buildApiUrl(base, input), {
+        ...init,
+        headers: token ? headers : init?.headers,
+      });
     }
     return nativeFetch(input, init);
   }) as typeof window.fetch;
