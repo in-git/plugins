@@ -193,7 +193,7 @@ function EmptyState({ s, actions }) {
       <div className="text-[14px] font-medium text-label">列表中还没有图片</div>
       <div className="mt-3 flex max-w-[420px] items-start gap-1.5 text-left text-[11px] leading-[1.9] text-secondary">
         <span className="mt-[3px] shrink-0 text-secondary/70"><Icon name="info" size={13} /></span>
-        <span>Alt + 左键加入到此列表，或把图片拖入面板</span>
+        <span>Alt + 右键打开面板，Alt + 左键加入图片，或把图片拖入面板</span>
       </div>
       <button type="button" className="ii-btn-primary mt-7 gap-1.5" data-tip="扫描"
         onClick={actions.rescan}>
@@ -880,7 +880,7 @@ function Panel({ onCrop, cropOpen, onSend, dialogOpen }) {
               <span className="truncate">{s.status}</span>
             </span>
             <div className="flex shrink-0 items-center gap-2">
-              <span className="ii-hint inline-flex cursor-help items-center" data-tip="ALT + 左键加入队列，或把图片拖入面板">
+              <span className="ii-hint inline-flex cursor-help items-center" data-tip="ALT + 右键打开面板，ALT + 左键加入队列，或把图片拖入面板">
                 <Icon name="info" size={12} />
               </span>
               <a className="ii-author" href={AUTHOR_URL} target="_blank" rel="noopener noreferrer"

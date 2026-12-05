@@ -442,6 +442,30 @@ chrome.runtime.onMessage.addListener(function (msg, sender, sendResponse) {
     });
     return true;
   }
+  // iframe 内的 Alt + 左键：转发给主框架的面板逻辑入队
+  if (msg.type === 'FRAME_ADD_IMAGE') {
+    const tabId = sender && sender.tab ? sender.tab.id : 0;
+    if (tabId) {
+      chrome.tabs.sendMessage(tabId, {
+        type: 'FRAME_ADD_IMAGE',
+        url: msg.url,
+        width: msg.width,
+        height: msg.height
+      }, { frameId: 0 }).catch(function () { /* 主框架不可用 */ });
+    }
+    sendResponse({ ok: !!tabId });
+    return false;
+  }
+  // iframe 内的 Alt + 右键：让主框架打开面板
+  if (msg.type === 'FRAME_OPEN_PANEL') {
+    const tabId = sender && sender.tab ? sender.tab.id : 0;
+    if (tabId) {
+      chrome.tabs.sendMessage(tabId, { type: 'OPEN' }, { frameId: 0 })
+        .catch(function () { /* 主框架不可用 */ });
+    }
+    sendResponse({ ok: !!tabId });
+    return false;
+  }
   if (msg.type !== 'DOWNLOAD') return false;
   Promise.resolve(handleDownload(msg, sender)).then(sendResponse, function (err) {
     console.error('[图片探查器] 下载处理异常', err);

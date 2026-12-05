@@ -3,10 +3,11 @@
 
   // 纯逻辑层：扫描、布局、下载、状态管理。
   // DOM 渲染完全交给 React（src/ui.jsx → ui.js）。
+  const inFrame = window.top !== window;
   const prev = window.__IMG_INSPECTOR_SESSION__;
   if (prev && prev.version === VERSION) {
-    // 同版本重复注入：只重新打开已有面板
-    if (typeof window.__IMG_INSPECTOR_BOOT__ === 'function') window.__IMG_INSPECTOR_BOOT__();
+    // 同版本重复注入：直接忽略。打开面板统一交给 bootstrap.js，
+    // 否则 iframe 的 all_frames 注入会在页面加载时误弹面板。
     return;
   }
   if (prev && typeof prev.dispose === 'function') {
@@ -40,6 +41,24 @@
   function srcsetCandidates(s) {
     if (!s) return [];
     return s.split(',').map((part) => part.trim().split(/\s+/)[0]).filter(Boolean);
+  }
+
+  // 图片候选地址：页面扫描与 Alt + 左键共用，避免两处规则不一致
+  function imgCandidates(el) {
+    const tag = String(el.tagName || '').toLowerCase();
+    if (tag === 'img') {
+      const ss = srcsetCandidates(el.getAttribute('srcset'));
+      return [
+        el.currentSrc, el.src, ss.length ? ss[ss.length - 1] : '',
+        el.getAttribute('data-src'), el.getAttribute('data-original'),
+        el.getAttribute('data-lazy-src'), el.getAttribute('data-echo'),
+        el.getAttribute('data-url'), el.getAttribute('data-image'),
+        el.getAttribute('data-full'), el.getAttribute('data-large'),
+        el.getAttribute('data-href')
+      ].filter(Boolean);
+    }
+    if (tag === 'source') return srcsetCandidates(el.getAttribute('srcset'));
+    return [];
   }
 
   function bgUrls(el, view) {
@@ -85,20 +104,10 @@
     for (const el of elements) {
       const tag = String(el.tagName || '').toLowerCase();
       if (tag === 'img') {
-        const ss = srcsetCandidates(el.getAttribute('srcset'));
-        const candidates = [
-          el.currentSrc, el.src, ss.length ? ss[ss.length - 1] : '',
-          el.getAttribute('data-src'), el.getAttribute('data-original'),
-          el.getAttribute('data-lazy-src'), el.getAttribute('data-echo'),
-          el.getAttribute('data-url'), el.getAttribute('data-image'),
-          el.getAttribute('data-full'), el.getAttribute('data-large'),
-          el.getAttribute('data-href')
-        ];
-        for (const u of candidates) {
-          if (u) { add(u, 'img', el.naturalWidth, el.naturalHeight); break; }
-        }
+        const candidates = imgCandidates(el);
+        if (candidates.length) add(candidates[0], 'img', el.naturalWidth, el.naturalHeight);
       } else if (tag === 'source') {
-        srcsetCandidates(el.getAttribute('srcset')).forEach((u) => add(u, 'picture'));
+        imgCandidates(el).forEach((u) => add(u, 'picture'));
       } else if (tag === 'link') {
         const rel = (el.getAttribute('rel') || '').toLowerCase();
         const as = (el.getAttribute('as') || '').toLowerCase();
@@ -773,16 +782,35 @@
 
   // ==================== Alt + 左键：页面图片加入下载队列 ====================
 
-  // 从点击目标向上找图片：img 元素优先，其次 background-image
+  // Shadow DOM 中 e.target 会被重定向到宿主，需从 composedPath 里取真正被点的节点
+  function firstElement(e) {
+    const path = typeof e.composedPath === 'function' ? e.composedPath() : [];
+    for (const node of path) {
+      if (node && node.nodeType === 1 && node.id !== '__img_inspector_host__') return node;
+    }
+    return e.target;
+  }
+
+  function parentOf(node) {
+    if (!node) return null;
+    if (node.parentElement) return node.parentElement;
+    const root = typeof node.getRootNode === 'function' ? node.getRootNode() : null;
+    return root && root.host ? root.host : null;
+  }
+
+  // 从点击目标向上找图片：img/picture 元素优先，其次 background-image。
+  // html/body 的装饰性背景不算图片，避免点空白处也弹面板。
   function elementImage(el) {
     let node = el;
     while (node && node.nodeType === 1) {
-      if (String(node.tagName).toLowerCase() === 'img') {
-        return { url: node.currentSrc || node.src || '', el: node };
+      const tag = String(node.tagName || '').toLowerCase();
+      const candidates = imgCandidates(node);
+      if (candidates.length) return { url: candidates[0], el: node };
+      if (tag !== 'html' && tag !== 'body') {
+        const urls = bgUrls(node, document.defaultView);
+        if (urls.length) return { url: urls[0], el: node };
       }
-      const urls = bgUrls(node, document.defaultView);
-      if (urls.length) return { url: urls[0], el: node };
-      node = node.parentElement;
+      node = parentOf(node);
     }
     return null;
   }
@@ -826,14 +854,43 @@
   }, true);
 
   document.addEventListener('click', (e) => {
-    const target = altLeftTarget || (e.altKey ? e.target : null);
+    const downTarget = altLeftTarget;
     altLeftTarget = null;
-    if (!target || fromPanel(e)) return;
+    if (!downTarget && !e.altKey) return;
+    if (fromPanel(e)) return;
     e.preventDefault();
     e.stopPropagation();
-    const hit = elementImage(target);
+    const hit = elementImage(firstElement(e) || downTarget || e.target);
     if (!hit || !hit.url) return;
+    const full = abs(hit.url);
+    if (!full) return;
+    if (inFrame) {
+      // iframe 里的面板属于顶层页面，交给后台转发到主框架入队
+      chrome.runtime.sendMessage({
+        type: 'FRAME_ADD_IMAGE',
+        url: full,
+        width: hit.el.naturalWidth || 0,
+        height: hit.el.naturalHeight || 0
+      }).catch(() => {});
+      return;
+    }
     addPageImage(hit);
+  }, true);
+
+  // Alt + 右键：只唤出面板，不把点击处的图片加入队列
+  document.addEventListener('contextmenu', (e) => {
+    if (!e.altKey || fromPanel(e)) return;
+    e.preventDefault();
+    e.stopPropagation();
+    // 面板从右键位置弹出；下一次点击图标也会沿用这个位置
+    lastClick.x = e.clientX;
+    lastClick.y = e.clientY;
+    lastClick.ready = true;
+    if (inFrame) {
+      chrome.runtime.sendMessage({ type: 'FRAME_OPEN_PANEL' }).catch(() => {});
+    } else if (UI()) {
+      UI().open();
+    }
   }, true);
 
   // ==================== 注册 ====================
@@ -861,6 +918,14 @@
     }
     if (msg.type === 'OPEN') {
       try { if (UI()) UI().open(); } catch (e) { console.error('[图片探查器] OPEN 失败', e); }
+      sendResponse({ ok: true });
+      return false;
+    }
+    if (msg.type === 'FRAME_ADD_IMAGE' && !inFrame && msg.url) {
+      addPageImage({
+        url: msg.url,
+        el: { naturalWidth: msg.width || 0, naturalHeight: msg.height || 0 }
+      });
       sendResponse({ ok: true });
       return false;
     }
