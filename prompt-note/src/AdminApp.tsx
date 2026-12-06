@@ -103,7 +103,7 @@ export default function AdminApp() {
                   <span className="flex h-7 w-7 items-center justify-center rounded-full bg-[#34C759] text-white shadow-sm">
                     <KeyRound className="h-3.5 w-3.5" />
                   </span>
-                  文龙提示词编辑器
+                  文龙AI提示词便签
                 </div>
 
                 <div className="relative z-10 max-w-sm">
@@ -190,7 +190,7 @@ export default function AdminApp() {
                   <KeyRound className="h-3.5 w-3.5" />
                 </span>
                 <span className="text-[16px] font-bold tracking-tight text-[#1D1D1F]">
-                  文龙提示词编辑器 · 管理后台
+                  文龙AI提示词便签 · 管理后台
                 </span>
                 <span className="ml-2 px-2 py-0.5 rounded-full bg-[#E8F3FF] text-[#0071E3] text-[11px] font-medium">
                   已登录

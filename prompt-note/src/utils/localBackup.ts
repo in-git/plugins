@@ -133,7 +133,7 @@ export function parseLocalBackup(text: string): LocalCardsBackup {
 
   if (!isRecord(data)) throw new Error('备份文件格式不正确');
   if (data.app !== 'prompt-note' || data.type !== LOCAL_BACKUP_TYPE) {
-    throw new Error('这不是 Prompt Note 本地卡片备份文件');
+    throw new Error('这不是文龙AI提示词便签本地卡片备份文件');
   }
   if (data.version !== LOCAL_BACKUP_VERSION) {
     throw new Error(`不支持的备份版本：${String(data.version)}`);

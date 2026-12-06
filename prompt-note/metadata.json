@@ -1,5 +1,5 @@
 {
-  "name": "文龙提示词编辑器",
+  "name": "文龙AI提示词便签",
   "description": "An AI prompt card tool combining Apple-style minimal aesthetics with Xiaohongshu-inspired masonry layout. Supports multi-style card creation, category filtering, one-click copy, and local favorites.",
   "requestFramePermissions": [],
   "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]

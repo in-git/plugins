@@ -1024,5 +1024,5 @@ app.post('/api/admin/backup/import', requireAdmin, (req, res) => {
 });
 
 app.listen(PORT, () => {
-  console.log(`[api] 文龙提示词编辑器 API running at http://localhost:${PORT}`);
+  console.log(`[api] 文龙AI提示词便签 API running at http://localhost:${PORT}`);
 });

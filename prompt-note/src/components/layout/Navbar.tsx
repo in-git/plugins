@@ -14,7 +14,7 @@ export function Navbar() {
           to="/"
           className="text-[19px] font-bold tracking-tight text-[#1D1D1F] whitespace-nowrap shrink-0 hover:opacity-80 transition-opacity"
         >
-          文龙提示词编辑器
+          文龙AI提示词便签
         </Link>
 
         {/* Zone 2: Navigation Links */}

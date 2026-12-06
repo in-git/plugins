@@ -420,10 +420,10 @@ function FolderPickerDialog({ actions, onClose }) {
     const last = s.localTarget;
     return last && last.id ? { id: last.id, name: last.name || '根目录' } : ROOT_FOLDER;
   });
-  const [scope, setScope] = useState(s.selectedCount ? 'selected' : 'all');
   const [sending, setSending] = useState(false);
   const [error, setError] = useState('');
 
+  const scope = s.selectedCount ? 'selected' : 'all';
   const count = scope === 'selected' ? s.selectedCount : s.total;
 
   const load = async () => {
@@ -498,10 +498,10 @@ function FolderPickerDialog({ actions, onClose }) {
               <Icon name={open ? 'chevronDown' : 'chevronRight'} size={12} />
             </button>
           ) : <span className="ii-folder-caret" />}
-          <button type="button" className="ii-folder-name" onClick={() => setTarget({ id: node.id, name: node.name })}>
+          <span className="ii-folder-name">
             <Icon name="folder" size={14} />
             <span className="truncate">{node.name}</span>
-          </button>
+          </span>
         </div>
         {open ? node.children.map((child) => renderNode(child, depth + 1)) : null}
       </div>
@@ -519,28 +519,13 @@ function FolderPickerDialog({ actions, onClose }) {
         exit={{ opacity: 0, y: 8, scale: 0.98 }}
         transition={SHEET_SPRING}
         onMouseDown={(e) => e.stopPropagation()}>
-        <div className="flex shrink-0 items-start justify-between gap-3">
-          <div className="min-w-0">
-            <div className="text-[15px] font-semibold text-label">选择保存位置</div>
-          </div>
-          <button type="button" className="ii-close" data-tip="关闭" onClick={onClose}>
-            <Icon name="close" />
+        <div className="mb-3 flex shrink-0 items-center">
+          <button type="button" className="ii-btn h-7 px-3" data-tip="返回" onClick={onClose}>
+            <Icon name="back" size={14} />
+            返回
           </button>
         </div>
-
-        <div className="mt-3 flex shrink-0 items-center gap-2">
-          <span className="ii-label w-8 shrink-0">范围</span>
-          <button type="button" className={'ii-btn h-7 px-3' + (scope === 'selected' ? ' is-active' : '')}
-            disabled={!s.selectedCount} onClick={() => setScope('selected')}>
-            已选 {s.selectedCount}
-          </button>
-          <button type="button" className={'ii-btn h-7 px-3' + (scope === 'all' ? ' is-active' : '')}
-            onClick={() => setScope('all')}>
-            全部 {s.total}
-          </button>
-        </div>
-
-        <div className="mt-3 min-h-0 flex-1 overflow-y-auto rounded-xl border border-separator/10">
+        <div className="min-h-0 flex-1 overflow-y-auto rounded-xl border border-separator/10">
           {loading ? (
             <div className="flex h-full min-h-[180px] items-center justify-center gap-2 text-[12px] text-secondary">
               <span className="ii-spinner ii-spinner-dark" />
@@ -558,10 +543,10 @@ function FolderPickerDialog({ actions, onClose }) {
               <div className={'ii-folder-row' + (target.id === 'root' ? ' is-on' : '')} style={{ paddingLeft: 8 }}
                 onClick={() => setTarget(ROOT_FOLDER)}>
                 <span className="ii-folder-caret" />
-                <button type="button" className="ii-folder-name" onClick={() => setTarget(ROOT_FOLDER)}>
+                <span className="ii-folder-name">
                   <Icon name="home" size={14} />
                   <span>根目录</span>
-                </button>
+                </span>
               </div>
               {tree.map((node) => renderNode(node, 0))}
               {!tree.length ? (

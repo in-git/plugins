@@ -1,4 +1,4 @@
-// 在任意网页注入可拖拽、可缩放的 Prompt Note 模态框；不改动宿主页面样式。
+// 在任意网页注入可拖拽、可缩放的文龙AI提示词便签模态框；不改动宿主页面样式。
 (() => {
   if (window.__promptNoteExtPanel) return;
   window.__promptNoteExtPanel = true;
@@ -122,15 +122,15 @@
         .launcher:hover { background: #F5F5F7; }
         :host([data-open="true"]) .launcher { display: none; }
       </style>
-      <section class="panel" role="dialog" aria-label="Prompt Note 灵感便签">
+      <section class="panel" role="dialog" aria-label="文龙AI提示词便签">
         <header class="bar">
-          <span class="brand"><span class="grip">⠿</span><span>Prompt Note</span></span>
+          <span class="brand"><span class="grip">⠿</span><span>文龙AI提示词便签</span></span>
           <span class="actions">
             <button class="icon-btn" type="button" data-action="reset" title="重置位置与大小" aria-label="重置位置与大小">↺</button>
             <button class="icon-btn" type="button" data-action="close" title="关闭面板" aria-label="关闭面板">×</button>
           </span>
         </header>
-        <iframe class="frame" title="Prompt Note"></iframe>
+        <iframe class="frame" title="文龙AI提示词便签"></iframe>
         <div class="resize-edge top" data-resize="top" title="拖动调整高度"></div>
         <div class="resize-edge right" data-resize="right" title="拖动调整宽度"></div>
         <div class="resize-edge bottom" data-resize="bottom" title="拖动调整高度"></div>
@@ -140,7 +140,7 @@
         <div class="resize-corner bottom-left" data-resize="bottom-left" title="拖动调整大小"></div>
         <div class="resize-corner bottom-right" data-resize="bottom-right" title="拖动调整大小"></div>
       </section>
-      <button class="launcher" type="button" title="打开 Prompt Note（Alt+Shift+P）" aria-label="打开 Prompt Note">✦</button>
+      <button class="launcher" type="button" title="打开文龙AI提示词便签（Alt+Shift+P）" aria-label="打开文龙AI提示词便签">✦</button>
     `;
 
     panel = shadow.querySelector('.panel');

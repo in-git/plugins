@@ -47,7 +47,7 @@ export function parseCloudBackup(text: string): CloudCardsBackup {
     throw new Error('备份文件不是有效的 JSON');
   }
   if (!isRecord(value)) throw new Error('备份文件格式不正确');
-  if (value.app !== 'prompt-note') throw new Error('不是 PromptNote 备份文件');
+  if (value.app !== 'prompt-note') throw new Error('不是文龙AI提示词便签备份文件');
   if (value.type !== CLOUD_BACKUP_TYPE) throw new Error('不是云端卡片备份文件');
   if (value.version !== CLOUD_BACKUP_VERSION) {
     throw new Error(`不支持的备份版本：${String(value.version ?? '')}`);

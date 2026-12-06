@@ -1,6 +1,6 @@
 # 便签卡片设计样式说明
 
-> **用途**：复用文龙提示词编辑器便签卡片的视觉样式与组件结构。
+> **用途**：复用文龙AI提示词便签的卡片视觉样式与组件结构。
 > **对应源码**：`src/constants/cardStyles.ts`、`src/components/cards/QuoteCover.tsx`、`src/components/cards/PromptMasonryCard.tsx`、`src/components/masonry/MasonryGrid.tsx`、`src/index.css`
 > **范围说明**：第 1–7 节是**现有实现的准确还原**；第 8 节是**扩展配色机制的设计方案**（尚未实现，本次未改动代码）。
 

@@ -20,7 +20,7 @@ function Footer() {
   if (location.pathname.endsWith('/create')) return null;
   return (
     <footer className="py-8 text-center text-[12px] text-[#86868B] border-t border-black/[0.04] mt-12">
-      文龙提示词编辑器 — AI 提示词工具
+      文龙AI提示词便签 — AI 提示词工具
     </footer>
   );
 }
