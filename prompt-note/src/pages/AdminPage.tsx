@@ -70,7 +70,9 @@ export function AdminPage({ token }: AdminPageProps) {
 
   const loadPrompts = useCallback(() => {
     setLoading(true);
-    fetch('/api/prompts')
+    fetch('/api/prompts?scope=admin', {
+      headers: { Authorization: `Bearer ${token}` },
+    })
       .then((res) => {
         if (!res.ok) throw new Error(`HTTP ${res.status}`);
         return res.json() as Promise<(PromptCard & { isFavorite: boolean })[]>;
@@ -78,7 +80,7 @@ export function AdminPage({ token }: AdminPageProps) {
       .then((data) => setPrompts(data))
       .catch(() => toast.error('加载卡片失败'))
       .finally(() => setLoading(false));
-  }, []);
+  }, [token]);
 
   const loadCategories = useCallback(() => {
     fetch('/api/categories')

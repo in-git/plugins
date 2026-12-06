@@ -18,6 +18,12 @@
       "matches": ["<all_urls>"],
       "js": ["tailwind-css.js", "zip.js", "ui.js", "content.js"],
       "run_at": "document_idle"
+    },
+    {
+      "matches": ["<all_urls>"],
+      "js": ["content.js"],
+      "all_frames": true,
+      "run_at": "document_idle"
     }
   ],
   "action": {

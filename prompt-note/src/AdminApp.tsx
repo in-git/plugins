@@ -2,18 +2,26 @@ import React, { useCallback, useEffect, useState } from 'react';
 import { MotionConfig } from 'motion/react';
 import { ArrowLeft, KeyRound, LogOut } from 'lucide-react';
 import { Toaster } from 'sonner';
+import { AuthModal } from './components/auth/AuthModal';
+import { AuthProvider } from './context/AuthContext';
 import { PromptProvider } from './context/PromptContext';
 import { AdminPage } from './pages/AdminPage';
 
 interface AdminStatus {
-  isClaimed: boolean;
-  envOverride: boolean;
   authenticated: boolean;
 }
 
 async function parseJson<T>(res: Response): Promise<T> {
-  const data = (await res.json()) as T & { error?: string };
-  if (!res.ok) throw new Error(data.error || '请求失败，请稍后重试。');
+  const text = await res.text();
+  const where = `请求地址：${res.url}`;
+  let data: (T & { error?: string }) | null = null;
+  try {
+    data = text ? (JSON.parse(text) as T & { error?: string }) : null;
+  } catch {
+    throw new Error(`服务返回了非预期内容（HTTP ${res.status}），${where}：${text.slice(0, 120)}`);
+  }
+  if (!res.ok) throw new Error(`${data?.error || `请求失败（HTTP ${res.status}）`}；${where}`);
+  if (!data) throw new Error(`服务返回空响应（HTTP ${res.status}），${where}`);
   return data;
 }
 
@@ -21,7 +29,8 @@ export default function AdminApp() {
   // 会话 token 只放在内存里，刷新页面即失效
   const [token, setToken] = useState<string | null>(null);
   const [status, setStatus] = useState<AdminStatus | null>(null);
-  const [passcode, setPasscode] = useState('');
+  const [username, setUsername] = useState('');
+  const [password, setPassword] = useState('');
   const [authError, setAuthError] = useState('');
   const [authBusy, setAuthBusy] = useState(false);
 
@@ -30,7 +39,7 @@ export default function AdminApp() {
       headers: currentToken ? { Authorization: `Bearer ${currentToken}` } : {},
     })
       .then((res) => parseJson<AdminStatus>(res))
-      .catch(() => ({ isClaimed: true, envOverride: false, authenticated: false }));
+      .catch(() => ({ authenticated: false }));
   }, []);
 
   useEffect(() => {
@@ -45,18 +54,18 @@ export default function AdminApp() {
 
   const handleAuthSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    const isFirstRun = status ? !status.isClaimed && !status.envOverride : false;
     setAuthError('');
     setAuthBusy(true);
     try {
-      const res = await fetch(isFirstRun ? '/api/admin/claim' : '/api/admin/login', {
+      const res = await fetch('/api/admin/login', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ passcode }),
+        body: JSON.stringify({ username, password }),
       });
       const data = await parseJson<{ token: string }>(res);
       setToken(data.token);
-      setPasscode('');
+      setUsername('');
+      setPassword('');
     } catch (error) {
       setAuthError(error instanceof Error ? error.message : '验证失败，请重试。');
     } finally {
@@ -74,7 +83,7 @@ export default function AdminApp() {
       // 忽略网络错误，本地直接退出
     }
     setToken(null);
-    setPasscode('');
+    setPassword('');
   };
 
   if (!status) {
@@ -86,7 +95,6 @@ export default function AdminApp() {
   }
 
   if (!token || !status.authenticated) {
-    const isFirstRun = !status.isClaimed && !status.envOverride;
     return (
       <MotionConfig reducedMotion="user">
         <div className="flex min-h-screen items-center justify-center px-4 py-10">
@@ -123,27 +131,44 @@ export default function AdminApp() {
                       <KeyRound className="h-5 w-5 text-[#34C759]" />
                     </span>
                     <h1 className="mt-9 text-xl font-bold tracking-tight text-[#1D1D1F]">
-                      {isFirstRun ? '初始化管理后台' : '欢迎回来'}
+                      欢迎回来
                     </h1>
                   </div>
 
-                  <form onSubmit={handleAuthSubmit} className="mt-12 space-y-8">
+                  <form onSubmit={handleAuthSubmit} className="mt-12 space-y-5">
                     <div>
                       <label
-                        htmlFor="admin-passcode"
+                        htmlFor="admin-username"
                         className="block text-[12px] font-medium text-[#1D1D1F]"
                       >
-                        管理员口令
+                        管理员账号
                       </label>
                       <input
-                        id="admin-passcode"
+                        id="admin-username"
+                        type="text"
+                        required
+                        autoComplete="username"
+                        value={username}
+                        onChange={(e) => setUsername(e.target.value)}
+                        placeholder="管理员账号"
+                        className="mt-3 w-full rounded-xl border border-black/[0.08] bg-[#F5F5F7]/70 px-3.5 py-2.5 text-[13px] text-[#1D1D1F] outline-none transition placeholder:text-[#AEAEB2] focus:border-[#1D1D1F] focus:bg-white focus:ring-2 focus:ring-[#0071E3]/10"
+                      />
+                    </div>
+                    <div>
+                      <label
+                        htmlFor="admin-password"
+                        className="block text-[12px] font-medium text-[#1D1D1F]"
+                      >
+                        密码
+                      </label>
+                      <input
+                        id="admin-password"
                         type="password"
                         required
-                        minLength={isFirstRun ? 6 : 1}
-                        maxLength={64}
-                        value={passcode}
-                        onChange={(e) => setPasscode(e.target.value)}
-                        placeholder="管理员口令"
+                        autoComplete="current-password"
+                        value={password}
+                        onChange={(e) => setPassword(e.target.value)}
+                        placeholder="密码"
                         className="mt-3 w-full rounded-xl border border-black/[0.08] bg-[#F5F5F7]/70 px-3.5 py-2.5 text-[13px] text-[#1D1D1F] outline-none transition placeholder:text-[#AEAEB2] focus:border-[#1D1D1F] focus:bg-white focus:ring-2 focus:ring-[#0071E3]/10"
                       />
                     </div>
@@ -155,11 +180,7 @@ export default function AdminApp() {
                       disabled={authBusy}
                       className="w-full cursor-pointer rounded-xl bg-[#1D1D1F] px-4 py-2.5 text-[13px] font-semibold text-white transition hover:bg-black disabled:cursor-not-allowed disabled:opacity-60"
                     >
-                      {authBusy
-                        ? '验证中…'
-                        : isFirstRun
-                          ? '完成初始化并进入后台'
-                          : '验证并进入后台'}
+                      {authBusy ? '验证中…' : '验证并进入后台'}
                     </button>
                   </form>
 
@@ -181,7 +202,8 @@ export default function AdminApp() {
 
   return (
     <MotionConfig reducedMotion="user">
-      <PromptProvider>
+      <AuthProvider>
+        <PromptProvider>
         <div className="min-h-screen bg-[#F5F5F7]">
           <header className="sticky top-0 z-40 w-full backdrop-blur-2xl bg-[#F5F5F7]/85 border-b border-black/[0.06]">
             <div className="page-container w-full h-16 flex items-center justify-between">
@@ -216,8 +238,10 @@ export default function AdminApp() {
           </header>
 
           <AdminPage token={token} />
+          <AuthModal />
         </div>
-      </PromptProvider>
+        </PromptProvider>
+      </AuthProvider>
 
       <Toaster
         position="bottom-center"

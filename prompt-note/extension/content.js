@@ -6,6 +6,8 @@
   const HOST_ID = 'promptnote-extension-host';
   const API_BASE_KEY = 'promptnoteApiBase';
   const GEOMETRY_KEY = 'promptnote:extensionGeometry';
+  const AUTH_TOKEN_KEY = 'promptnote:auth_token';
+  const AUTH_MESSAGE_SOURCE = 'promptnote-auth';
   const DEFAULT_API_BASE = 'https://a2eb76d3263cbb385.app.workbuddy.host/api?sharecode=AMYNFESSRT';
   const MIN_WIDTH = 360;
   const MIN_HEIGHT = 420;
@@ -261,6 +263,47 @@
       applyGeometry(geometry || defaultGeometry());
     });
 
+    bindAuthBridge();
+  }
+
+  // 网页与扩展 iframe 之间双向同步登录态
+  function bindAuthBridge() {
+    window.addEventListener('message', (event) => {
+      const data = event.data;
+      if (!data || data.source !== AUTH_MESSAGE_SOURCE || data.fromExtension) return;
+      const token = data.type === 'set' && typeof data.token === 'string' ? data.token : null;
+      const fromIframe = Boolean(frame && event.source === frame.contentWindow);
+
+      try {
+        void chrome.runtime.sendMessage({
+          type: token ? 'promptnote:setAuthToken' : 'promptnote:clearAuthToken',
+          token,
+        });
+      } catch {
+        // 扩展消息暂时不可用时忽略，刷新面板会重新读取存储
+      }
+
+      if (fromIframe) {
+        try {
+          if (token) window.localStorage.setItem(AUTH_TOKEN_KEY, token);
+          else window.localStorage.removeItem(AUTH_TOKEN_KEY);
+        } catch {
+          // 页面禁止存储时忽略
+        }
+        const origin = window.location.origin;
+        window.postMessage(
+          {
+            source: AUTH_MESSAGE_SOURCE,
+            type: token ? 'set' : 'clear',
+            token,
+            fromExtension: true,
+          },
+          origin === 'null' ? '*' : origin
+        );
+      } else if (frame && host && host.dataset.open === 'true') {
+        ensureFrameSource(true);
+      }
+    });
   }
 
   async function openPanel() {

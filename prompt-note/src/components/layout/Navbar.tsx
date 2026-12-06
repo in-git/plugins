@@ -1,7 +1,9 @@
 import { Link, useLocation } from 'react-router-dom';
+import { useAuth } from '../../context/AuthContext';
 
 export function Navbar() {
   const location = useLocation();
+  const { user, openAuth, logout } = useAuth();
 
   const isExplore = location.pathname === '/';
   const isMine = location.pathname.startsWith('/myprompts');
@@ -44,8 +46,40 @@ export function Navbar() {
           </Link>
         </nav>
 
-        {/* Zone 3: 预留占位，保持导航居中平衡 */}
-        <div className="shrink-0 w-[76px] hidden sm:block" />
+        {/* Zone 3: 用户登录入口 */}
+        <div className="flex shrink-0 items-center gap-2">
+          {user ? (
+            <>
+              <span className="hidden max-w-[90px] truncate text-[12px] text-[#6E6E73] sm:inline">
+                {user.username}
+              </span>
+              <button
+                type="button"
+                onClick={() => void logout()}
+                className="rounded-full px-3 py-1.5 text-[12px] text-[#6E6E73] transition hover:bg-black/[0.05] hover:text-[#1D1D1F] cursor-pointer"
+              >
+                退出登录
+              </button>
+            </>
+          ) : (
+            <>
+              <button
+                type="button"
+                onClick={() => openAuth('login', '/myprompts')}
+                className="rounded-full px-3 py-1.5 text-[12px] font-medium text-[#1D1D1F] transition hover:bg-black/[0.05] cursor-pointer"
+              >
+                登录
+              </button>
+              <button
+                type="button"
+                onClick={() => openAuth('register', '/myprompts')}
+                className="rounded-full bg-[#1D1D1F] px-3.5 py-1.5 text-[12px] font-medium text-white transition hover:bg-black cursor-pointer"
+              >
+                注册
+              </button>
+            </>
+          )}
+        </div>
       </div>
     </header>
   );

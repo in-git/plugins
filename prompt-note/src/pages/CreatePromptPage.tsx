@@ -7,6 +7,7 @@ import { QuoteCover } from '../components/cards/QuoteCover';
 import { StylePicker } from '../components/create/StylePicker';
 import { CARD_STYLE_LIST, HEIGHT_PRESET_LABELS } from '../constants/cardStyles';
 import { countTitleChars, TITLE_MAX_LENGTH, truncateTitle } from '../constants/limits';
+import { useAuth } from '../context/AuthContext';
 import { useCategories } from '../context/CategoryContext';
 import { usePromptStore } from '../context/PromptContext';
 import {
@@ -22,7 +23,7 @@ import { extractPromptVariables } from '../utils/promptVariables';
 interface CreatePromptPageProps {
   /** 后台内嵌模式：不显示前台返回链接，提交成功后回调而非跳转首页 */
   embedded?: boolean;
-  /** 后台发布时必须传入管理员 token；前台创建不传，卡片只写 localStorage */
+  /** 后台发布时必须传入管理员 token；前台创建使用当前登录用户身份 */
   authToken?: string;
   onCancel?: () => void;
   onCreated?: (card: PromptCard) => void;
@@ -41,6 +42,7 @@ export function CreatePromptPage({
   onSave,
 }: CreatePromptPageProps) {
   const navigate = useNavigate();
+  const { user, requireAuth } = useAuth();
   const { addPrompt, publishPrompt } = usePromptStore();
   const { categories } = useCategories();
   const isEdit = Boolean(initialCard);
@@ -135,6 +137,10 @@ export function CreatePromptPage({
       toast.error('缺少管理员凭证，无法发布');
       return;
     }
+    if (!embedded && !user) {
+      requireAuth('/myprompts');
+      return;
+    }
 
     try {
       const payload = {
@@ -205,10 +211,67 @@ export function CreatePromptPage({
         {/* 左：表单（基础设置 + 高级选项 + 提交） */}
         <div className="lg:col-start-1 lg:col-span-3 rounded-[24px] bg-white border border-black/[0.06] p-7 sm:p-9 shadow-[0_2px_12px_rgba(0,0,0,0.03)] lg:h-full lg:min-h-0 lg:overflow-hidden lg:flex lg:flex-col">
           <div className="left-scroll space-y-5 lg:min-h-0 lg:flex-1 lg:overflow-y-auto lg:pr-2">
+          <div className="space-y-2">
+            <div className="flex items-baseline justify-between gap-3">
+              <label htmlFor="card-title" className="block text-[14px] font-semibold text-[#1D1D1F]">
+                1. 标题（限 {TITLE_MAX_LENGTH} 字） <span className="text-[#FF3B30]">*</span>
+              </label>
+              <span
+                className={`text-[11px] tabular-nums ${
+                  countTitleChars(title) >= TITLE_MAX_LENGTH ? 'text-[#FF3B30]' : 'text-[#AEAEB2]'
+                }`}
+              >
+                {countTitleChars(title)} / {TITLE_MAX_LENGTH}
+              </span>
+            </div>
+            <textarea
+              id="card-title"
+              rows={2}
+              value={title}
+              onChange={(e) => setTitle(truncateTitle(e.target.value))}
+              placeholder="请输入标题（支持换行）"
+              className="w-full min-h-[184px] rounded-xl bg-[#F5F5F7] border border-transparent px-4 py-2.5 text-[14px] leading-[1.6] text-[#1D1D1F] placeholder:text-[#86868B] focus:bg-white focus:border-[#0071E3] focus:outline-none focus:ring-3 focus:ring-[#0071E3]/15 transition-all resize-y"
+            />
+          </div>
+
+          <div className="space-y-2.5">
+            <div className="flex items-center justify-between">
+              <label className="block text-[14px] font-semibold text-[#1D1D1F]">
+                2. 标签分类 <span className="text-[#FF3B30]">*</span>
+              </label>
+              <span className="text-[11px] text-[#86868B]">
+                已选 {selectedCategories.length} 个
+              </span>
+            </div>
+            <div className="flex flex-wrap gap-2">
+              {categories.map((c) => {
+                const active = selectedCategories.includes(c);
+                return (
+                  <button
+                    key={c}
+                    type="button"
+                    onClick={() =>
+                      setSelectedCategories((prev) =>
+                        prev.includes(c) ? prev.filter((item) => item !== c) : [...prev, c]
+                      )
+                    }
+                    className={`px-3 py-1.5 rounded-full text-[12px] font-medium transition-colors cursor-pointer border ${
+                      active
+                        ? 'bg-[#1D1D1F] text-white border-[#1D1D1F]'
+                        : 'bg-[#F5F5F7] text-[#6E6E73] border-transparent hover:text-[#1D1D1F]'
+                    }`}
+                  >
+                    {c}
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+
           <div className="space-y-3">
             <div className="flex items-center justify-between gap-3">
               <label className="block text-[14px] font-semibold text-[#1D1D1F]">
-                1. 封面视觉风格
+                3. 封面视觉风格
               </label>
               <div className="flex items-center gap-0.5 rounded-lg bg-[#F5F5F7] p-0.5">
                 {(Object.keys(HEIGHT_PRESET_LABELS) as CardHeightPreset[]).map((preset) => {
@@ -263,63 +326,6 @@ export function CreatePromptPage({
                 换一个
               </button>
             </div>
-          </div>
-
-          <div className="space-y-2.5">
-            <div className="flex items-center justify-between">
-              <label className="block text-[14px] font-semibold text-[#1D1D1F]">
-                2. 标签分类 <span className="text-[#FF3B30]">*</span>
-              </label>
-              <span className="text-[11px] text-[#86868B]">
-                已选 {selectedCategories.length} 个
-              </span>
-            </div>
-            <div className="flex flex-wrap gap-2">
-              {categories.map((c) => {
-                const active = selectedCategories.includes(c);
-                return (
-                  <button
-                    key={c}
-                    type="button"
-                    onClick={() =>
-                      setSelectedCategories((prev) =>
-                        prev.includes(c) ? prev.filter((item) => item !== c) : [...prev, c]
-                      )
-                    }
-                    className={`px-3 py-1.5 rounded-full text-[12px] font-medium transition-colors cursor-pointer border ${
-                      active
-                        ? 'bg-[#1D1D1F] text-white border-[#1D1D1F]'
-                        : 'bg-[#F5F5F7] text-[#6E6E73] border-transparent hover:text-[#1D1D1F]'
-                    }`}
-                  >
-                    {c}
-                  </button>
-                );
-              })}
-            </div>
-          </div>
-
-          <div className="space-y-2">
-            <div className="flex items-baseline justify-between gap-3">
-              <label htmlFor="card-title" className="block text-[14px] font-semibold text-[#1D1D1F]">
-                3. 标题（限 {TITLE_MAX_LENGTH} 字） <span className="text-[#FF3B30]">*</span>
-              </label>
-              <span
-                className={`text-[11px] tabular-nums ${
-                  countTitleChars(title) >= TITLE_MAX_LENGTH ? 'text-[#FF3B30]' : 'text-[#AEAEB2]'
-                }`}
-              >
-                {countTitleChars(title)} / {TITLE_MAX_LENGTH}
-              </span>
-            </div>
-            <textarea
-              id="card-title"
-              rows={2}
-              value={title}
-              onChange={(e) => setTitle(truncateTitle(e.target.value))}
-              placeholder="请输入标题（支持换行）"
-              className="w-full min-h-[184px] rounded-xl bg-[#F5F5F7] border border-transparent px-4 py-2.5 text-[14px] leading-[1.6] text-[#1D1D1F] placeholder:text-[#86868B] focus:bg-white focus:border-[#0071E3] focus:outline-none focus:ring-3 focus:ring-[#0071E3]/15 transition-all resize-y"
-            />
           </div>
 
           {/* 高级选项按钮 */}
