@@ -5,15 +5,68 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <link rel="icon" type="image/svg+xml" href="./assets/home.svg" />
     <link rel="alternate icon" type="image/png" href="./assets/icons/icon128.png" />
-    <title>文龙办公主页</title>
-    <meta name="description" content="文龙办公主页 — 简洁高效的 Edge 新标签页，支持桌面文件夹、收藏夹与壁纸管理。" />
-    <meta property="og:title" content="文龙办公主页" />
-    <meta property="og:description" content="简洁高效的 Edge 新标签页，支持桌面文件夹、收藏夹与壁纸管理。" />
+    <title>文龙办公主页 Web 版 — 在线体验新标签页</title>
+    <meta name="description" content="文龙办公主页 Web 版：在浏览器中在线体验桌面文件夹、收藏夹、壁纸、图标网格与快捷搜索，配置保存在本地。" />
+    <meta name="keywords" content="文龙办公主页,Edge新标签页,浏览器主页,桌面文件夹,收藏夹管理,壁纸切换,吴文龙" />
+    <meta name="author" content="吴文龙" />
+    <meta name="robots" content="index,follow,max-image-preview:large,max-snippet:-1,max-video-preview:-1" />
+    <link rel="canonical" href="https://mx2d.cn/home-page/app/" />
     <meta property="og:type" content="website" />
-    <meta name="twitter:card" content="summary_large_image" />
+    <meta property="og:locale" content="zh_CN" />
+    <meta property="og:site_name" content="文龙办公主页" />
+    <meta property="og:url" content="https://mx2d.cn/home-page/app/" />
+    <meta property="og:title" content="文龙办公主页 Web 版 — 在线体验新标签页" />
+    <meta property="og:description" content="在浏览器中在线体验桌面文件夹、收藏夹、壁纸与快捷搜索，配置保存在本地。" />
+    <meta name="twitter:card" content="summary" />
+    <script type="application/ld+json">
+      {
+        "@context": "https://schema.org",
+        "@graph": [
+          {
+            "@type": "Person",
+            "@id": "https://mx2d.cn/#person",
+            "name": "吴文龙",
+            "alternateName": ["文龙"],
+            "url": "https://mx2d.cn/",
+            "jobTitle": "独立开发者",
+            "sameAs": [
+              "https://space.bilibili.com/3706965849016893",
+              "https://github.com/in-git"
+            ]
+          },
+          {
+            "@type": "WebSite",
+            "@id": "https://mx2d.cn/#website",
+            "url": "https://mx2d.cn/",
+            "name": "吴文龙的私域",
+            "inLanguage": "zh-CN",
+            "publisher": { "@id": "https://mx2d.cn/#person" }
+          },
+          {
+            "@type": "WebApplication",
+            "@id": "https://mx2d.cn/home-page/app/#webapp",
+            "name": "文龙办公主页 Web 版",
+            "url": "https://mx2d.cn/home-page/app/",
+            "description": "在浏览器中在线体验文龙办公主页：桌面文件夹、收藏夹、壁纸、图标网格与快捷搜索。",
+            "applicationCategory": "BrowserApplication",
+            "operatingSystem": "Web",
+            "browserRequirements": "需要启用 JavaScript 的现代浏览器",
+            "inLanguage": "zh-CN",
+            "isAccessibleForFree": true,
+            "author": { "@id": "https://mx2d.cn/#person" },
+            "publisher": { "@id": "https://mx2d.cn/#person" }
+          }
+        ]
+      }
+    </script>
   </head>
   <body>
     <div id="root"></div>
+    <noscript>
+      <h1>文龙办公主页 Web 版</h1>
+      <p>文龙办公主页把浏览器新标签页变成清爽的办公桌面：桌面文件夹、收藏夹、壁纸与快捷搜索，配置保存在本地。</p>
+      <p>请启用 JavaScript 以使用完整功能。</p>
+    </noscript>
     <script type="module" src="/src/main.tsx"></script>
   </body>
 </html>

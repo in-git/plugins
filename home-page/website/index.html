@@ -13,44 +13,81 @@
       content="Edge新标签页,浏览器主页,新标签页扩展,桌面文件夹,收藏夹管理,办公主页,壁纸切换"
     />
     <meta name="author" content="吴文龙" />
-    <meta name="robots" content="index,follow" />
+    <meta name="robots" content="index,follow,max-image-preview:large,max-snippet:-1,max-video-preview:-1" />
     <meta name="theme-color" content="#06070A" />
+    <link rel="canonical" href="https://mx2d.cn/home-page/" />
     <link rel="icon" type="image/svg+xml" href="assets/home.svg" />
     <link rel="apple-touch-icon" href="assets/icon128.png" />
     <meta property="og:type" content="website" />
     <meta property="og:locale" content="zh_CN" />
     <meta property="og:site_name" content="文龙办公主页" />
+    <meta property="og:url" content="https://mx2d.cn/home-page/" />
     <meta property="og:title" content="文龙办公主页 — 简洁高效的 Edge 新标签页" />
     <meta
       property="og:description"
       content="把 Edge 新标签页变成清爽的办公桌面：桌面文件夹、收藏夹、壁纸、图标网格与快捷搜索一应俱全，宽度与排序可自定义，数据保存在本地。"
     />
-    <meta property="og:image" content="assets/images/hero.jpg" />
+    <meta property="og:image" content="https://mx2d.cn/home-page/assets/images/hero.jpg" />
     <meta name="twitter:card" content="summary_large_image" />
     <meta name="twitter:title" content="文龙办公主页 — 简洁高效的 Edge 新标签页" />
     <meta
       name="twitter:description"
       content="把 Edge 新标签页变成清爽的办公桌面：桌面文件夹、收藏夹、壁纸与快捷搜索一应俱全。"
     />
-    <meta name="twitter:image" content="assets/images/hero.jpg" />
+    <meta name="twitter:image" content="https://mx2d.cn/home-page/assets/images/hero.jpg" />
     <script type="application/ld+json">
       {
         "@context": "https://schema.org",
-        "@type": "SoftwareApplication",
-        "name": "文龙办公主页",
-        "description": "把 Edge 新标签页变成清爽的办公桌面：桌面文件夹、收藏夹、壁纸与快捷搜索一应俱全。",
-        "applicationCategory": "BrowserApplication",
-        "operatingSystem": "Windows, macOS, Linux, ChromeOS",
-        "softwareVersion": "1.0.51",
-        "inLanguage": "zh-CN",
-        "offers": { "@type": "Offer", "price": "0", "priceCurrency": "CNY" },
-        "author": {
-          "@type": "Person",
-          "name": "吴文龙",
-          "url": "https://space.bilibili.com/3706965849016893"
-        },
-        "sameAs": [
-          "https://github.com/in-git/plugins/tree/master/home-page"
+        "@graph": [
+          {
+            "@type": "Person",
+            "@id": "https://mx2d.cn/#person",
+            "name": "吴文龙",
+            "alternateName": ["文龙"],
+            "url": "https://mx2d.cn/",
+            "jobTitle": "独立开发者",
+            "sameAs": [
+              "https://space.bilibili.com/3706965849016893",
+              "https://github.com/in-git"
+            ]
+          },
+          {
+            "@type": "WebSite",
+            "@id": "https://mx2d.cn/#website",
+            "url": "https://mx2d.cn/",
+            "name": "吴文龙的私域",
+            "inLanguage": "zh-CN",
+            "publisher": { "@id": "https://mx2d.cn/#person" }
+          },
+          {
+            "@type": "SoftwareApplication",
+            "@id": "https://mx2d.cn/home-page/#webapp",
+            "name": "文龙办公主页",
+            "alternateName": ["文龙 Edge 新标签页"],
+            "url": "https://mx2d.cn/home-page/",
+            "description": "把 Edge 新标签页变成清爽的办公桌面：桌面文件夹、收藏夹、壁纸、图标网格与快捷搜索一应俱全。",
+            "applicationCategory": "BrowserApplication",
+            "operatingSystem": "Windows, macOS, Linux, ChromeOS",
+            "browserRequirements": "Microsoft Edge 等 Chromium 内核浏览器",
+            "softwareVersion": "1.0.81",
+            "inLanguage": "zh-CN",
+            "isAccessibleForFree": true,
+            "featureList": [
+              "桌面文件夹分组",
+              "收藏夹管理",
+              "壁纸切换",
+              "图标网格自定义",
+              "快捷搜索",
+              "数据本地保存"
+            ],
+            "screenshot": "https://mx2d.cn/home-page/assets/images/hero.jpg",
+            "offers": { "@type": "Offer", "price": "0", "priceCurrency": "CNY" },
+            "author": { "@id": "https://mx2d.cn/#person" },
+            "publisher": { "@id": "https://mx2d.cn/#person" },
+            "sameAs": [
+              "https://github.com/in-git/plugins/tree/master/home-page"
+            ]
+          }
         ]
       }
     </script>
