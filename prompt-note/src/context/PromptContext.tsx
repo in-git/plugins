@@ -48,8 +48,12 @@ export function PromptProvider({ children }: { children: React.ReactNode }) {
 
     const load = async () => {
       setLoading(true);
+      const controller = new AbortController();
+      const timer = setTimeout(() => controller.abort(), 12000);
       try {
-        const discoverRes = await fetch('/api/prompts?scope=discover');
+        const discoverRes = await fetch('/api/prompts?scope=discover', {
+          signal: controller.signal,
+        });
         if (!discoverRes.ok) throw new Error(`HTTP ${discoverRes.status}`);
         const discover = (await discoverRes.json()) as CardWithFavorite[];
         if (cancelled) return;
@@ -57,8 +61,8 @@ export function PromptProvider({ children }: { children: React.ReactNode }) {
 
         if (user) {
           const [mineRes, favoritesRes] = await Promise.all([
-            fetch('/api/prompts?scope=mine'),
-            fetch('/api/favorites'),
+            fetch('/api/prompts?scope=mine', { signal: controller.signal }),
+            fetch('/api/favorites', { signal: controller.signal }),
           ]);
           if (!mineRes.ok || !favoritesRes.ok) throw new Error('加载个人数据失败');
           const mine = (await mineRes.json()) as CardWithFavorite[];
@@ -73,6 +77,7 @@ export function PromptProvider({ children }: { children: React.ReactNode }) {
       } catch {
         if (!cancelled) toast.error('加载提示词卡片失败，请确认后端服务已启动');
       } finally {
+        clearTimeout(timer);
         if (!cancelled) setLoading(false);
       }
     };

@@ -77,12 +77,45 @@ async function persistToken(token: string | null): Promise<void> {
   }
 }
 
+/** 扩展 iframe 的 chrome.storage 在 service worker 重启/上下文失效时可能永不回调，加超时避免登录态初始化卡死 */
+function withTimeout<T>(promise: Promise<T>, timeoutMs: number, fallback: T): Promise<T> {
+  return new Promise((resolve) => {
+    let settled = false;
+    const timer = setTimeout(() => {
+      if (!settled) {
+        settled = true;
+        resolve(fallback);
+      }
+    }, timeoutMs);
+    promise.then(
+      (value) => {
+        if (!settled) {
+          settled = true;
+          clearTimeout(timer);
+          resolve(value);
+        }
+      },
+      () => {
+        if (!settled) {
+          settled = true;
+          clearTimeout(timer);
+          resolve(fallback);
+        }
+      }
+    );
+  });
+}
+
 export async function readAuthToken(): Promise<string | null> {
   if (isExtensionPage()) {
     const chrome = getChrome();
     if (chrome) {
-      const data = await chrome.local.get([TOKEN_KEY]);
-      cachedToken = typeof data[TOKEN_KEY] === 'string' ? (data[TOKEN_KEY] as string) : null;
+      const data = await withTimeout(
+        chrome.local.get([TOKEN_KEY]),
+        2500,
+        null as Record<string, unknown> | null
+      );
+      cachedToken = data && typeof data[TOKEN_KEY] === 'string' ? (data[TOKEN_KEY] as string) : null;
       return cachedToken;
     }
   }
