@@ -47,7 +47,7 @@ export function HomePage() {
     });
   }, [discoverPrompts, selectedCategory, searchQuery]);
 
-  const { visibleItems, hasMore, loadMore, visibleCount, total, remaining } =
+  const { visibleItems, hasMore, sentinelRef, visibleCount, total } =
     useIncrementalPagination(filteredPrompts, `${selectedCategory ?? ''}|${searchQuery}`);
 
   const handleQuickCopy = (prompt: PromptCard, e: React.MouseEvent) => {
@@ -98,19 +98,11 @@ export function HomePage() {
             onCopy={handleQuickCopy}
             onToggleFavorite={handleQuickFavorite}
           />
-          <div className="mt-8 flex flex-col items-center gap-2.5">
+          <div ref={sentinelRef} className="mt-8 flex flex-col items-center gap-2 py-4">
             <span className="text-[12px] text-[#86868B] tabular-nums">
               已显示 {visibleCount} / {total} 张卡片
             </span>
-            {hasMore && (
-              <button
-                type="button"
-                onClick={loadMore}
-                className="px-6 py-2.5 rounded-full border border-black/10 bg-white text-[13px] font-medium text-[#1D1D1F] hover:bg-[#F5F5F7] transition-colors cursor-pointer shadow-[0_2px_8px_rgba(0,0,0,0.04)]"
-              >
-                加载更多（还有 {remaining} 张）
-              </button>
-            )}
+            {hasMore && <span className="text-[12px] text-[#AEAEB2]">继续向下滚动加载更多</span>}
           </div>
         </>
       ) : (
