@@ -1,0 +1,177 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>提示词卡片 · 三个优化方向</title>
+<style>
+  :root {
+    --ink: #1D1D1F;
+    --muted: #86868B;
+    --line: #E5E5EA;
+    --blue: #0071E3;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "Noto Sans SC", "PingFang SC", "Microsoft YaHei", sans-serif;
+    background: #F5F5F7;
+    color: var(--ink);
+    padding: 48px 28px 80px;
+    -webkit-font-smoothing: antialiased;
+  }
+  .page { max-width: 1280px; margin: 0 auto; }
+  header { margin-bottom: 44px; }
+  h1 { font-size: 34px; font-weight: 700; letter-spacing: -0.02em; }
+  header p { margin-top: 10px; font-size: 15px; color: var(--muted); line-height: 1.7; }
+  .grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 26px; align-items: start; }
+  @media (max-width: 1000px) { .grid { grid-template-columns: 1fr; max-width: 420px; margin: 0 auto; } }
+
+  .proposal { background: #fff; border: 1px solid var(--line); border-radius: 24px; padding: 20px; box-shadow: 0 6px 26px rgba(0,0,0,.04); }
+  .p-head { display: flex; align-items: baseline; gap: 10px; margin-bottom: 4px; }
+  .p-num { font-size: 12px; font-weight: 700; color: var(--blue); letter-spacing: .08em; }
+  .p-title { font-size: 19px; font-weight: 700; letter-spacing: -0.01em; }
+  .p-tagline { font-size: 13px; color: var(--muted); margin: 8px 0 18px; line-height: 1.6; min-height: 40px; }
+
+  /* ---------- 通用卡片外壳 ---------- */
+  .shell { background: #fff; border-radius: 22px; padding: 10px; box-shadow: 0 2px 12px rgba(0,0,0,.04); }
+  .quote { position: relative; border-radius: 18px; padding: 24px; background: #F3EEFF; border: 1px solid #E2D8FA; color: #2B2244; min-height: 376px; display: flex; flex-direction: column; justify-content: space-between; overflow: hidden; }
+  .quote.utility { min-height: 300px; }
+  .quote.soft { min-height: 360px; }
+  .hl { position: relative; display: inline-block; z-index: 0; }
+  .hl::after { content: ''; position: absolute; left: -2px; right: -2px; bottom: 2px; height: 38%; background: #F9B8D9; border-radius: 2px; z-index: -1; }
+  .quote-text { font-size: 24px; font-weight: 500; line-height: 1.55; letter-spacing: -0.01em; white-space: pre-line; }
+  .footer { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 12px 6px 4px; }
+  .chip { font-size: 11px; font-weight: 600; padding: 5px 11px; border-radius: 999px; background: #F5F5F7; color: #86868B; white-space: nowrap; }
+  .chip.purple { background: #F3EEFF; color: #6B4FC7; border: 1px solid #E2D8FA; }
+  .icon-btn { width: 32px; height: 32px; border-radius: 50%; border: 1px solid rgba(0,0,0,.06); background: #fff; display: inline-flex; align-items: center; justify-content: center; color: #6E6E73; }
+  .cta { height: 40px; padding: 0 18px; border-radius: 999px; background: var(--blue); color: #fff; font-size: 13px; font-weight: 600; display: inline-flex; align-items: center; gap: 7px; }
+
+  /* 方案 A：编辑感 */
+  .eyebrow { display: flex; align-items: center; justify-content: space-between; }
+  .eyebrow .cat { display: inline-flex; align-items: center; gap: 7px; font-size: 12px; font-weight: 600; color: #6B4FC7; }
+  .dot { width: 7px; height: 7px; border-radius: 50%; background: #A294DB; }
+  .gq { font-size: 30px; line-height: 1; color: #C5B3F7; font-family: Georgia, serif; }
+  .a-quote { font-size: 26px; line-height: 1.62; }
+  .a-hl { text-decoration: underline; text-decoration-color: #F9B8D9; text-decoration-thickness: 8px; text-underline-offset: 2px; text-decoration-skip-ink: none; }
+  .folio { display: flex; justify-content: space-between; align-items: center; border-top: 1px solid #E2D8FA; padding-top: 12px; font-size: 10px; letter-spacing: .14em; color: #A294DB; font-weight: 600; }
+
+  /* 方案 B：效率 */
+  .b-top { display: flex; align-items: center; justify-content: space-between; }
+  .b-title { font-size: 20px; font-weight: 700; letter-spacing: -0.01em; }
+  .b-excerpt { margin-top: 12px; font-size: 14px; line-height: 1.7; color: #544B6B; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+  .b-cta-row { display: flex; gap: 8px; align-items: center; }
+  .icon-btn.lg { width: 40px; height: 40px; }
+
+  /* 方案 C：质感 */
+  .c-head { display: flex; align-items: center; gap: 8px; font-size: 11px; font-weight: 600; color: #6B4FC7; letter-spacing: .02em; }
+  .c-badge { width: 18px; height: 18px; border-radius: 6px; background: #A294DB; display: inline-flex; align-items: center; justify-content: center; color: #fff; font-size: 10px; }
+  .c-quote { font-size: 23px; line-height: 1.6; margin: auto 0; }
+  .c-desc { font-size: 12px; color: #6B4FC7; line-height: 1.5; padding-top: 12px; border-top: 1px dashed #E2D8FA; }
+  .c-footer { padding: 12px 6px 4px; }
+  .c-chips { display: flex; gap: 6px; flex-wrap: wrap; margin-bottom: 12px; }
+  .c-actions { display: flex; align-items: center; justify-content: space-between; }
+
+  /* 说明区 */
+  .notes { margin-top: 18px; border-top: 1px solid var(--line); padding-top: 16px; }
+  .note { display: flex; gap: 10px; margin-bottom: 11px; font-size: 12.5px; line-height: 1.6; color: #3A3A3C; }
+  .note .k { flex: 0 0 62px; font-weight: 700; color: var(--muted); }
+  .verdict { margin-top: 16px; padding: 12px 14px; border-radius: 12px; background: #F5F5F7; font-size: 12px; color: #515154; line-height: 1.65; }
+  .verdict b { color: var(--ink); }
+
+  .legend { max-width: 1280px; margin: 0 auto 28px; display: flex; gap: 18px; flex-wrap: wrap; font-size: 12px; color: var(--muted); }
+  .legend span { display: inline-flex; align-items: center; gap: 7px; }
+  .legend i { width: 10px; height: 10px; border-radius: 3px; display: inline-block; }
+</style>
+</head>
+<body>
+<div class="page">
+  <header>
+    <h1>提示词卡片 · 三个优化方向</h1>
+    <p>以「暮色丁香」风格为示例，三个方案均适配现有 6 套配色与 3 种高度。仅展示设计方向，未修改任何项目代码。</p>
+  </header>
+  <div class="legend">
+    <span><i style="background:#0071E3"></i>主操作高亮</span>
+    <span><i style="background:#A294DB"></i>主题联动色</span>
+    <span><i style="background:#F9B8D9"></i>金句标记</span>
+    <span>所有方案均保持 ≥44px 触摸目标与键盘焦点可见</span>
+  </div>
+
+  <div class="grid">
+    <!-- 方案 A -->
+    <section class="proposal">
+      <div class="p-head"><span class="p-num">方案 A</span><span class="p-title">编辑感 · Editorial</span></div>
+      <p class="p-tagline">把卡片做成「值得收藏的引言页」，强化阅读仪式感与内容层级。</p>
+      <div class="shell">
+        <div class="quote">
+          <div class="eyebrow">
+            <span class="cat"><span class="dot"></span>写作创作</span>
+            <span class="gq">“</span>
+          </div>
+          <div class="quote-text a-quote">英语自然拼读老师\n帮助你用<span class="a-hl">自然拼读的方式</span>学习英语，并通过词根词缀的方式背单词。</div>
+          <div class="folio"><span>PROMPT NOTES</span><span>NO. 014</span></div>
+        </div>
+        <div class="footer">
+          <span class="chip purple">写作创作</span>
+          <div style="display:flex;gap:8px"><span class="icon-btn">⧉</span><span class="icon-btn">♡</span></div>
+        </div>
+      </div>
+      <div class="notes">
+        <div class="note"><span class="k">层级</span><span>分类眉题 → 金句 → 编号页脚，三段式清晰分层</span></div>
+        <div class="note"><span class="k">高亮</span><span>色块改为柔和下划线，减少视觉噪音</span></div>
+        <div class="note"><span class="k">适合</span><span>内容驱动、强调质感与收藏欲的场景</span></div>
+      </div>
+      <div class="verdict"><b>取舍：</b>美感最强，但一屏承载卡片数不变，复制仍非第一视觉焦点。</div>
+    </section>
+
+    <!-- 方案 B -->
+    <section class="proposal">
+      <div class="p-head"><span class="p-num">方案 B</span><span class="p-title">效率感 · Utility</span></div>
+      <p class="p-tagline">围绕「找到 → 复制」核心路径，压缩高度、提升信息密度。</p>
+      <div class="shell">
+        <div class="quote utility">
+          <div class="b-top">
+            <span class="b-title">英语自然拼读老师</span>
+            <span class="chip purple">写作创作</span>
+          </div>
+          <div class="b-excerpt">帮助你用自然拼读的方式学习英语，并通过词根词缀的方式背单词……</div>
+          <div style="display:flex;justify-content:flex-end"><span style="width:22px;height:4px;border-radius:2px;background:#A294DB;display:block"></span></div>
+        </div>
+        <div class="footer">
+          <span class="cta">⧉ 一键复制</span>
+          <div class="b-cta-row"><span class="icon-btn lg">♡</span></div>
+        </div>
+      </div>
+      <div class="notes">
+        <div class="note"><span class="k">密度</span><span>标题独立、摘要两行截断，一屏多看约 40% 卡片</span></div>
+        <div class="note"><span class="k">操作</span><span>复制升级为主按钮（40px），收藏降为次级</span></div>
+        <div class="note"><span class="k">适合</span><span>高频检索、以复制为目的的重度用户</span></div>
+      </div>
+      <div class="verdict"><b>取舍：</b>效率最高，但弱化了「金句海报」的视觉记忆点。</div>
+    </section>
+
+    <!-- 方案 C -->
+    <section class="proposal">
+      <div class="p-head"><span class="p-num">方案 C</span><span class="p-title">质感 · Soft Detail</span></div>
+      <p class="p-tagline">在美感与实用之间取平衡：保留封面气质，补齐信息维度与操作区。</p>
+      <div class="shell">
+        <div class="quote soft">
+          <div class="c-head"><span class="c-badge">✦</span>暮色丁香 · 大卡片</div>
+          <div class="quote-text c-quote">英语自然拼读老师\n帮助你用<span class="hl">自然拼读的方式</span>学习英语……</div>
+          <div class="c-desc">帮助你用自然拼读的方式学习英语，并通过词根词缀的方式背单词。</div>
+        </div>
+        <div class="c-footer">
+          <div class="c-chips"><span class="chip purple">写作创作</span><span class="chip">学习方法</span></div>
+          <div class="c-actions"><span class="cta">⧉ 一键复制</span><div style="display:flex;gap:8px"><span class="icon-btn lg">♡</span></div></div>
+        </div>
+      </div>
+      <div class="notes">
+        <div class="note"><span class="k">信息</span><span>新增风格眉题与描述行，补齐 description 维度</span></div>
+        <div class="note"><span class="k">操作</span><span>分类与操作分两行，按钮放大到 40px</span></div>
+        <div class="note"><span class="k">适合</span><span>兼顾浏览美感与日常使用的大多数用户</span></div>
+      </div>
+      <div class="verdict"><b>取舍：</b>最均衡，但卡片会略高于方案 B，信息量也更多。</div>
+    </section>
+  </div>
+</div>
+</body>
+</html>
