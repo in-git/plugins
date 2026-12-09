@@ -3,7 +3,7 @@
 // 浏览器自身会带上该站点的 Cookie / Referer，不受 CORS 限制，也不需要先 fetch。
 // 只有打包 ZIP 才需要抓取字节。
 
-const VERSION = '1.0.65';
+const VERSION = '1.0.71';
 const PANEL_PAGE = 'popup.html';
 const WIDTH = 560;
 const HEIGHT = 620;
@@ -358,6 +358,7 @@ async function handleUploadFiles(msg, sender) {
   if (!total) return { ok: 0, fail: 0, total: 0, error: '没有可上传的图片' };
 
   const parentId = String(msg.parentId || 'root');
+  const sourceUrl = String(msg.sourceUrl || '').trim();
   const tabId = sender && sender.tab ? sender.tab.id : 0;
   const frameId = sender ? (sender.frameId || 0) : 0;
 
@@ -373,6 +374,7 @@ async function handleUploadFiles(msg, sender) {
       if (blob.size > 512 * 1024 * 1024) throw new Error('文件超过 512MB，已跳过');
       const form = new FormData();
       form.append('parentId', parentId);
+      if (sourceUrl) form.append('sourceUrl', sourceUrl);
       form.append('files', blob, nameOf(item, i, blob.type || ''));
       const res = await apiFetch('/api/v1/files/upload', { method: 'POST', headers: API_HEADERS, body: form });
       if (!res.ok) throw new Error((await res.text()) || ('HTTP ' + res.status));

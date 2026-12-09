@@ -1,5 +1,5 @@
 (function () {
-  const VERSION = '1.0.65';
+  const VERSION = '1.0.71';
 
   // 纯逻辑层：扫描、布局、下载、状态管理。
   // DOM 渲染完全交给 React（src/ui.jsx → ui.js）。
@@ -17,15 +17,20 @@
 
   const clamp = (v, lo, hi) => Math.min(hi, Math.max(lo, v));
   const UI = () => globalThis.__IMG_INSPECTOR_UI__;
+  // 插件自身的资源地址（图标等），扫描时一律排除
+  const SELF_URL = (() => {
+    try { return chrome.runtime.getURL(''); } catch (e) { return ''; }
+  })();
 
   // 记录页面内最后一次左键点击的位置，面板从该位置弹出（面板自身的点击不算）
-  const lastClick = { x: 0, y: 0, ready: false };
+  const lastClick = { x: 0, y: 0, ready: false, drag: false };
   document.addEventListener('pointerdown', (e) => {
     if (e.button !== 0) return;
     if (e.target && e.target.id === '__img_inspector_host__') return;
     lastClick.x = e.clientX;
     lastClick.y = e.clientY;
     lastClick.ready = true;
+    lastClick.drag = false;
   }, true);
 
   // ==================== 扫描 ====================
@@ -84,6 +89,7 @@
       if (!u) return;
       const full = abs(u, base);
       if (!full || seen[full]) return;
+      if (SELF_URL && full.indexOf(SELF_URL) === 0) return;
       if (/^data:/i.test(full) && full.length < 100) return;
       seen[full] = 1;
       results.push({ url: full, source: source || 'img', width: width || 0, height: height || 0 });
@@ -95,6 +101,8 @@
       try { all = root.querySelectorAll('*'); } catch (e) { return; }
       for (let i = 0; i < all.length; i++) {
         const el = all[i];
+        // 跳过插件自身面板的宿主及其 Shadow DOM，避免扫到自己的图标
+        if (el.id === '__img_inspector_host__') continue;
         elements.push(el);
         if (el.shadowRoot) walk(el.shadowRoot);
       }
@@ -233,7 +241,7 @@
   // ==================== 布局（瀑布流 + 虚拟渲染） ====================
 
   const GAP = 16;
-  const CARD_MIN = 210;
+  const CARD_MIN = 150;
   const BUFFER = 700;
   const PAD = 10;
 
@@ -587,6 +595,7 @@
       result = await chrome.runtime.sendMessage({
         type: 'UPLOAD_FILES',
         parentId: targetId,
+        sourceUrl: String(location.href || ''),
         items: list.map((img) => ({ url: img.url, width: img.width, height: img.height, name: img.name || '' }))
       });
     } catch (err) {
@@ -893,6 +902,61 @@
     }
   }, true);
 
+  // ==================== 拖拽图片：直接在鼠标右侧打开面板 ====================
+
+  // 页面内拖拽图片（dragstart）或从系统拖入图片文件（dragenter Files）时启动面板。
+  // 锚点取拖拽起点，由 ui.jsx 把面板放在鼠标右侧；右侧放不下会自动翻到左侧。
+  let dragSession = false;
+  let dragTimer = 0;
+
+  function isDraggableImage(e) {
+    const el = firstElement(e) || e.target;
+    if (!el || el.nodeType !== 1) return false;
+    const tag = String(el.tagName || '').toLowerCase();
+    if (tag === 'img' || tag === 'picture' || tag === 'image') return true;
+    if (tag === 'a' && typeof el.querySelector === 'function') return !!el.querySelector('img, picture');
+    return false;
+  }
+
+  function openAtDragPoint(e) {
+    if (dragSession || fromPanel(e)) return;
+    dragSession = true;
+    clearTimeout(dragTimer);
+    // 外部文件拖拽不会触发 dragend，用超时兜底允许下一轮重新定位
+    dragTimer = setTimeout(() => { dragSession = false; }, 2000);
+    const hasPoint = !!(e.clientX || e.clientY);
+    lastClick.x = hasPoint ? e.clientX : lastClick.x;
+    lastClick.y = hasPoint ? e.clientY : lastClick.y;
+    lastClick.ready = true;
+    lastClick.drag = true;
+    // 等 dragstart 处理完再插入面板，避免打断浏览器原生的拖拽
+    setTimeout(() => {
+      if (inFrame) {
+        chrome.runtime.sendMessage({ type: 'FRAME_OPEN_PANEL' }).catch(() => {});
+      } else if (UI() && !UI().isOpen()) {
+        UI().open();
+      }
+    }, 0);
+  }
+
+  document.addEventListener('dragstart', (e) => {
+    if (!isDraggableImage(e)) return;
+    openAtDragPoint(e);
+  }, true);
+
+  document.addEventListener('dragenter', (e) => {
+    const dt = e.dataTransfer;
+    if (!dt || Array.from(dt.types || []).indexOf('Files') < 0) return;
+    openAtDragPoint(e);
+  }, true);
+
+  ['dragend', 'drop'].forEach((name) => {
+    document.addEventListener(name, () => {
+      dragSession = false;
+      clearTimeout(dragTimer);
+    }, true);
+  });
+
   // ==================== 注册 ====================
 
   const handler = function (msg, sender, sendResponse) {
@@ -944,7 +1008,7 @@
   window.__IMG_INSPECTOR_CONTROLLER__ = {
     getSnapshot: () => snapshot,
     subscribe: (fn) => { listeners.add(fn); return () => listeners.delete(fn); },
-    getPoint: () => ({ x: lastClick.x, y: lastClick.y, ready: lastClick.ready }),
+    getPoint: () => ({ x: lastClick.x, y: lastClick.y, ready: lastClick.ready, drag: lastClick.drag }),
     actions
   };
 

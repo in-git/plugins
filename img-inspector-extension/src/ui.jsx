@@ -633,18 +633,33 @@ function Panel({ onCrop, cropOpen, onSend, dialogOpen }) {
   const [dragging, setDragging] = useState(false);
   const dragDepth = useRef(0);
   const toastTimer = useRef(null);
-  // 面板初始位置：页面最后一次点击处，靠边时收进视口；尺寸与旧样式一致
+  // 面板初始位置：贴近鼠标右侧弹出；右侧空间不足时翻到左侧，上下贴边收进视口
   const [initialBox] = useState(() => {
-    const width = Math.max(320, Math.min(400, window.innerWidth - 24));
+    const width = Math.max(320, Math.min(520, window.innerWidth - 24));
     const height = Math.max(360, Math.min(700, window.innerHeight - 24));
+    const margin = 12;
+    const gap = 14;
     const a = state.anchor;
-    const x = a && a.ready ? a.x : (window.innerWidth - width) / 2;
-    const y = a && a.ready ? a.y : (window.innerHeight - height) / 2;
+    let x;
+    let y;
+    // 拖拽唤出：面板放在鼠标右下 100/50px；普通唤出仍贴近鼠标右侧
+    if (a && a.ready && a.drag) {
+      x = a.x + 100;
+      y = a.y + 50;
+      if (x + width > window.innerWidth - margin) x = a.x - width - 100;
+    } else if (a && a.ready) {
+      x = a.x + gap;
+      if (x + width > window.innerWidth - margin) x = a.x - width - gap;
+      y = a.y - 32;
+    } else {
+      x = (window.innerWidth - width) / 2;
+      y = (window.innerHeight - height) / 2;
+    }
     return {
       width,
       height,
-      x: Math.max(12, Math.min(x, window.innerWidth - width - 12)),
-      y: Math.max(12, Math.min(y, window.innerHeight - height - 12))
+      x: Math.max(margin, Math.min(x, window.innerWidth - width - margin)),
+      y: Math.max(margin, Math.min(y, window.innerHeight - height - margin))
     };
   });
   const notify = (msg) => {
