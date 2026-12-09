@@ -62,7 +62,13 @@ export function configureApiBase(): void {
       if (token && !headers.has('Authorization')) {
         headers.set('Authorization', `Bearer ${token}`);
       }
-      return nativeFetch(buildApiUrl(base, input), {
+      // 发布网关会用自己的 Authorization 头覆盖浏览器的 Bearer token，
+      // 因此把 token 同时放进 query 参数（网关原样透传，服务端已支持从 query 读取）。
+      let url = buildApiUrl(base, input);
+      if (token && !url.includes('token=')) {
+        url += `${url.includes('?') ? '&' : '?'}token=${encodeURIComponent(token)}`;
+      }
+      return nativeFetch(url, {
         ...init,
         headers: token ? headers : init?.headers,
       });
