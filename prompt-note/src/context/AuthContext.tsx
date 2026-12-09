@@ -56,12 +56,25 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       return;
     }
     try {
-      const data = await parseJson<{ user: AuthUser }>(
-        await fetch('/api/auth/me', { headers: { Authorization: `Bearer ${token}` } })
-      );
-      setUser(data.user);
+      const controller = new AbortController();
+      const timer = setTimeout(() => controller.abort(), 8000);
+      try {
+        const data = await parseJson<{ user: AuthUser }>(
+          await fetch('/api/auth/me', {
+            headers: { Authorization: `Bearer ${token}` },
+            signal: controller.signal,
+          })
+        );
+        setUser(data.user);
+      } finally {
+        clearTimeout(timer);
+      }
     } catch {
-      await clearAuthToken();
+      try {
+        await clearAuthToken();
+      } catch {
+        // 存储不可用时忽略，仍继续以游客态渲染
+      }
       setUser(null);
     } finally {
       setReady(true);
@@ -70,11 +83,16 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
   useEffect(() => {
     let cancelled = false;
+    // 最终兜底：即使扩展 storage / 网络出现罕见挂起，也必须让页面脱离加载态
+    const fallback = setTimeout(() => {
+      if (!cancelled) setReady(true);
+    }, 4000);
     void readAuthToken().then((token) => {
       if (!cancelled) void validate(token);
     });
     return () => {
       cancelled = true;
+      clearTimeout(fallback);
     };
   }, [validate]);
 

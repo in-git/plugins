@@ -1,3 +1,4 @@
+import 'dotenv/config';
 import express from 'express';
 import path from 'path';
 import fs from 'fs';
@@ -164,7 +165,22 @@ if (categoryCount.count === 0) {
   console.log(`[seed] 已写入 ${DEFAULT_CATEGORIES.length} 个默认分类`);
 }
 
-// 把卡片中某个分类名换成新名字（去重），供分类改名/删除时同步卡片数据
+// 规范化卡片分类：去除空白与重复；存在真实分类时剔除「未分类」，无任何真实分类时保留一个「未分类」
+function normalizeCardCategories(input: unknown): string[] {
+  const raw = Array.isArray(input) ? input : [];
+  const cleaned = Array.from(
+    new Set(
+      raw
+        .filter((item): item is string => typeof item === 'string')
+        .map((item) => item.trim())
+        .filter(Boolean)
+    )
+  );
+  const real = cleaned.filter((name) => name !== UNCATEGORIZED);
+  return real.length > 0 ? real : [UNCATEGORIZED];
+}
+
+// 把卡片中某个分类名换成新名字（去重并规范化），供分类改名时同步卡片数据
 function replaceCategoryInCards(oldName: string, newName: string): number {
   const rows = db.prepare('SELECT id, categories FROM prompts').all() as {
     id: string;
@@ -175,7 +191,25 @@ function replaceCategoryInCards(oldName: string, newName: string): number {
   for (const row of rows) {
     const cats = JSON.parse(row.categories) as string[];
     if (!cats.includes(oldName)) continue;
-    const next = Array.from(new Set(cats.map((c) => (c === oldName ? newName : c))));
+    const next = normalizeCardCategories(cats.map((c) => (c === oldName ? newName : c)));
+    update.run(JSON.stringify(next), row.id);
+    affected += 1;
+  }
+  return affected;
+}
+
+// 从卡片中移除某个分类：只有移除后没有任何分类时才保留「未分类」
+function removeCategoryFromCards(oldName: string): number {
+  const rows = db.prepare('SELECT id, categories FROM prompts').all() as {
+    id: string;
+    categories: string;
+  }[];
+  const update = db.prepare('UPDATE prompts SET categories = ? WHERE id = ?');
+  let affected = 0;
+  for (const row of rows) {
+    const cats = JSON.parse(row.categories) as string[];
+    if (!cats.includes(oldName)) continue;
+    const next = normalizeCardCategories(cats.filter((c) => c !== oldName));
     update.run(JSON.stringify(next), row.id);
     affected += 1;
   }
@@ -245,7 +279,7 @@ function rowToCard(row: PromptRow, favoriteIds: Set<string>): PromptCard & { isF
     coverQuote: row.cover_quote,
     highlightText: row.highlight_text ?? undefined,
     promptContent: row.prompt_content,
-    categories: JSON.parse(row.categories),
+    categories: normalizeCardCategories(JSON.parse(row.categories)),
     styleId: row.style_id as PromptCard['styleId'],
     heightPreset: row.height_preset as PromptCard['heightPreset'],
     createdAt: row.created_at,
@@ -625,7 +659,7 @@ app.put('/api/categories/:id', requireAdmin, (req, res) => {
   res.json({ ...row, name, usageCount: affected });
 });
 
-// 删除分类：卡片上的该标签替换为「未分类」
+// 删除分类：从卡片移除该标签，仅当卡片不再有任何分类时才保留「未分类」
 app.delete('/api/categories/:id', requireAdmin, (req, res) => {
   const row = db.prepare('SELECT * FROM categories WHERE id = ?').get(req.params.id) as
     | CategoryRow
@@ -635,7 +669,7 @@ app.delete('/api/categories/:id', requireAdmin, (req, res) => {
     return;
   }
   db.prepare('DELETE FROM categories WHERE id = ?').run(row.id);
-  const affected = replaceCategoryInCards(row.name, UNCATEGORIZED);
+  const affected = removeCategoryFromCards(row.name);
   res.json({ ok: true, affectedCards: affected });
 });
 
@@ -721,7 +755,7 @@ app.post('/api/prompts', requireAdmin, (req, res) => {
     body.coverQuote.trim(),
     body.highlightText?.trim() || null,
     body.promptContent.trim(),
-    JSON.stringify(body.categories ?? []),
+    JSON.stringify(normalizeCardCategories(body.categories)),
     body.styleId ?? 'lemon-note',
     body.heightPreset ?? 'standard',
     createdAt,
@@ -762,7 +796,7 @@ app.post('/api/user/prompts', requireUser, (req, res) => {
     body.coverQuote.trim(),
     body.highlightText?.trim() || null,
     body.promptContent.trim(),
-    JSON.stringify(body.categories ?? []),
+    JSON.stringify(normalizeCardCategories(body.categories)),
     body.styleId ?? 'lemon-note',
     body.heightPreset ?? 'standard',
     createdAt,
@@ -812,7 +846,7 @@ app.put('/api/user/prompts/:id', requireUser, (req, res) => {
     body.coverQuote.trim(),
     body.highlightText?.trim() || null,
     body.promptContent.trim(),
-    JSON.stringify(body.categories ?? []),
+    JSON.stringify(normalizeCardCategories(body.categories)),
     body.styleId ?? 'lemon-note',
     body.heightPreset ?? 'standard',
     body.styleConfig ? JSON.stringify(body.styleConfig) : null,
@@ -880,7 +914,7 @@ app.put('/api/prompts/:id', requireAdmin, (req, res) => {
     body.coverQuote.trim(),
     body.highlightText?.trim() || null,
     body.promptContent.trim(),
-    JSON.stringify(body.categories ?? []),
+    JSON.stringify(normalizeCardCategories(body.categories)),
     body.styleId ?? 'lemon-note',
     body.heightPreset ?? 'standard',
     body.styleConfig ? JSON.stringify(body.styleConfig) : null,
@@ -963,7 +997,7 @@ app.post('/api/prompts/bulk', requireAdmin, (req, res) => {
         action === 'addCategories'
           ? Array.from(new Set([...cats, ...target]))
           : cats.filter((c) => !target.includes(c));
-      update.run(JSON.stringify(next), now, id);
+      update.run(JSON.stringify(normalizeCardCategories(next)), now, id);
       affected += 1;
     }
     res.json({ ok: true, affected });
@@ -1063,9 +1097,7 @@ function normalizeBackupCard(value: unknown, index: number): PromptCard {
     highlightText:
       typeof c.highlightText === 'string' ? c.highlightText.trim() || undefined : undefined,
     promptContent,
-    categories: Array.isArray(c.categories)
-      ? c.categories.filter((v): v is string => typeof v === 'string')
-      : [],
+    categories: normalizeCardCategories(c.categories),
     styleId: (typeof c.styleId === 'string' ? c.styleId : 'lemon-note') as PromptCard['styleId'],
     heightPreset: (validHeights.includes(String(c.heightPreset))
       ? String(c.heightPreset)

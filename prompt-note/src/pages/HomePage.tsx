@@ -7,6 +7,7 @@ import { useCategories } from '../context/CategoryContext';
 import { usePromptStore } from '../context/PromptContext';
 import { useCopyToClipboard } from '../hooks/useCopyToClipboard';
 import { PromptCard, PromptCategory } from '../types/prompt';
+import { useIncrementalPagination } from '../hooks/useIncrementalPagination';
 import { collectFilterCategories } from '../utils/categories';
 
 export function HomePage() {
@@ -46,6 +47,9 @@ export function HomePage() {
     });
   }, [discoverPrompts, selectedCategory, searchQuery]);
 
+  const { visibleItems, hasMore, sentinelRef, visibleCount, total } =
+    useIncrementalPagination(filteredPrompts, `${selectedCategory ?? ''}|${searchQuery}`);
+
   const handleQuickCopy = (prompt: PromptCard, e: React.MouseEvent) => {
     e.stopPropagation();
     copyText(prompt.promptContent, prompt.id);
@@ -84,15 +88,23 @@ export function HomePage() {
 
       {/* Xiaohongshu-style Masonry Waterfall Feed */}
       {filteredPrompts.length > 0 ? (
-        <MasonryGrid
-          items={filteredPrompts}
-          columnsOverride={columnCount}
-          isFavorite={isFavorite}
-          copiedId={copiedId}
-          onSelect={setActivePrompt}
-          onCopy={handleQuickCopy}
-          onToggleFavorite={handleQuickFavorite}
-        />
+        <>
+          <MasonryGrid
+            items={visibleItems}
+            columnsOverride={columnCount}
+            isFavorite={isFavorite}
+            copiedId={copiedId}
+            onSelect={setActivePrompt}
+            onCopy={handleQuickCopy}
+            onToggleFavorite={handleQuickFavorite}
+          />
+          <div ref={sentinelRef} className="mt-8 flex flex-col items-center gap-2 py-4">
+            <span className="text-[12px] text-[#86868B] tabular-nums">
+              已显示 {visibleCount} / {total} 张卡片
+            </span>
+            {hasMore && <span className="text-[12px] text-[#AEAEB2]">继续向下滚动加载更多</span>}
+          </div>
+        </>
       ) : (
         <div className="rounded-[24px] bg-white border border-black/[0.05] py-20 px-6 text-center shadow-[0_2px_12px_rgba(0,0,0,0.03)]">
           <p className="text-[16px] font-semibold text-[#1D1D1F]">没有找到匹配的提示词卡片</p>

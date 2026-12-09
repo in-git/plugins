@@ -121,7 +121,7 @@ export function CategoryTagBar({
       });
       const data = (await res.json().catch(() => null)) as { error?: string } | null;
       if (!res.ok) throw new Error(data?.error || '删除失败');
-      toast.success('标签已删除，相关卡片已改为「未分类」');
+      toast.success('标签已删除，相关卡片分类已更新');
       if (activeCategory === cat.name) onSelect(null);
       setConfirmId(null);
       onChanged();
@@ -192,7 +192,7 @@ export function CategoryTagBar({
               {confirmId === tag.key && tag.category && (
                 <div className="absolute left-1/2 top-full z-30 mt-2 w-[280px] -translate-x-1/2 rounded-xl border border-black/[0.08] bg-white p-3 shadow-[0_6px_24px_rgba(0,0,0,0.16)]">
                   <p className="text-[12px] leading-[1.6] text-[#1D1D1F]">
-                    删除标签会将使用该标签的提示词卡片将变为「未分类」，是否确认删除？
+                    删除后，仅使用该标签且没有其他分类的卡片会变为「未分类」，其余卡片只移除该标签。是否确认删除？
                   </p>
                   <div className="mt-2.5 flex justify-end gap-2">
                     <button

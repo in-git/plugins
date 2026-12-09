@@ -112,7 +112,7 @@ export function CategoryManager({ token, onClose, onChanged }: CategoryManagerPr
       });
       const data = (await res.json().catch(() => null)) as { error?: string } | null;
       if (!res.ok) throw new Error(data?.error || '删除失败');
-      toast.success('分类已删除，相关卡片标签已改为「未分类」');
+      toast.success('分类已删除，相关卡片分类已更新');
       setDeleteTarget(null);
       load();
       onChanged?.();
@@ -312,7 +312,7 @@ export function CategoryManager({ token, onClose, onChanged }: CategoryManagerPr
             <p className="mt-2 text-[13px] text-[#6E6E73] leading-[1.6]">
               即将删除「{deleteTarget.name}」。
               {deleteTarget.usageCount > 0
-                ? `当前有 ${deleteTarget.usageCount} 张卡片使用该分类，删除后这些卡片的标签会显示为「未分类」。`
+                ? `当前有 ${deleteTarget.usageCount} 张卡片使用该分类，删除后仅使用该分类的卡片会变为「未分类」，其余卡片只移除该标签。`
                 : '当前没有卡片使用该分类。'}
             </p>
             <div className="flex justify-end gap-3 mt-5">

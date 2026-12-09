@@ -11,6 +11,7 @@ import { useCategories } from '../context/CategoryContext';
 import { usePromptStore } from '../context/PromptContext';
 import { useCopyToClipboard } from '../hooks/useCopyToClipboard';
 import { CreatePromptPayload, PromptCard, PromptCategory } from '../types/prompt';
+import { useIncrementalPagination } from '../hooks/useIncrementalPagination';
 import { collectFilterCategories, countCategories } from '../utils/categories';
 
 type TabKey = 'all' | 'favorites' | 'created';
@@ -104,6 +105,11 @@ export function MyPromptsPage() {
       );
     });
   }, [sourcePrompts, selectedCategory, searchQuery]);
+
+  const { visibleItems, hasMore, sentinelRef, visibleCount, total } = useIncrementalPagination(
+    filteredPrompts,
+    `${activeTab}|${selectedCategory ?? ''}|${searchQuery}`
+  );
 
   const handleQuickCopy = (prompt: PromptCard, e: React.MouseEvent) => {
     e.stopPropagation();
@@ -243,15 +249,23 @@ export function MyPromptsPage() {
           )}
         </div>
       ) : filteredPrompts.length > 0 ? (
-        <MasonryGrid
-          items={filteredPrompts}
-          columnsOverride={columnCount}
-          isFavorite={isFavorite}
-          copiedId={copiedId}
-          onSelect={setActivePrompt}
-          onCopy={handleQuickCopy}
-          onToggleFavorite={handleQuickFavorite}
-        />
+        <>
+          <MasonryGrid
+            items={visibleItems}
+            columnsOverride={columnCount}
+            isFavorite={isFavorite}
+            copiedId={copiedId}
+            onSelect={setActivePrompt}
+            onCopy={handleQuickCopy}
+            onToggleFavorite={handleQuickFavorite}
+          />
+          <div ref={sentinelRef} className="mt-8 flex flex-col items-center gap-2 py-4">
+            <span className="text-[12px] text-[#86868B] tabular-nums">
+              已显示 {visibleCount} / {total} 张卡片
+            </span>
+            {hasMore && <span className="text-[12px] text-[#AEAEB2]">继续向下滚动加载更多</span>}
+          </div>
+        </>
       ) : (
         <div className="rounded-[24px] bg-white border border-black/[0.05] py-16 px-6 text-center shadow-[0_2px_12px_rgba(0,0,0,0.03)]">
           <p className="text-[15px] font-semibold text-[#1D1D1F]">当前筛选下暂无卡片</p>
