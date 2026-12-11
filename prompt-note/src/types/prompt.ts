@@ -11,6 +11,14 @@ export type CardHeightPreset = 'compact' | 'standard' | 'tall';
 /** 分类名称；内置 6 项见 PROMPT_CATEGORIES，后台可新增任意名称 */
 export type PromptCategory = string;
 
+/** 用户自定义分类，仅创建者可见 */
+export interface UserCategoryItem {
+  id: string;
+  name: string;
+  sortOrder: number;
+  usageCount: number;
+}
+
 export interface CardStyleConfig {
   id: string;
   name: string;
@@ -45,6 +53,10 @@ export interface PromptCard {
   styleConfig?: CardStyleConfig;
   /** {{变量名}} 的默认值，详情页填空时预填 */
   variableDefaults?: Record<string, string>;
+  /** 封面底图：前端压缩后的 WebP data URL（base64） */
+  coverImage?: string;
+  /** 封面明暗：light 用深字，dark 用浅字；旧卡片缺省时渲染端取样 */
+  coverTone?: 'light' | 'dark';
 }
 
 export interface CreatePromptPayload {
@@ -58,5 +70,9 @@ export interface CreatePromptPayload {
   heightPreset: CardHeightPreset;
   styleConfig?: CardStyleConfig;
   variableDefaults?: Record<string, string>;
+  /** 图片模式下的封面底图（WebP data URL） */
+  coverImage?: string;
+  /** 图片明暗，自动决定标题文字颜色 */
+  coverTone?: 'light' | 'dark';
   isVisible?: boolean;
 }

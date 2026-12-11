@@ -1,0 +1,325 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>开屏过渡页 · 三套可视化方案</title>
+<style>
+  :root {
+    --page: #F5F5F7;
+    --ink: #1D1D1F;
+    --muted: #6E6E73;
+    --faint: #86868B;
+    --line: #E5E5EA;
+    --blue: #0071E3;
+    --mint: #0D9488;
+    --mint-soft: #14B8A6;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    font-family: -apple-system, BlinkMacSystemFont, "Inter", "Noto Sans SC", "PingFang SC", "Microsoft YaHei", sans-serif;
+    background: var(--page); color: var(--ink);
+    padding: 44px 28px 96px; -webkit-font-smoothing: antialiased;
+  }
+  .page { max-width: 1420px; margin: 0 auto; }
+
+  header { margin-bottom: 26px; }
+  header .kicker {
+    display: inline-flex; align-items: center; gap: 8px; font-size: 11px; font-weight: 700;
+    letter-spacing: .14em; color: var(--blue); text-transform: uppercase; margin-bottom: 12px;
+  }
+  header .kicker::before { content: ''; width: 18px; height: 2px; background: var(--blue); border-radius: 2px; }
+  h1 { font-size: 34px; line-height: 1.25; font-weight: 700; letter-spacing: -.025em; }
+  header p { margin-top: 10px; font-size: 14px; line-height: 1.75; color: var(--muted); max-width: 900px; }
+  header .hint { margin-top: 8px; font-size: 12px; color: var(--faint); }
+
+  .options { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 20px; }
+  .option {
+    background: #fff; border: 1px solid var(--line); border-radius: 22px; padding: 20px;
+    box-shadow: 0 2px 12px rgba(0,0,0,.03); display: flex; flex-direction: column; gap: 14px;
+  }
+  .option-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; }
+  .badge {
+    display: inline-flex; align-items: center; gap: 6px; font-size: 11px; font-weight: 700;
+    color: var(--blue); background: #E8F3FF; border-radius: 999px; padding: 5px 10px; white-space: nowrap;
+  }
+  .badge.mint { color: #0F766E; background: #E6F6F3; }
+  .badge.violet { color: #6D28D9; background: #F1EAFE; }
+  .replay {
+    display: inline-flex; align-items: center; gap: 5px; border: 1px solid var(--line);
+    background: #fff; color: var(--muted); border-radius: 999px; padding: 5px 10px;
+    font-size: 11px; font-weight: 600; cursor: pointer; transition: color .18s, border-color .18s, background .18s;
+  }
+  .replay:hover { color: var(--ink); border-color: #C7C7CC; background: #FAFAFC; }
+  .replay:focus-visible { outline: 3px solid rgba(0,113,227,.3); outline-offset: 2px; }
+  .replay svg { width: 12px; height: 12px; }
+  .option h2 { font-size: 19px; line-height: 1.4; letter-spacing: -.015em; }
+  .option .desc { font-size: 13px; line-height: 1.7; color: var(--muted); min-height: 88px; }
+  .meta {
+    display: flex; flex-wrap: wrap; gap: 6px; border-top: 1px solid var(--line); padding-top: 12px;
+  }
+  .meta span {
+    font-size: 11px; line-height: 1.5; color: var(--faint); background: #F5F5F7;
+    border-radius: 999px; padding: 4px 9px;
+  }
+
+  /* ---------- 舞台通用 ---------- */
+  .stage {
+    position: relative; aspect-ratio: 16 / 10; min-height: 244px; border-radius: 16px;
+    overflow: hidden; background: #050506; color: #fff; isolation: isolate;
+  }
+  .stage::after {
+    content: ''; position: absolute; inset: 0; z-index: 9; pointer-events: none;
+    box-shadow: inset 0 0 0 1px rgba(255,255,255,.06); border-radius: 16px;
+  }
+  .stage svg { display: block; }
+  .stage .anim { opacity: 0; }
+  .stage.play .anim { animation: rise .52s cubic-bezier(.2,.8,.2,1) both; }
+  .stage.play .d1 { animation-delay: .06s; }
+  .stage.play .d2 { animation-delay: .14s; }
+  .stage.play .d3 { animation-delay: .22s; }
+  .stage.play .d4 { animation-delay: .30s; }
+  .stage.play .d5 { animation-delay: .38s; }
+  .stage.play .d6 { animation-delay: .46s; }
+  @keyframes rise { from { opacity: 0; transform: translateY(12px); } to { opacity: 1; transform: none; } }
+
+  /* ---------- A 发布会场景卡 ---------- */
+  .stage-a { background: radial-gradient(120% 80% at 50% 0%, #141416 0%, #050506 62%); }
+  .a-top {
+    position: absolute; top: 16px; left: 0; right: 0; text-align: center;
+    font-size: 11px; font-weight: 600; letter-spacing: .08em; color: rgba(255,255,255,.9);
+  }
+  .a-cards { position: absolute; top: 38px; left: 0; right: 0; display: flex; justify-content: center; gap: 6px; }
+  .a-card {
+    position: relative; width: 58px; height: 78px; border-radius: 8px; overflow: hidden;
+    border: 1px solid rgba(255,255,255,.12);
+  }
+  .a-card:nth-child(1) { background: linear-gradient(160deg,#8ED8C8,#2D6A5E); }
+  .a-card:nth-child(2) { background: linear-gradient(160deg,#E8B27A,#8A4B2A); }
+  .a-card:nth-child(3) { background: linear-gradient(160deg,#7FA8D8,#24466E); }
+  .a-card:nth-child(4) { background: linear-gradient(160deg,#D79BC4,#6B2E58); }
+  .a-card:nth-child(5) { background: linear-gradient(160deg,#9B8CE0,#3B2E75); }
+  .a-card .figure { position: absolute; inset: 0; width: 100%; height: 100%; }
+  .a-card .shade {
+    position: absolute; inset: auto 0 0; height: 42%;
+    background: linear-gradient(to top, rgba(0,0,0,.7), rgba(0,0,0,0));
+  }
+  .a-card .label {
+    position: absolute; left: 5px; right: 5px; bottom: 7px; z-index: 2; text-align: center;
+    font-size: 6.5px; font-weight: 600; line-height: 1.4; color: #fff;
+  }
+  .a-card .label small { display: block; margin-top: 2px; font-size: 5px; color: rgba(255,255,255,.7); }
+  .a-foot {
+    position: absolute; left: 0; right: 0; bottom: 14px; text-align: center;
+  }
+  .a-brand {
+    display: inline-flex; align-items: center; gap: 5px; font-size: 8px;
+    letter-spacing: .12em; color: rgba(255,255,255,.68);
+  }
+  .a-brand svg { width: 11px; height: 11px; }
+  .a-title { margin-top: 7px; font-size: 17px; font-weight: 700; line-height: 1.35; letter-spacing: -.02em; }
+  .a-sub { margin-top: 4px; font-size: 8px; color: rgba(255,255,255,.55); }
+  .a-cta {
+    display: inline-flex; align-items: center; gap: 8px; margin-top: 10px;
+    padding: 6px 14px; border-radius: 999px; font-size: 8px; font-weight: 600;
+    background: rgba(255,255,255,.1); border: 1px solid rgba(255,255,255,.2);
+  }
+  .a-cta i { width: 4px; height: 4px; border-radius: 50%; background: #B8F245; }
+
+  /* ---------- B 极简品牌进度 ---------- */
+  .stage-b { background: #050506; }
+  .b-glow {
+    position: absolute; width: 260px; height: 260px; left: 50%; top: 42%;
+    transform: translate(-50%,-50%); border-radius: 50%;
+    background: radial-gradient(circle, rgba(94,82,208,.34), rgba(94,82,208,0) 68%);
+  }
+  .b-skip {
+    position: absolute; top: 14px; right: 14px; z-index: 3; font-size: 8px;
+    color: rgba(255,255,255,.48); border: 1px solid rgba(255,255,255,.16);
+    border-radius: 999px; padding: 4px 9px;
+  }
+  .b-center {
+    position: absolute; inset: 0; display: flex; flex-direction: column;
+    align-items: center; justify-content: center; gap: 0; text-align: center;
+  }
+  .b-mark { width: 56px; height: 56px; margin-bottom: 14px; }
+  .b-name { font-size: 16px; font-weight: 700; letter-spacing: .04em; }
+  .b-en { margin-top: 5px; font-size: 7px; letter-spacing: .28em; color: rgba(255,255,255,.42); }
+  .b-slogan { margin-top: 14px; font-size: 11px; color: rgba(255,255,255,.72); }
+  .b-bar-wrap {
+    position: absolute; left: 50%; bottom: 28px; transform: translateX(-50%);
+    width: 168px; height: 2px; background: rgba(255,255,255,.14); border-radius: 2px; overflow: hidden;
+  }
+  .b-bar { width: 100%; height: 100%; background: #fff; transform-origin: left; }
+  .stage-b.play .b-bar { animation: fill 2.2s cubic-bezier(.3,.7,.3,1) both; }
+  @keyframes fill { from { transform: scaleX(0); } to { transform: scaleX(1); } }
+  .b-hint {
+    position: absolute; bottom: 14px; left: 0; right: 0; text-align: center;
+    font-size: 7px; letter-spacing: .1em; color: rgba(255,255,255,.35);
+  }
+
+  /* ---------- C 卡片画廊 ---------- */
+  .stage-c { background: #08080A; }
+  .c-kicker {
+    position: absolute; top: 20px; left: 22px; font-size: 7px; letter-spacing: .24em;
+    color: #B8F245; font-weight: 700;
+  }
+  .c-title {
+    position: absolute; top: 34px; left: 22px; width: 140px; font-size: 19px;
+    font-weight: 700; line-height: 1.35; letter-spacing: -.02em;
+  }
+  .c-desc {
+    position: absolute; top: 91px; left: 22px; width: 132px; font-size: 8px;
+    line-height: 1.7; color: rgba(255,255,255,.52);
+  }
+  .c-stack { position: absolute; right: -10px; top: 26px; width: 230px; height: 190px; }
+  .c-card {
+    position: absolute; width: 122px; height: 158px; border-radius: 12px; overflow: hidden;
+    border: 1px solid rgba(255,255,255,.14); background: #16161A;
+    box-shadow: 0 18px 34px rgba(0,0,0,.5);
+  }
+  .c-card.one { right: 112px; top: 16px; transform: rotate(-12deg); opacity: .55; }
+  .c-card.two { right: 54px; top: 6px; transform: rotate(-5deg); opacity: .8; }
+  .c-card.three { right: 10px; top: 14px; transform: rotate(4deg); }
+  .c-cover { height: 88px; }
+  .c-card.one .c-cover { background: linear-gradient(150deg,#F0B27A,#8E4A2F); }
+  .c-card.two .c-cover { background: linear-gradient(150deg,#7FA8D8,#24466E); }
+  .c-card.three .c-cover { background: linear-gradient(150deg,#B7A3F0,#3D2E76); }
+  .c-body { padding: 9px 10px; }
+  .c-line { height: 4px; border-radius: 3px; background: rgba(255,255,255,.18); margin-bottom: 5px; }
+  .c-line.short { width: 62%; }
+  .c-tag {
+    display: inline-block; margin-top: 3px; padding: 2px 6px; border-radius: 999px;
+    background: rgba(184,242,69,.14); color: #B8F245; font-size: 5.5px;
+  }
+  .stage-c.play .c-card.one { animation: slideC1 .6s cubic-bezier(.2,.8,.2,1) both; }
+  .stage-c.play .c-card.two { animation: slideC2 .6s .08s cubic-bezier(.2,.8,.2,1) both; }
+  .stage-c.play .c-card.three { animation: slideC3 .6s .16s cubic-bezier(.2,.8,.2,1) both; }
+  @keyframes slideC1 { from { opacity:0; transform: translate(34px,20px) rotate(-18deg); } to { opacity:.55; transform: rotate(-12deg); } }
+  @keyframes slideC2 { from { opacity:0; transform: translate(26px,16px) rotate(-10deg); } to { opacity:.8; transform: rotate(-5deg); } }
+  @keyframes slideC3 { from { opacity:0; transform: translate(20px,14px) rotate(-2deg); } to { opacity:1; transform: rotate(4deg); } }
+  .c-actions {
+    position: absolute; left: 22px; bottom: 18px; display: flex; gap: 6px;
+  }
+  .c-btn {
+    font-size: 7.5px; font-weight: 600; padding: 6px 10px; border-radius: 999px;
+    border: 1px solid rgba(255,255,255,.16); color: rgba(255,255,255,.7);
+  }
+  .c-btn.primary { background: #F5F5F7; color: #1D1D1F; border-color: #F5F5F7; }
+
+  .replay-note {
+    margin-top: 14px; font-size: 12px; line-height: 1.7; color: var(--faint);
+    border-top: 1px solid var(--line); padding-top: 12px;
+  }
+  @media (max-width: 1100px) {
+    .options { grid-template-columns: 1fr; }
+    .option .desc { min-height: 0; }
+    .stage { max-width: 640px; }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .stage.play .anim, .stage.play .c-card, .stage-b.play .b-bar { animation: none !important; opacity: 1 !important; transform: none !important; }
+    .stage.play .c-card.one { opacity: .55 !important; transform: rotate(-12deg) !important; }
+    .stage.play .c-card.two { opacity: .8 !important; transform: rotate(-5deg) !important; }
+    .stage.play .c-card.three { opacity: 1 !important; transform: rotate(4deg) !important; }
+  }
+</style>
+</head>
+<body>
+<div class="page">
+  <header>
+    <div class="kicker">Opening Transition · 三套可视化方案</div>
+    <h1>开屏过渡页</h1>
+    <p>用于承接「打开 / 跳转」过程：先呈现品牌与核心价值，再自然进入主界面。三套方案都保持深色舞台、居中或左文右图的发布会式构图，建议时长 1.8–2.6 秒，并提供「跳过」。</p>
+  </header>
+
+  <div class="options">
+    <!-- A -->
+    <article class="option">
+      <span class="badge">方案 A · 发布会式</span>
+      <h2>场景卡阵列 + 品牌宣言</h2>
+      <p class="desc">最接近参考图：五个场景卡先依次浮入，再落到品牌字标与主张上。信息量最完整，适合第一次打开或外部链接进入。</p>
+      <div class="stage stage-a play" role="img" aria-label="方案A预览：黑底场景卡与品牌宣言">
+        <div class="a-top anim d1">全能易用 · 服务各类创作场景</div>
+        <div class="a-cards">
+          <div class="a-card anim d1"><svg class="figure" viewBox="0 0 60 80" aria-hidden="true"><circle cx="30" cy="28" r="13" fill="rgba(255,255,255,.78)"/><path d="M7 80c2-18 10-27 23-27s21 9 23 27z" fill="rgba(255,255,255,.5)"/></svg><div class="shade"></div><div class="label">写作创作<small>文案灵感</small></div></div>
+          <div class="a-card anim d2"><svg class="figure" viewBox="0 0 60 80" aria-hidden="true"><circle cx="30" cy="28" r="13" fill="rgba(255,255,255,.78)"/><path d="M7 80c2-18 10-27 23-27s21 9 23 27z" fill="rgba(255,255,255,.5)"/></svg><div class="shade"></div><div class="label">编程开发<small>代码助手</small></div></div>
+          <div class="a-card anim d3"><svg class="figure" viewBox="0 0 60 80" aria-hidden="true"><circle cx="30" cy="28" r="13" fill="rgba(255,255,255,.78)"/><path d="M7 80c2-18 10-27 23-27s21 9 23 27z" fill="rgba(255,255,255,.5)"/></svg><div class="shade"></div><div class="label">效率办公<small>汇报提纲</small></div></div>
+          <div class="a-card anim d4"><svg class="figure" viewBox="0 0 60 80" aria-hidden="true"><circle cx="30" cy="28" r="13" fill="rgba(255,255,255,.78)"/><path d="M7 80c2-18 10-27 23-27s21 9 23 27z" fill="rgba(255,255,255,.5)"/></svg><div class="shade"></div><div class="label">产品设计<small>需求推演</small></div></div>
+          <div class="a-card anim d5"><svg class="figure" viewBox="0 0 60 80" aria-hidden="true"><circle cx="30" cy="28" r="13" fill="rgba(255,255,255,.78)"/><path d="M7 80c2-18 10-27 23-27s21 9 23 27z" fill="rgba(255,255,255,.5)"/></svg><div class="shade"></div><div class="label">视觉绘画<small>图像提示</small></div></div>
+        </div>
+        <div class="a-foot anim d6">
+          <div class="a-brand">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="3"/><path d="M7 9h10M7 13h7"/></svg>
+            文龙AI提示词便签
+          </div>
+          <div class="a-title">把好用的提示词，收进便签里</div>
+          <div class="a-sub">发现 · 收藏 · 一键复制</div>
+          <div class="a-cta"><i></i>进入提示词库</div>
+        </div>
+      </div>
+      <div class="meta"><span>约 2.6s</span><span>五卡错峰浮入</span><span>可点击跳过</span></div>
+      <button class="replay" type="button">重播动效</button>
+      <p class="replay-note">取舍：信息最完整，但过渡时间最长；适合低频、首次访问。</p>
+    </article>
+
+    <!-- B -->
+    <article class="option">
+      <span class="badge">方案 B · 极简品牌</span>
+      <h2>字标呼吸 + 进度条</h2>
+      <p class="desc">只保留品牌、主张与一条加载进度。没有场景卡，过渡感最干净，适合经常打开的场景，避免重复信息造成疲劳。</p>
+      <div class="stage stage-b play" role="img" aria-label="方案B预览：极简品牌字标与进度条">
+        <div class="b-glow"></div>
+        <div class="b-skip">跳过</div>
+        <div class="b-center">
+          <svg class="b-mark anim d1" viewBox="0 0 64 64" fill="none" aria-hidden="true">
+            <rect x="8" y="10" width="48" height="44" rx="12" fill="rgba(255,255,255,.06)" stroke="rgba(255,255,255,.28)" stroke-width="1.5"/>
+            <path d="M20 26h24M20 34h18" stroke="rgba(255,255,255,.82)" stroke-width="2.6" stroke-linecap="round"/>
+            <path d="M44 41l4 4 8-8" stroke="#B8F245" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
+          </svg>
+          <div class="b-name anim d2">文龙AI提示词便签</div>
+          <div class="b-en anim d3">PROMPT NOTE</div>
+          <div class="b-slogan anim d4">好提示词，随手可取</div>
+        </div>
+        <div class="b-bar-wrap"><div class="b-bar"></div></div>
+        <div class="b-hint">正在进入你的提示词库</div>
+      </div>
+      <div class="meta"><span>约 1.8s</span><span>品牌呼吸放大</span><span>进度条承载等待</span></div>
+      <button class="replay" type="button">重播动效</button>
+      <p class="replay-note">取舍：最快、最克制；不解释产品能力，依赖主界面承接。</p>
+    </article>
+
+    <!-- C -->
+    <article class="option">
+      <span class="badge">方案 C · 卡片画廊</span>
+      <h2>左文右卡 · 横向穿梭</h2>
+      <p class="desc">把产品核心「提示词卡片」直接做成主角：三张卡片从右侧错峰滑入，左侧一句主张，底部两个入口分流发现与管理。</p>
+      <div class="stage stage-c play" role="img" aria-label="方案C预览：左侧文案与右侧提示词卡片堆叠">
+        <div class="c-kicker anim d1">PROMPT VAULT</div>
+        <div class="c-title anim d2">灵感<br />随手可取</div>
+        <div class="c-desc anim d3">收藏、分类、复用<br />让每一次创作都有起点</div>
+        <div class="c-stack">
+          <div class="c-card one"><div class="c-cover"></div><div class="c-body"><div class="c-line"></div><div class="c-line short"></div><span class="c-tag">写作创作</span></div></div>
+          <div class="c-card two"><div class="c-cover"></div><div class="c-body"><div class="c-line"></div><div class="c-line short"></div><span class="c-tag">编程开发</span></div></div>
+          <div class="c-card three"><div class="c-cover"></div><div class="c-body"><div class="c-line"></div><div class="c-line short"></div><span class="c-tag">效率办公</span></div></div>
+        </div>
+        <div class="c-actions anim d5"><span class="c-btn primary">发现广场</span><span class="c-btn">我的提示词</span></div>
+      </div>
+      <div class="meta"><span>约 2.2s</span><span>卡片横向穿梭</span><span>双入口分流</span></div>
+      <button class="replay" type="button">重播动效</button>
+      <p class="replay-note">取舍：最像产品本身；卡片素材需要真实封面图才能达到最佳效果。</p>
+    </article>
+  </div>
+</div>
+
+<script>
+  document.querySelectorAll('.replay').forEach(function (button) {
+    button.addEventListener('click', function () {
+      var stage = button.closest('.option').querySelector('.stage');
+      stage.classList.remove('play');
+      void stage.offsetWidth;
+      stage.classList.add('play');
+    });
+  });
+</script>
+</body>
+</html>

@@ -103,6 +103,12 @@ function normalizeBackupCard(value: unknown, index: number): PromptCard {
       ? (value.styleConfig as unknown as CardStyleConfig)
       : undefined,
     variableDefaults: normalizeVariableDefaults(value.variableDefaults),
+    coverImage:
+      typeof value.coverImage === 'string' &&
+      /^data:image\/webp;base64,[A-Za-z0-9+/=]+$/.test(value.coverImage)
+        ? value.coverImage
+        : undefined,
+    coverTone: value.coverTone === 'light' || value.coverTone === 'dark' ? value.coverTone : undefined,
   };
 }
 

@@ -10,6 +10,8 @@ import { countTitleChars, truncateTitle } from '../src/constants/limits';
 
 const PORT = Number(process.env.API_PORT) || 3031;
 const TITLE_MAX_LENGTH = 64;
+// 封面图片以 WebP data URL（base64）存库，需低于 express.json 的 2mb 请求体上限
+const MAX_COVER_IMAGE_LENGTH = 1_500_000;
 const DATA_DIR = path.resolve(process.cwd(), 'data');
 const DB_PATH = process.env.PROMPTNOTE_DB_PATH
   ? path.resolve(process.env.PROMPTNOTE_DB_PATH)
@@ -37,7 +39,9 @@ db.exec(`
     is_custom       INTEGER NOT NULL DEFAULT 0,
     owner_id        TEXT,
     style_config    TEXT,
-    variable_defaults TEXT
+    variable_defaults TEXT,
+    cover_image     TEXT,
+    cover_tone      TEXT
   );
 
   CREATE TABLE IF NOT EXISTS favorites (
@@ -78,6 +82,15 @@ db.exec(`
     sort_order  INTEGER NOT NULL DEFAULT 0,
     created_at  INTEGER NOT NULL
   );
+
+  CREATE TABLE IF NOT EXISTS user_categories (
+    id          TEXT PRIMARY KEY,
+    name        TEXT NOT NULL,
+    user_id     TEXT NOT NULL,
+    sort_order  INTEGER NOT NULL DEFAULT 0,
+    created_at  INTEGER NOT NULL,
+    UNIQUE (user_id, name)
+  );
 `);
 
 // 兼容已有数据库：收藏改为按用户隔离（旧表只有全局卡片 ID，无法迁移归属，直接丢弃）
@@ -113,6 +126,14 @@ if (!columnNames.has('style_config')) {
 if (!columnNames.has('variable_defaults')) {
   db.exec('ALTER TABLE prompts ADD COLUMN variable_defaults TEXT');
   console.log('[migrate] 已添加 variable_defaults 列');
+}
+if (!columnNames.has('cover_image')) {
+  db.exec('ALTER TABLE prompts ADD COLUMN cover_image TEXT');
+  console.log('[migrate] 已添加 cover_image 列');
+}
+if (!columnNames.has('cover_tone')) {
+  db.exec('ALTER TABLE prompts ADD COLUMN cover_tone TEXT');
+  console.log('[migrate] 已添加 cover_tone 列');
 }
 if (!columnNames.has('owner_id')) {
   db.exec('ALTER TABLE prompts ADD COLUMN owner_id TEXT');
@@ -181,11 +202,13 @@ function normalizeCardCategories(input: unknown): string[] {
 }
 
 // 把卡片中某个分类名换成新名字（去重并规范化），供分类改名时同步卡片数据
-function replaceCategoryInCards(oldName: string, newName: string): number {
-  const rows = db.prepare('SELECT id, categories FROM prompts').all() as {
-    id: string;
-    categories: string;
-  }[];
+// ownerId 传入时只同步该用户的卡片；不传则同步全部（后台分类改名）
+function replaceCategoryInCards(oldName: string, newName: string, ownerId?: string): number {
+  const rows = (
+    ownerId
+      ? db.prepare('SELECT id, categories FROM prompts WHERE owner_id = ?').all(ownerId)
+      : db.prepare('SELECT id, categories FROM prompts').all()
+  ) as { id: string; categories: string }[];
   const update = db.prepare('UPDATE prompts SET categories = ? WHERE id = ?');
   let affected = 0;
   for (const row of rows) {
@@ -199,11 +222,12 @@ function replaceCategoryInCards(oldName: string, newName: string): number {
 }
 
 // 从卡片中移除某个分类：只有移除后没有任何分类时才保留「未分类」
-function removeCategoryFromCards(oldName: string): number {
-  const rows = db.prepare('SELECT id, categories FROM prompts').all() as {
-    id: string;
-    categories: string;
-  }[];
+function removeCategoryFromCards(oldName: string, ownerId?: string): number {
+  const rows = (
+    ownerId
+      ? db.prepare('SELECT id, categories FROM prompts WHERE owner_id = ?').all(ownerId)
+      : db.prepare('SELECT id, categories FROM prompts').all()
+  ) as { id: string; categories: string }[];
   const update = db.prepare('UPDATE prompts SET categories = ? WHERE id = ?');
   let affected = 0;
   for (const row of rows) {
@@ -260,6 +284,8 @@ interface PromptRow {
   owner_id: string | null;
   style_config: string | null;
   variable_defaults: string | null;
+  cover_image: string | null;
+  cover_tone: string | null;
 }
 
 function parseJsonOrNull<T>(value: string | null): T | undefined {
@@ -289,13 +315,15 @@ function rowToCard(row: PromptRow, favoriteIds: Set<string>): PromptCard & { isF
     ownerId: row.owner_id,
     styleConfig: parseJsonOrNull<PromptCard['styleConfig']>(row.style_config),
     variableDefaults: parseJsonOrNull<Record<string, string>>(row.variable_defaults),
+    coverImage: row.cover_image ?? undefined,
+    coverTone: row.cover_tone === 'light' || row.cover_tone === 'dark' ? row.cover_tone : undefined,
     isFavorite: favoriteIds.has(row.id),
   };
 }
 
 // ===== 鉴权（管理员 + 普通用户） =====
 const TOKEN_TTL_MS = 12 * 60 * 60 * 1000; // 管理员 12 小时
-const USER_TOKEN_TTL_MS = 7 * 24 * 60 * 60 * 1000; // 普通用户 7 天
+const USER_TOKEN_TTL_MS = 30 * 24 * 60 * 60 * 1000; // 普通用户 30 天
 const ADMIN_USERNAME = process.env.ADMIN_USERNAME?.trim() || 'admin0614';
 const ADMIN_PASSWORD = process.env.ADMIN_PASSCODE?.trim() || '123456';
 
@@ -541,6 +569,10 @@ interface CategoryRow {
   created_at: number;
 }
 
+interface UserCategoryRow extends CategoryRow {
+  user_id: string;
+}
+
 function categoryUsage(name: string): number {
   // 后台列表只显示管理员卡片，统计口径需与之一致，不能把用户自建卡片算进来
   const rows = db
@@ -673,6 +705,154 @@ app.delete('/api/categories/:id', requireAdmin, (req, res) => {
   res.json({ ok: true, affectedCards: affected });
 });
 
+// ===== 用户自定义分类（仅当前用户可见，互不影响） =====
+
+function userCategoryUsage(userId: string, name: string): number {
+  const rows = db
+    .prepare('SELECT categories FROM prompts WHERE owner_id = ?')
+    .all(userId) as { categories: string }[];
+  return rows.filter((row) => (JSON.parse(row.categories) as string[]).includes(name)).length;
+}
+
+// 禁止同名：既不能与全局分类重名，也不能与本人已有分类重名（重命名时允许保持原名）
+function isUserCategoryNameTaken(userId: string, name: string, excludeId?: string): boolean {
+  if (db.prepare('SELECT id FROM categories WHERE name = ?').get(name)) return true;
+  const own = excludeId
+    ? db
+        .prepare('SELECT id FROM user_categories WHERE user_id = ? AND name = ? AND id <> ?')
+        .get(userId, name, excludeId)
+    : db.prepare('SELECT id FROM user_categories WHERE user_id = ? AND name = ?').get(userId, name);
+  return Boolean(own);
+}
+
+function serializeUserCategory(row: UserCategoryRow) {
+  return {
+    id: row.id,
+    name: row.name,
+    sortOrder: row.sort_order,
+    createdAt: row.created_at,
+    usageCount: userCategoryUsage(row.user_id, row.name),
+  };
+}
+
+app.get('/api/user/categories', requireUser, (req, res) => {
+  const user = (req as UserRequest).user!;
+  const rows = db
+    .prepare('SELECT * FROM user_categories WHERE user_id = ? ORDER BY sort_order, created_at')
+    .all(user.id) as unknown as UserCategoryRow[];
+  res.json(rows.map(serializeUserCategory));
+});
+
+app.post('/api/user/categories', requireUser, (req, res) => {
+  const user = (req as UserRequest).user!;
+  const name = normalizeCategoryName(req.body?.name);
+  if (!name) {
+    res.status(400).json({ error: '分类名称不能为空。' });
+    return;
+  }
+  if (name.length > 20) {
+    res.status(400).json({ error: '分类名称不能超过 20 个字符。' });
+    return;
+  }
+  if (name === UNCATEGORIZED) {
+    res.status(400).json({ error: '该名称不可用作分类。' });
+    return;
+  }
+  if (isUserCategoryNameTaken(user.id, name)) {
+    res.status(409).json({ error: '该分类已存在。' });
+    return;
+  }
+  const maxOrder = (db.prepare('SELECT MAX(sort_order) AS max FROM user_categories WHERE user_id = ?').get(user.id) as {
+    max: number | null;
+  }).max ?? -1;
+  const id = `user-cat-${Date.now()}-${crypto.randomBytes(4).toString('hex')}`;
+  const sortOrder = maxOrder + 1;
+  db.prepare(
+    'INSERT INTO user_categories (id, name, user_id, sort_order, created_at) VALUES (?, ?, ?, ?, ?)'
+  ).run(id, name, user.id, sortOrder, Date.now());
+  res.status(201).json({ id, name, sortOrder, usageCount: 0 });
+});
+
+// 调整本人分类顺序：接收完整 id 顺序，持久化到 sort_order
+app.put('/api/user/categories/reorder', requireUser, (req, res) => {
+  const user = (req as UserRequest).user!;
+  const ids: string[] = Array.isArray(req.body?.ids)
+    ? (req.body.ids as unknown[]).filter((id): id is string => typeof id === 'string')
+    : [];
+  const existingIds = (
+    db.prepare('SELECT id FROM user_categories WHERE user_id = ?').all(user.id) as { id: string }[]
+  ).map((row) => row.id);
+  const existingSet = new Set(existingIds);
+  if (
+    ids.length !== existingIds.length ||
+    new Set(ids).size !== ids.length ||
+    !ids.every((id) => existingSet.has(id))
+  ) {
+    res.status(400).json({ error: '分类顺序参数无效。' });
+    return;
+  }
+
+  const update = db.prepare('UPDATE user_categories SET sort_order = ? WHERE id = ? AND user_id = ?');
+  db.exec('BEGIN');
+  try {
+    ids.forEach((id, index) => update.run(index, id, user.id));
+    db.exec('COMMIT');
+  } catch (error) {
+    db.exec('ROLLBACK');
+    throw error;
+  }
+  res.json({ ok: true });
+});
+
+app.put('/api/user/categories/:id', requireUser, (req, res) => {
+  const user = (req as UserRequest).user!;
+  const name = normalizeCategoryName(req.body?.name);
+  if (!name) {
+    res.status(400).json({ error: '分类名称不能为空。' });
+    return;
+  }
+  if (name.length > 20) {
+    res.status(400).json({ error: '分类名称不能超过 20 个字符。' });
+    return;
+  }
+  if (name === UNCATEGORIZED) {
+    res.status(400).json({ error: '该名称不可用作分类。' });
+    return;
+  }
+  const row = db
+    .prepare('SELECT * FROM user_categories WHERE id = ? AND user_id = ?')
+    .get(req.params.id, user.id) as UserCategoryRow | undefined;
+  if (!row) {
+    res.status(404).json({ error: '分类不存在。' });
+    return;
+  }
+  if (isUserCategoryNameTaken(user.id, name, row.id)) {
+    res.status(409).json({ error: '该分类已存在。' });
+    return;
+  }
+  if (row.name === name) {
+    res.json(serializeUserCategory(row));
+    return;
+  }
+  db.prepare('UPDATE user_categories SET name = ? WHERE id = ?').run(name, row.id);
+  replaceCategoryInCards(row.name, name, user.id);
+  res.json(serializeUserCategory({ ...row, name }));
+});
+
+app.delete('/api/user/categories/:id', requireUser, (req, res) => {
+  const user = (req as UserRequest).user!;
+  const row = db
+    .prepare('SELECT * FROM user_categories WHERE id = ? AND user_id = ?')
+    .get(req.params.id, user.id) as UserCategoryRow | undefined;
+  if (!row) {
+    res.status(404).json({ error: '分类不存在。' });
+    return;
+  }
+  db.prepare('DELETE FROM user_categories WHERE id = ?').run(row.id);
+  const affected = removeCategoryFromCards(row.name, user.id);
+  res.json({ ok: true, affectedCards: affected });
+});
+
 // 读取卡片：scope=discover 前台广场（仅可见的管理员卡片）；scope=admin 后台全部管理员卡片；scope=mine 当前用户卡片
 app.get('/api/prompts', (req, res) => {
   const user = getUserByToken(extractToken(req));
@@ -727,6 +907,18 @@ function validatePromptBody(body: CreatePromptPayload): string | null {
   if (countTitleChars(body.title.trim()) > TITLE_MAX_LENGTH) {
     return `标题不能超过 ${TITLE_MAX_LENGTH} 个字符`;
   }
+  const coverImage = body.coverImage;
+  if (coverImage !== undefined && coverImage !== null && coverImage !== '') {
+    if (typeof coverImage !== 'string' || !/^data:image\/webp;base64,[A-Za-z0-9+/=]+$/.test(coverImage)) {
+      return '封面图片格式无效，请重新上传';
+    }
+    if (coverImage.length > MAX_COVER_IMAGE_LENGTH) {
+      return '封面图片过大，请压缩后重试';
+    }
+  }
+  if (body.coverTone !== undefined && body.coverTone !== 'light' && body.coverTone !== 'dark') {
+    return '封面明暗参数无效';
+  }
   return null;
 }
 
@@ -746,8 +938,8 @@ app.post('/api/prompts', requireAdmin, (req, res) => {
     INSERT INTO prompts
       (id, title, description, cover_quote, highlight_text, prompt_content,
        categories, style_id, height_preset, created_at, updated_at, is_visible, is_custom,
-       style_config, variable_defaults)
-    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0, ?, ?)
+       style_config, variable_defaults, cover_image, cover_tone)
+    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0, ?, ?, ?, ?)
   `).run(
     id,
     body.title.trim(),
@@ -764,7 +956,9 @@ app.post('/api/prompts', requireAdmin, (req, res) => {
     body.styleConfig ? JSON.stringify(body.styleConfig) : null,
     body.variableDefaults && Object.keys(body.variableDefaults).length
       ? JSON.stringify(body.variableDefaults)
-      : null
+      : null,
+    body.coverImage || null,
+    body.coverTone || null
   );
 
   const row = db.prepare('SELECT * FROM prompts WHERE id = ?').get(id) as unknown as PromptRow;
@@ -787,8 +981,8 @@ app.post('/api/user/prompts', requireUser, (req, res) => {
     INSERT INTO prompts
       (id, title, description, cover_quote, highlight_text, prompt_content,
        categories, style_id, height_preset, created_at, updated_at, is_visible, is_custom,
-       owner_id, style_config, variable_defaults)
-    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1, 0, ?, ?, ?)
+       owner_id, style_config, variable_defaults, cover_image, cover_tone)
+    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1, 0, ?, ?, ?, ?, ?)
   `).run(
     id,
     body.title.trim(),
@@ -805,7 +999,9 @@ app.post('/api/user/prompts', requireUser, (req, res) => {
     body.styleConfig ? JSON.stringify(body.styleConfig) : null,
     body.variableDefaults && Object.keys(body.variableDefaults).length
       ? JSON.stringify(body.variableDefaults)
-      : null
+      : null,
+    body.coverImage || null,
+    body.coverTone || null
   );
 
   const row = db.prepare('SELECT * FROM prompts WHERE id = ?').get(id) as unknown as PromptRow;
@@ -838,7 +1034,7 @@ app.put('/api/user/prompts/:id', requireUser, (req, res) => {
     UPDATE prompts SET
       title = ?, description = ?, cover_quote = ?, highlight_text = ?,
       prompt_content = ?, categories = ?, style_id = ?, height_preset = ?,
-      style_config = ?, variable_defaults = ?, updated_at = ?
+      style_config = ?, variable_defaults = ?, cover_image = ?, cover_tone = ?, updated_at = ?
     WHERE id = ?
   `).run(
     body.title.trim(),
@@ -853,6 +1049,8 @@ app.put('/api/user/prompts/:id', requireUser, (req, res) => {
     body.variableDefaults && Object.keys(body.variableDefaults).length
       ? JSON.stringify(body.variableDefaults)
       : null,
+    body.coverImage || null,
+    body.coverTone || null,
     Date.now(),
     id
   );
@@ -906,7 +1104,7 @@ app.put('/api/prompts/:id', requireAdmin, (req, res) => {
     UPDATE prompts SET
       title = ?, description = ?, cover_quote = ?, highlight_text = ?,
       prompt_content = ?, categories = ?, style_id = ?, height_preset = ?,
-      style_config = ?, variable_defaults = ?, updated_at = ?
+      style_config = ?, variable_defaults = ?, cover_image = ?, cover_tone = ?, updated_at = ?
     WHERE id = ?
   `).run(
     body.title.trim(),
@@ -921,6 +1119,8 @@ app.put('/api/prompts/:id', requireAdmin, (req, res) => {
     body.variableDefaults && Object.keys(body.variableDefaults).length
       ? JSON.stringify(body.variableDefaults)
       : null,
+    body.coverImage || null,
+    body.coverTone || null,
     Date.now(),
     id
   );
@@ -1114,6 +1314,13 @@ function normalizeBackupCard(value: unknown, index: number): PromptCard {
       c.variableDefaults && typeof c.variableDefaults === 'object'
         ? (c.variableDefaults as Record<string, string>)
         : undefined,
+    coverImage:
+      typeof c.coverImage === 'string' &&
+      /^data:image\/webp;base64,[A-Za-z0-9+/=]+$/.test(c.coverImage) &&
+      c.coverImage.length <= MAX_COVER_IMAGE_LENGTH
+        ? c.coverImage
+        : undefined,
+    coverTone: c.coverTone === 'light' || c.coverTone === 'dark' ? c.coverTone : undefined,
   };
 }
 
@@ -1122,8 +1329,8 @@ function insertPromptCard(card: PromptCard, id: string): void {
     INSERT INTO prompts
       (id, title, description, cover_quote, highlight_text, prompt_content,
        categories, style_id, height_preset, created_at, updated_at, is_visible, is_custom,
-       style_config, variable_defaults)
-    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+       style_config, variable_defaults, cover_image, cover_tone)
+    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
   `).run(
     id,
     card.title,
@@ -1141,7 +1348,9 @@ function insertPromptCard(card: PromptCard, id: string): void {
     card.styleConfig ? JSON.stringify(card.styleConfig) : null,
     card.variableDefaults && Object.keys(card.variableDefaults).length
       ? JSON.stringify(card.variableDefaults)
-      : null
+      : null,
+    card.coverImage || null,
+    card.coverTone || null
   );
 }
 

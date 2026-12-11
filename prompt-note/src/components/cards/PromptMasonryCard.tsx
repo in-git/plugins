@@ -53,6 +53,8 @@ export function PromptMasonryCard({
           styleId={prompt.styleId}
           heightPreset={prompt.heightPreset}
           styleConfig={prompt.styleConfig}
+          coverImage={prompt.coverImage}
+          coverTone={prompt.coverTone}
         />
       </div>
 

@@ -7,8 +7,10 @@ import { countTitleChars, TITLE_MAX_LENGTH, truncateTitle } from '../../constant
 import { useCategories } from '../../context/CategoryContext';
 import { CreatePromptPayload, PromptCard, PromptCategory } from '../../types/prompt';
 import { extractPromptVariables, interpolatePromptTemplate } from '../../utils/promptVariables';
+import { looksLikeMarkdown } from '../../utils/markdown';
 import { isExtensionPage } from '../../utils/runtime';
 import { QuoteCover } from '../cards/QuoteCover';
+import { MarkdownContent } from '../markdown/MarkdownContent';
 
 interface PromptDetailModalProps {
   prompt: PromptCard | null;
@@ -58,11 +60,13 @@ export function PromptDetailModal({
   onEditLocal,
   isLocal,
 }: PromptDetailModalProps) {
-  const { categories } = useCategories();
+  const { selectableCategories: categories } = useCategories();
   const [variableValues, setVariableValues] = useState<Record<string, string>>({});
   const [editing, setEditing] = useState(false);
   const [draft, setDraft] = useState<EditDraft | null>(null);
   const [showAdvanced, setShowAdvanced] = useState(false);
+  /** 提示词模板区视图：null=自动（含 Markdown 才渲染），'render'/'source'=手动指定 */
+  const [viewMode, setViewMode] = useState<'render' | 'source' | null>(null);
   const [availableCategories, setAvailableCategories] = useState<PromptCategory[]>(PROMPT_CATEGORIES);
   const rightRef = useRef<HTMLDivElement | null>(null);
   const [coverHeight, setCoverHeight] = useState<number | null>(null);
@@ -78,6 +82,7 @@ export function PromptDetailModal({
     setEditing(false);
     setDraft(null);
     setShowAdvanced(false);
+    setViewMode(null);
   }, [prompt?.id]);
 
   useLayoutEffect(() => {
@@ -141,6 +146,10 @@ export function PromptDetailModal({
     if (!prompt) return '';
     return interpolatePromptTemplate(prompt.promptContent, variableValues);
   }, [prompt, variableValues]);
+
+  // 纯文本提示词保持源码展示，避免 <div> 这类字面量被当作 HTML 解析
+  const isMarkdown = looksLikeMarkdown(finalPromptText);
+  const showSource = viewMode === 'source' || (viewMode === null && !isMarkdown);
 
   const canEdit = Boolean(prompt && isLocal?.(prompt.id) && onUpdateLocal);
   const modalMinHeightClass = 'min-h-[68vh]';
@@ -251,6 +260,8 @@ export function PromptDetailModal({
                     highlightText={editing && draft ? draft.highlightText : prompt.highlightText}
                     styleId={prompt.styleId}
                     styleConfig={prompt.styleConfig}
+                    coverImage={prompt.coverImage}
+                    coverTone={prompt.coverTone}
                     size="modal"
                     fillHeight={isDesktop && coverHeight !== null}
                   />
@@ -452,15 +463,30 @@ export function PromptDetailModal({
 
                     {/* Full Prompt Content */}
                     <div className={`flex min-h-0 flex-col ${isExtension ? 'min-[600px]:flex-1' : 'sm:flex-1'}`}>
-                      <div className="flex items-center justify-between mb-2">
-                        <span className="text-[12px] font-medium text-[#86868B]">完整提示词模板</span>
-                        <span className="text-[11px] text-[#86868B] tabular-nums">
-                          {finalPromptText.length} 字符
-                        </span>
+                      <div className="flex items-center justify-between mb-2 gap-3">
+                        <span className="text-[12px] font-medium text-[#86868B] shrink-0">完整提示词模板</span>
+                        <div className="flex items-center gap-2 shrink-0">
+                          <button
+                            type="button"
+                            onClick={() => setViewMode(showSource ? 'render' : 'source')}
+                            className="rounded-full bg-[#F5F5F7] px-2.5 py-1 text-[11px] font-medium text-[#6E6E73] hover:bg-[#EAEAEF] hover:text-[#1D1D1F] transition-colors cursor-pointer"
+                          >
+                            {showSource ? '渲染视图' : '源码'}
+                          </button>
+                          <span className="text-[11px] text-[#86868B] tabular-nums">
+                            {finalPromptText.length} 字符
+                          </span>
+                        </div>
                       </div>
-                      <pre className={`w-full min-h-[200px] rounded-2xl bg-[#F5F5F7] border border-black/[0.05] p-4 text-[13px] leading-[1.65] text-[#1D1D1F] whitespace-pre-wrap break-words font-[inherit] ${isExtension ? 'min-[600px]:min-h-0 min-[600px]:flex-1' : 'sm:min-h-0 sm:flex-1'}`}>
-                        {finalPromptText}
-                      </pre>
+                      {showSource ? (
+                        <pre className={`w-full min-h-[200px] rounded-2xl bg-[#F5F5F7] border border-black/[0.05] p-4 text-[13px] leading-[1.65] text-[#1D1D1F] whitespace-pre-wrap break-words font-[inherit] overflow-y-auto ${isExtension ? 'min-[600px]:min-h-0 min-[600px]:flex-1' : 'sm:min-h-0 sm:flex-1'}`}>
+                          {finalPromptText}
+                        </pre>
+                      ) : (
+                        <div className={`w-full min-h-[200px] rounded-2xl bg-[#F5F5F7] border border-black/[0.05] p-4 overflow-y-auto ${isExtension ? 'min-[600px]:min-h-0 min-[600px]:flex-1' : 'sm:min-h-0 sm:flex-1'}`}>
+                          <MarkdownContent content={finalPromptText} />
+                        </div>
+                      )}
                     </div>
                   </div>
                 )}

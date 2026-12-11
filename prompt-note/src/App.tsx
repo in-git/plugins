@@ -12,6 +12,7 @@ import {
 import { Toaster } from 'sonner';
 import { AuthModal } from './components/auth/AuthModal';
 import { Navbar } from './components/layout/Navbar';
+import { SplashTransition } from './components/layout/SplashTransition';
 import { AuthProvider, useAuth } from './context/AuthContext';
 import { PromptProvider } from './context/PromptContext';
 import { CreatePromptPage } from './pages/CreatePromptPage';
@@ -56,6 +57,7 @@ export default function App() {
   return (
     <MotionConfig reducedMotion="user">
       <Router basename={basename}>
+        <SplashTransition />
         <AuthProvider>
           <PromptProvider>
             <div className="min-h-screen flex flex-col bg-[#F5F5F7] text-[#1D1D1F]">

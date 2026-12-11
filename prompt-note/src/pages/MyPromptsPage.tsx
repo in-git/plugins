@@ -1,11 +1,12 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { motion } from 'motion/react';
-import { Heart, LayoutGrid, Plus, Sparkles } from 'lucide-react';
+import { Heart, LayoutGrid, Plus, Sparkles, Tags } from 'lucide-react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { CategoryFilterBar } from '../components/filters/CategoryFilterBar';
 import { getDefaultColumnCount, MasonryGrid } from '../components/masonry/MasonryGrid';
 import { PromptDetailModal } from '../components/modal/PromptDetailModal';
 import { CreatePromptPage } from './CreatePromptPage';
+import { MyCategoriesPage } from './MyCategoriesPage';
 import { useAuth } from '../context/AuthContext';
 import { useCategories } from '../context/CategoryContext';
 import { usePromptStore } from '../context/PromptContext';
@@ -35,7 +36,7 @@ export function MyPromptsPage() {
     isLocalCard,
     updateLocalPrompt,
   } = usePromptStore();
-  const { categories } = useCategories();
+  const { categories, userCategories } = useCategories();
   const { copiedId, copyText } = useCopyToClipboard();
 
   const activeTab: TabKey = location.pathname.startsWith('/myprompts/favorites')
@@ -68,6 +69,12 @@ export function MyPromptsPage() {
   const [activePrompt, setActivePrompt] = useState<PromptCard | null>(null);
   const [editingLocal, setEditingLocal] = useState<PromptCard | null>(null);
   const [columnCount, setColumnCount] = useState<number>(getDefaultColumnCount);
+  const [showMyCategories, setShowMyCategories] = useState(false);
+
+  // 浏览器前进/后退导致标签变化时收起分类面板；点击标签时已在 onClick 中同步收起
+  useEffect(() => {
+    setShowMyCategories(false);
+  }, [activeTab]);
 
   const sourcePrompts = useMemo(() => {
     if (activeTab === 'favorites') return prompts.filter((p) => isFavorite(p.id));
@@ -187,11 +194,12 @@ export function MyPromptsPage() {
       {/* 三个分类标签 */}
       <div className="flex flex-wrap items-center gap-2 mb-5">
         {TAB_META.map((tab) => {
-          const active = tab.key === activeTab;
+          const active = !showMyCategories && tab.key === activeTab;
           return (
             <Link
               key={tab.key}
               to={tab.path}
+              onClick={() => setShowMyCategories(false)}
               className={`inline-flex items-center gap-2 px-4 py-2 rounded-full text-[13px] font-medium border transition-colors ${
                 active
                   ? 'bg-[#1D1D1F] text-white border-[#1D1D1F]'
@@ -210,20 +218,49 @@ export function MyPromptsPage() {
             </Link>
           );
         })}
+        <button
+          type="button"
+          onClick={() => setShowMyCategories((prev) => !prev)}
+          aria-expanded={showMyCategories}
+          aria-controls="my-categories-panel"
+          className={`inline-flex items-center gap-2 px-4 py-2 rounded-full text-[13px] font-medium border transition-colors cursor-pointer ${
+            showMyCategories
+              ? 'bg-[#1D1D1F] text-white border-[#1D1D1F]'
+              : 'bg-white text-[#6E6E73] border-black/[0.06] hover:text-[#1D1D1F] hover:border-black/[0.15]'
+          }`}
+        >
+          <Tags className="w-4 h-4" strokeWidth={2} />
+          我的分类
+          <span
+            className={`tabular-nums text-[12px] ${
+              showMyCategories ? 'text-white/70' : 'text-[#AEAEB2]'
+            }`}
+          >
+            {userCategories.length}
+          </span>
+        </button>
       </div>
 
-      <CategoryFilterBar
-        categories={filterCategories}
-        selectedCategory={selectedCategory}
-        onSelectCategory={setSelectedCategory}
-        searchQuery={searchQuery}
-        onSearchChange={setSearchQuery}
-        totalCount={filteredPrompts.length}
-        columnCount={columnCount}
-        onColumnCountChange={setColumnCount}
-      />
+      {showMyCategories && (
+        <div id="my-categories-panel" className="mb-5">
+          <MyCategoriesPage inline />
+        </div>
+      )}
 
-      {sourcePrompts.length === 0 ? (
+      {!showMyCategories && (
+        <CategoryFilterBar
+          categories={filterCategories}
+          selectedCategory={selectedCategory}
+          onSelectCategory={setSelectedCategory}
+          searchQuery={searchQuery}
+          onSearchChange={setSearchQuery}
+          totalCount={filteredPrompts.length}
+          columnCount={columnCount}
+          onColumnCountChange={setColumnCount}
+        />
+      )}
+
+      {showMyCategories ? null : sourcePrompts.length === 0 ? (
         <div className="rounded-[24px] bg-white border border-black/[0.05] py-24 px-6 text-center shadow-[0_2px_12px_rgba(0,0,0,0.03)]">
           <div className="mx-auto mb-4 h-12 w-12 rounded-full bg-[#F5F5F7] flex items-center justify-center text-[#86868B]">
             {activeMeta.icon}

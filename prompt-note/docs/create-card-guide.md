@@ -230,3 +230,62 @@ interface CreatePromptPayload {
 
 - `AdminPage` 的「新建卡片」仍复用 `CreatePromptPage` 的 `embedded` 模式，高级区多出「创建后在前台显示」开关。
 - 后台编辑弹窗 `openEdit` / `handleSaveEdit` 透传 `styleConfig` 与 `variableDefaults`，避免编辑后丢失自定义配色与变量默认值。
+
+---
+
+## 10. 封面图片裁剪（已实现）
+
+> 对应源码：`src/components/create/ImageCropper.tsx`、`src/utils/imageToWebp.ts`、`src/pages/CreatePromptPage.tsx`
+
+### 10.1 入口与交互
+
+- 裁剪入口位于「创建方式 = 图片添加」且已选图之后：封面缩略图右侧的「裁剪」按钮（与「更换」「移除」并列）。
+- **不自动弹窗**：选图后只做 WebP 转换，需用户主动点「裁剪」才进入裁剪器。
+- 裁剪弹窗能力：拖动取景、缩放滑块（1–3x）、「重置」、「取消」、「确认裁剪」；可选择 **16:9 横图 / 1:1 方形 / 9:16 竖图** 三种固定比例（默认 16:9），显示三分网格。
+- 切换比例时会重置缩放与取景位置，并清空已算出的裁剪区域，待库重新计算完成后才允许确认，避免用旧比例坐标出图。
+- 确认后立即写回封面（`coverImage` + `coverTone`），右侧实时预览同步更新。
+
+### 10.2 技术实现
+
+- 使用 `react-easy-crop@6.2.5`，`cropShape="rect"`，`restrictPosition` 开启；`aspect` 由 `CROP_ASPECT_OPTIONS` 提供三档：`16:9`（`16/9`，默认）、`1:1`（`1`）、`9:16`（`9/16`），切换时库会自动 `computeSizes()` 重算裁剪框。
+- 裁剪源与展示值分离：
+  - `coverCropSource` —— 裁剪用的图片地址。选图时保存原始文件的 `blob:` URL；每次确认裁剪后，把裁剪画布转成 PNG `blob:` URL 作为新的裁剪源，因此**可以对同一张图反复微调取景**。
+  - `coverImage` —— 最终保存的 WebP data URL（服务端强制要求 `data:image/webp;base64,` 前缀且 ≤ 1,500,000 字符）。
+- `src/utils/imageToWebp.ts` 重构为三层：
+  - `fileToWebpDataUrl(file)` —— 原图压缩入口（行为不变）。
+  - `cropToCanvas(imageSrc, area)` —— 按裁剪像素区域截取并等比缩放到最长边 1600，返回画布。
+  - `canvasToWebpDataUrl(canvas)` / `cropToWebpDataUrl(imageSrc, area)` —— 画布编码为 WebP data URL。
+  - 压缩策略沿用原逻辑：最长边 1600，质量档 `[0.82, 0.7, 0.58, 0.46]`，尺寸档 `[1, 0.8, 0.64, 0.5, 0.4]`，逐级降级直到满足服务端长度上限。
+- 所有 `blob:` URL 记录在 `objectUrlsRef`，组件卸载时统一 `revokeObjectURL`，避免内存泄漏。
+
+---
+
+## 11. 提示词 Markdown 支持（已实现）
+
+> 对应源码：`src/utils/markdown.ts`、`src/components/markdown/MarkdownContent.tsx`、`src/pages/CreatePromptPage.tsx`、`src/components/modal/PromptDetailModal.tsx`、`src/index.css`
+
+### 11.1 导入 Markdown 文件
+
+- 提示词区标题行右侧新增「导入 Markdown」按钮（`FileText` 图标），`accept=".md,.markdown,text/markdown,text/plain"`。
+- 文件大小上限 **200KB**，超出直接 toast 报错。
+- 导入行为：
+  - 提示词框**为空** → 直接写入。
+  - 提示词框**已有内容** → 先弹确认弹窗「提示词框已有内容」，展示当前字数，提供「取消」/「替换内容」；确认后才覆盖。
+- 导入的是**原文**，不做任何转换，便于用户导入后再手工编辑。
+
+### 11.2 Markdown 写入规则提示
+
+- 提示词输入框正下方新增可折叠的「Markdown 文件写入规则」面板（默认收起）。
+- 展开后列出支持的语法：标题（`#`/`##`/`###`）、列表（`-` / `1.`）、强调（`**粗体**` / `*斜体*` / `~~删除线~~`）、代码块（``` ```js ```）、引用（`>`）、分割线（`---`）、表格、链接（`[文字](url)`）。
+- 同时说明：变量占位符仍为 `{{变量名}}`，可与 Markdown 混用；详情页按 Markdown 渲染，复制到剪贴板的始终是原文。
+
+### 11.3 详情页渲染
+
+- `src/utils/markdown.ts`：
+  - `renderMarkdown(source)` —— `marked`（`gfm: true`、`breaks: true`）解析后经 **DOMPurify** 净化（`USE_PROFILES: { html: true }`），阻断 `<script>`、`onerror` / `onclick` 事件属性、`javascript:` 协议等 XSS 注入。
+  - `looksLikeMarkdown(source)` —— 判断内容是否含 Markdown 结构特征（标题 / 列表 / 引用 / 表格 / 代码块 / 删除线 / 加粗）。
+- `PromptDetailModal` 的「完整提示词模板」区改为**默认渲染 + 可切源码**：
+  - 含 Markdown 特征 → 默认渲染视图；纯文本 → 默认源码视图（避免 `<div>` 这类字面量被当作 HTML 解析）。
+  - 右上角按钮在「源码」/「渲染视图」之间切换，切换结果在切换卡片时重置。
+  - **复制按钮行为不变**：复制的是插值后的原始文本，而非渲染后的 HTML。
+- Markdown 样式集中在 `src/index.css` 的 `.markdown-body` 类（标题、列表、代码块、引用、表格、分隔线、行内代码等）。

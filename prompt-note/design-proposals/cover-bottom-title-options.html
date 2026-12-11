@@ -1,0 +1,200 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>封面标题置底 · 三套可视化方案</title>
+<style>
+  :root {
+    --page: #F5F5F7;
+    --ink: #1D1D1F;
+    --text: #3A3A3C;
+    --muted: #6E6E73;
+    --faint: #86868B;
+    --line: #E5E5EA;
+    --blue: #0071E3;
+    --lav-bg: #EBE7F8;
+    --lav-text: #272239;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    font-family: -apple-system, BlinkMacSystemFont, "Noto Sans SC", "PingFang SC", "Microsoft YaHei", sans-serif;
+    background: var(--page); color: var(--ink);
+    padding: 44px 28px 90px; -webkit-font-smoothing: antialiased;
+  }
+  .svg-defs { position: absolute; width: 0; height: 0; overflow: hidden; }
+  .page { max-width: 1420px; margin: 0 auto; }
+
+  header { margin-bottom: 28px; }
+  header .kicker {
+    display: inline-flex; align-items: center; gap: 8px; font-size: 11px; font-weight: 700;
+    letter-spacing: .14em; color: var(--blue); text-transform: uppercase; margin-bottom: 12px;
+  }
+  header .kicker::before { content: ''; width: 18px; height: 2px; background: var(--blue); border-radius: 2px; }
+  h1 { font-size: 34px; line-height: 1.25; font-weight: 700; letter-spacing: -.025em; }
+  header p { margin-top: 10px; font-size: 14px; line-height: 1.75; color: var(--muted); max-width: 840px; }
+
+  .current {
+    display: grid; grid-template-columns: 270px 1fr; gap: 26px; align-items: center;
+    background: #fff; border: 1px solid var(--line); border-radius: 20px;
+    padding: 18px 22px; margin-bottom: 26px;
+  }
+  .current .label { font-size: 12px; font-weight: 700; color: var(--faint); letter-spacing: .08em; margin-bottom: 10px; }
+  .current .note { font-size: 13px; line-height: 1.75; color: var(--muted); }
+  .current .note b { color: var(--ink); }
+
+  .options { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 20px; }
+  .option {
+    background: #fff; border: 1px solid var(--line); border-radius: 22px; padding: 22px;
+    box-shadow: 0 2px 12px rgba(0,0,0,.03); display: flex; flex-direction: column; gap: 16px;
+  }
+  .badge {
+    display: inline-flex; align-items: center; gap: 8px; font-size: 11px; font-weight: 700;
+    color: var(--blue); background: #E8F3FF; border-radius: 999px; padding: 5px 10px; align-self: flex-start;
+  }
+  .option h2 { font-size: 19px; line-height: 1.35; letter-spacing: -.015em; }
+  .option .desc { font-size: 13px; line-height: 1.7; color: var(--muted); min-height: 66px; }
+
+  .mock {
+    position: relative; height: 232px; border-radius: 18px; overflow: hidden;
+    border: 1px solid rgba(0,0,0,.06); background: #ddd;
+  }
+  .mock .photo { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+  .mark {
+    position: absolute; top: 16px; left: 18px; z-index: 3; width: 22px; height: 17px;
+    color: #fff; filter: drop-shadow(0 1px 3px rgba(0,0,0,.5));
+  }
+  .bottom-title {
+    position: absolute; left: 18px; right: 18px; bottom: 18px; z-index: 3;
+    color: #fff; font-size: 19px; font-weight: 600; line-height: 1.5;
+    text-shadow: 0 2px 12px rgba(0,0,0,.8), 0 1px 2px rgba(0,0,0,.6);
+  }
+  .grad-a {
+    position: absolute; inset: auto 0 0; height: 72%; z-index: 2;
+    background: linear-gradient(to top, rgba(0,0,0,.78) 0%, rgba(0,0,0,.46) 38%, rgba(0,0,0,0) 78%);
+  }
+  .glass {
+    position: absolute; left: 12px; right: 12px; bottom: 12px; z-index: 2;
+    background: rgba(12, 12, 18, .62); backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px);
+    border: 1px solid rgba(255,255,255,.18); border-radius: 14px; padding: 13px 14px;
+  }
+  .glass .bottom-title { position: static; text-shadow: 0 1px 4px rgba(0,0,0,.5); font-size: 18px; }
+  .grad-c {
+    position: absolute; inset: auto 0 0; height: 48%; z-index: 2;
+    background: linear-gradient(to top, rgba(0,0,0,.92) 0%, rgba(0,0,0,.62) 55%, rgba(0,0,0,0) 100%);
+  }
+  .bottom-title.c { letter-spacing: .01em; }
+  .accent-line {
+    display: inline-block; width: 26px; height: 3px; border-radius: 2px; margin-top: 8px;
+    background: #E0F19D; box-shadow: 0 1px 4px rgba(0,0,0,.5);
+  }
+
+  .lists { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+  .list { background: var(--page); border-radius: 14px; padding: 12px 14px; }
+  .list h3 { font-size: 11px; font-weight: 700; color: var(--faint); letter-spacing: .06em; margin-bottom: 7px; }
+  .list li { font-size: 12px; line-height: 1.65; color: var(--text); margin-left: 14px; }
+  .verdict { margin-top: auto; border-top: 1px solid var(--line); padding-top: 13px; font-size: 12px; line-height: 1.7; color: var(--muted); }
+  .verdict b { color: var(--ink); }
+
+  footer { margin-top: 26px; font-size: 12px; line-height: 1.8; color: var(--faint); }
+  @media (max-width: 1120px) {
+    .options { grid-template-columns: 1fr; }
+    .current { grid-template-columns: 1fr; }
+    .option .desc { min-height: 0; }
+  }
+</style>
+</head>
+<body>
+<svg class="svg-defs" aria-hidden="true">
+  <symbol id="photo-day" viewBox="0 0 400 260">
+    <defs><linearGradient id="daySky" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#c6dcff"/><stop offset=".55" stop-color="#f6e5cc"/><stop offset="1" stop-color="#e9b98a"/>
+    </linearGradient></defs>
+    <rect width="400" height="260" fill="url(#daySky)"/>
+    <circle cx="306" cy="68" r="29" fill="#fff4cf" opacity=".9"/>
+    <path d="M0 190 L88 108 L162 180 L242 92 L332 186 L400 128 L400 260 L0 260Z" fill="#46536a"/>
+    <path d="M0 226 L112 158 L202 231 L292 168 L400 220 L400 260 L0 260Z" fill="#222c3a"/>
+  </symbol>
+</svg>
+
+<div class="page">
+  <header>
+    <div class="kicker">Design proposal · 04</div>
+    <h1>标题置底 + 深色渐变，怎么做得更凸显？</h1>
+    <p>三套方案都满足：<b>标题移到图片下方</b>、<b>文字背后有深色渐变</b>、<b>白字加投影保证凸显</b>。差别在于渐变的覆盖面积，以及文字是“直接压在渐变上”还是“装在独立背板里”。</p>
+  </header>
+
+  <section class="current">
+    <div>
+      <div class="label">当前效果对照</div>
+      <div class="mock" style="height:150px">
+        <svg class="photo" viewBox="0 0 400 260" preserveAspectRatio="xMidYMid slice"><use href="#photo-day"/></svg>
+        <div class="bottom-title" style="font-size:15px; bottom:12px; text-shadow:none; color:#fff">标题：三步写出高转化文案</div>
+      </div>
+    </div>
+    <div class="note">
+      <b>方案二（自动配色）的实际效果</b>：标题居中、无渐变，靠白字/黑字自适应。在明暗交界的图片上文字仍然被吞掉，这就是要改的原因。下面三套统一把标题移到底部，并加回深色渐层。
+    </div>
+  </section>
+
+  <section class="options">
+    <article class="option">
+      <div class="badge">方案 A</div>
+      <h2>底部大面积渐变</h2>
+      <p class="desc">从底部向上铺一层黑色渐变，越往下越深；标题压在渐变最深处，图片上半部分保持完整。</p>
+      <div class="mock">
+        <svg class="photo" viewBox="0 0 400 260" preserveAspectRatio="xMidYMid slice"><use href="#photo-day"/></svg>
+        <div class="grad-a"></div>
+        <svg class="mark" viewBox="0 0 36 28" fill="currentColor" aria-hidden="true"><path d="M14.4 2.8C8.6 5.6 5.2 10.2 4.8 15.6C6.2 15.1 7.6 14.9 9.1 15C12.7 15.2 15.3 17.9 15.3 21.4C15.3 25 12.4 27.8 8.7 27.8C4.4 27.8 1.2 24.3 1.2 19.2C1.2 11.4 5.8 4.4 13.1 0.8L14.4 2.8ZM33.2 2.8C27.4 5.6 24 10.2 23.6 15.6C25 15.1 26.4 14.9 27.9 15C31.5 15.2 34.1 17.9 34.1 21.4C34.1 25 31.2 27.8 27.5 27.8C23.2 27.8 20 24.3 20 19.2C20 11.4 24.6 4.4 31.9 0.8L33.2 2.8Z"/></svg>
+        <div class="bottom-title">标题：三步写出高转化文案</div>
+      </div>
+      <div class="lists">
+        <div class="list"><h3>优点</h3><ul><li>对比度最稳，白字几乎不会丢</li><li>实现简单，只改 QuoteCover</li><li>图片上半完整保留</li></ul></div>
+        <div class="list"><h3>缺点</h3><ul><li>底部约 70% 区域被压暗</li><li>层次偏传统</li></ul></div>
+      </div>
+      <div class="verdict"><b>推荐场景：</b>文字长度不定、图片来源杂，优先保证看得清。</div>
+    </article>
+
+    <article class="option">
+      <div class="badge">方案 B</div>
+      <h2>局部毛玻璃背板</h2>
+      <p class="desc">不做大面积渐变，只在标题背后放一块深色半透明毛玻璃板，边缘有细高光；白字落在板上，图片其余部分几乎不受影响。</p>
+      <div class="mock">
+        <svg class="photo" viewBox="0 0 400 260" preserveAspectRatio="xMidYMid slice"><use href="#photo-day"/></svg>
+        <svg class="mark" viewBox="0 0 36 28" fill="currentColor" aria-hidden="true"><path d="M14.4 2.8C8.6 5.6 5.2 10.2 4.8 15.6C6.2 15.1 7.6 14.9 9.1 15C12.7 15.2 15.3 17.9 15.3 21.4C15.3 25 12.4 27.8 8.7 27.8C4.4 27.8 1.2 24.3 1.2 19.2C1.2 11.4 5.8 4.4 13.1 0.8L14.4 2.8ZM33.2 2.8C27.4 5.6 24 10.2 23.6 15.6C25 15.1 26.4 14.9 27.9 15C31.5 15.2 34.1 17.9 34.1 21.4C34.1 25 31.2 27.8 27.5 27.8C23.2 27.8 20 24.3 20 19.2C20 11.4 24.6 4.4 31.9 0.8L33.2 2.8Z"/></svg>
+        <div class="glass"><div class="bottom-title">标题：三步写出高转化文案</div></div>
+      </div>
+      <div class="lists">
+        <div class="list"><h3>优点</h3><ul><li>图片遮挡最少</li><li>文字边界清晰，最凸显</li><li>不依赖图片明暗</li></ul></div>
+        <div class="list"><h3>缺点</h3><ul><li>毛玻璃在扩展/旧浏览器需降级</li><li>长标题会撑高背板</li></ul></div>
+      </div>
+      <div class="verdict"><b>推荐场景：</b>想保留图片细节，同时让标题像标签一样清晰。</div>
+    </article>
+
+    <article class="option">
+      <div class="badge">方案 C</div>
+      <h2>底部深色实块 + 渐隐</h2>
+      <p class="desc">底部约一半做成接近实黑的深块，向上快速渐隐；白字加粗并配一条强调色短线，标题视觉权重最高。</p>
+      <div class="mock">
+        <svg class="photo" viewBox="0 0 400 260" preserveAspectRatio="xMidYMid slice"><use href="#photo-day"/></svg>
+        <div class="grad-c"></div>
+        <svg class="mark" viewBox="0 0 36 28" fill="currentColor" aria-hidden="true"><path d="M14.4 2.8C8.6 5.6 5.2 10.2 4.8 15.6C6.2 15.1 7.6 14.9 9.1 15C12.7 15.2 15.3 17.9 15.3 21.4C15.3 25 12.4 27.8 8.7 27.8C4.4 27.8 1.2 24.3 1.2 19.2C1.2 11.4 5.8 4.4 13.1 0.8L14.4 2.8ZM33.2 2.8C27.4 5.6 24 10.2 23.6 15.6C25 15.1 26.4 14.9 27.9 15C31.5 15.2 34.1 17.9 34.1 21.4C34.1 25 31.2 27.8 27.5 27.8C23.2 27.8 20 24.3 20 19.2C20 11.4 24.6 4.4 31.9 0.8L33.2 2.8Z"/></svg>
+        <div>
+          <div class="bottom-title c">标题：三步写出高转化文案</div>
+          <span class="accent-line"></span>
+        </div>
+      </div>
+      <div class="lists">
+        <div class="list"><h3>优点</h3><ul><li>文字最突出、最像封面</li><li>强调色短线强化品牌感</li></ul></div>
+        <div class="list"><h3>缺点</h3><ul><li>底部图片细节损失较多</li><li>深色块面积大，风格更重</li></ul></div>
+      </div>
+      <div class="verdict"><b>推荐场景：</b>标题就是主角，图片更多作为氛围背景。</div>
+    </article>
+  </section>
+
+  <footer>
+    说明：三套方案统一把标题移到底部并加白字投影；都只改 <b>src/components/cards/QuoteCover.tsx</b>，不影响卡片数据。选定后我再落地实现。
+  </footer>
+</div>
+</body>
+</html>
