@@ -391,7 +391,7 @@ export function PromptDetailModal({
                               <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
                                 {editVariables.map((variable) => (
                                   <div key={variable} className="space-y-1">
-                                    <label className="block text-[11px] font-medium text-[#6E6E73] truncate">
+                                    <label className="block text-[13px] font-medium text-[#6E6E73] truncate">
                                       {variable}
                                     </label>
                                     <input
@@ -406,7 +406,7 @@ export function PromptDetailModal({
                                           },
                                         })
                                       }
-                                      className="w-full px-3 py-1.5 rounded-xl bg-white border border-black/[0.08] text-[13px] text-[#1D1D1F] focus:outline-none focus:border-[#0071E3]"
+                                      className="w-full px-3 py-1.5 rounded-xl bg-white border border-black/[0.08] text-[15px] text-[#1D1D1F] focus:outline-none focus:border-[#0071E3]"
                                     />
                                   </div>
                                 ))}
@@ -440,7 +440,7 @@ export function PromptDetailModal({
                         <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
                           {variables.map((variable) => (
                             <div key={variable} className="space-y-1">
-                              <label className="block text-[11px] font-medium text-[#6E6E73] truncate">
+                              <label className="block text-[13px] font-medium text-[#6E6E73] truncate">
                                 {variable}
                               </label>
                               <input
@@ -453,7 +453,7 @@ export function PromptDetailModal({
                                   }))
                                 }
                                 placeholder={`输入 ${variable}`}
-                                className="w-full px-3 py-1.5 rounded-xl bg-white border border-black/[0.08] text-[13px] text-[#1D1D1F] placeholder:text-[#AEAEB2] focus:outline-none focus:border-[#0071E3]"
+                                className="w-full px-3 py-1.5 rounded-xl bg-white border border-black/[0.08] text-[15px] text-[#1D1D1F] placeholder:text-[#AEAEB2] focus:outline-none focus:border-[#0071E3]"
                               />
                             </div>
                           ))}
