@@ -1,8 +1,9 @@
 import React, { useCallback, useEffect, useState } from 'react';
-import { MotionConfig } from 'motion/react';
+import { MotionConfig, motion } from 'motion/react';
 import { ArrowLeft, KeyRound, LogOut } from 'lucide-react';
 import { Toaster } from 'sonner';
 import { AuthModal } from './components/auth/AuthModal';
+import { StatsDashboard } from './components/admin/StatsDashboard';
 import { AuthProvider } from './context/AuthContext';
 import { PromptProvider } from './context/PromptContext';
 import { AdminPage } from './pages/AdminPage';
@@ -33,6 +34,7 @@ export default function AdminApp() {
   const [password, setPassword] = useState('');
   const [authError, setAuthError] = useState('');
   const [authBusy, setAuthBusy] = useState(false);
+  const [view, setView] = useState<'manage' | 'stats'>('manage');
 
   const checkStatus = useCallback((currentToken: string | null) => {
     return fetch('/api/admin/status', {
@@ -219,6 +221,30 @@ export default function AdminApp() {
                 </span>
               </div>
               <div className="flex items-center gap-3">
+                <div className="hidden sm:flex items-center gap-1 rounded-full bg-black/[0.04] p-1">
+                  <button
+                    type="button"
+                    onClick={() => setView('manage')}
+                    className={`px-3.5 py-1.5 rounded-full text-[13px] font-medium transition-colors cursor-pointer ${
+                      view === 'manage'
+                        ? 'bg-white text-[#1D1D1F] shadow-xs'
+                        : 'text-[#6E6E73] hover:text-[#1D1D1F]'
+                    }`}
+                  >
+                    卡片管理
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setView('stats')}
+                    className={`px-3.5 py-1.5 rounded-full text-[13px] font-medium transition-colors cursor-pointer ${
+                      view === 'stats'
+                        ? 'bg-white text-[#1D1D1F] shadow-xs'
+                        : 'text-[#6E6E73] hover:text-[#1D1D1F]'
+                    }`}
+                  >
+                    用户统计
+                  </button>
+                </div>
                 <a
                   href="/"
                   className="px-3 py-1.5 rounded-full text-[13px] text-[#6E6E73] hover:text-[#1D1D1F] hover:bg-black/[0.04] transition-colors"
@@ -237,7 +263,18 @@ export default function AdminApp() {
             </div>
           </header>
 
-          <AdminPage token={token} />
+          {view === 'stats' ? (
+            <motion.main
+              initial={{ opacity: 0, y: 8 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={{ duration: 0.3, ease: [0.16, 1, 0.3, 1] }}
+              className="page-container w-full py-6 sm:py-8"
+            >
+              <StatsDashboard token={token} />
+            </motion.main>
+          ) : (
+            <AdminPage token={token} />
+          )}
           <AuthModal />
         </div>
         </PromptProvider>

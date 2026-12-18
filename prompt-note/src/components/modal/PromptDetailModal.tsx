@@ -464,22 +464,22 @@ export function PromptDetailModal({
                     {/* Full Prompt Content */}
                     <div className={`flex min-h-0 flex-col ${isExtension ? 'min-[600px]:flex-1' : 'sm:flex-1'}`}>
                       <div className="flex items-center justify-between mb-2 gap-3">
-                        <span className="text-[12px] font-medium text-[#86868B] shrink-0">完整提示词模板</span>
+                        <span className="text-[14px] font-medium text-[#86868B] shrink-0">完整提示词模板</span>
                         <div className="flex items-center gap-2 shrink-0">
                           <button
                             type="button"
                             onClick={() => setViewMode(showSource ? 'render' : 'source')}
-                            className="rounded-full bg-[#F5F5F7] px-2.5 py-1 text-[11px] font-medium text-[#6E6E73] hover:bg-[#EAEAEF] hover:text-[#1D1D1F] transition-colors cursor-pointer"
+                            className="rounded-full bg-[#F5F5F7] px-2.5 py-1 text-[13px] font-medium text-[#6E6E73] hover:bg-[#EAEAEF] hover:text-[#1D1D1F] transition-colors cursor-pointer"
                           >
                             {showSource ? '渲染视图' : '源码'}
                           </button>
-                          <span className="text-[11px] text-[#86868B] tabular-nums">
+                          <span className="text-[13px] text-[#86868B] tabular-nums">
                             {finalPromptText.length} 字符
                           </span>
                         </div>
                       </div>
                       {showSource ? (
-                        <pre className={`w-full min-h-[200px] rounded-2xl bg-[#F5F5F7] border border-black/[0.05] p-4 text-[13px] leading-[1.65] text-[#1D1D1F] whitespace-pre-wrap break-words font-[inherit] overflow-y-auto ${isExtension ? 'min-[600px]:min-h-0 min-[600px]:flex-1' : 'sm:min-h-0 sm:flex-1'}`}>
+                        <pre className={`w-full min-h-[200px] rounded-2xl bg-[#F5F5F7] border border-black/[0.05] p-4 text-[16px] leading-[1.65] text-[#1D1D1F] whitespace-pre-wrap break-words font-[inherit] overflow-y-auto ${isExtension ? 'min-[600px]:min-h-0 min-[600px]:flex-1' : 'sm:min-h-0 sm:flex-1'}`}>
                           {finalPromptText}
                         </pre>
                       ) : (
