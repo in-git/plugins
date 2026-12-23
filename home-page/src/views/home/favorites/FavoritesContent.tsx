@@ -1,0 +1,391 @@
+import React from 'react';
+import {
+  ArrowUpRight,
+  Check,
+  Folder,
+  Pencil,
+  Plus,
+  RotateCcw,
+  Trash2,
+} from 'lucide-react';
+import { HintTooltip } from '../../../components/ui';
+import { SiteIcon } from '../../../components/SiteIcon';
+import { DesktopTile } from '../../../components/DesktopTile';
+import { extractDomain } from '../../../utils/url';
+import { BookmarkEntry } from '../../../types';
+import { TRASH_KEY, TREE_SEP } from './constants';
+import { FavoriteActionButton } from './FavoriteActionButton';
+import { BookmarkTreeNode } from './types';
+import { FavoritesController } from './useFavoritesController';
+
+interface FavoritesContentProps {
+  controller: FavoritesController;
+}
+
+export const FavoritesContent: React.FC<FavoritesContentProps> = ({ controller }) => {
+  const {
+    isLightSurface,
+    bookmarksLoading,
+    bookmarksError,
+    bookmarksLocked,
+    selectedKey,
+    viewMode,
+    trashEntries,
+    visibleTrash,
+    visibleEmptyFolders,
+    visibleBookmarks,
+    visibleCount,
+    loadMoreTotal,
+    contentTotal,
+    isBookmarkAdded,
+    folderIdByPathKey,
+    sidebarDropKey,
+    dragEndAtRef,
+    listScrollRef,
+    onReloadBookmarks,
+    onRestoreTrashEntry,
+    onAddToDesktop,
+    loadMore,
+    handleListScroll,
+    handleBookmarkClick,
+    addFolderToDesktop,
+    openEmptyFolder,
+    handleDragEnded,
+    handleFolderDragStart,
+    handleBookmarkDragStart,
+    handleSidebarDragOver,
+    handleSidebarDragLeave,
+    handleSidebarDrop,
+    setBookmarkToEdit,
+    setBookmarkToDelete,
+    setEntryToDelete,
+  } = controller;
+
+  const renderLoadMoreHint = () => (
+    <div className="py-4 text-center text-[11px] text-slate-400 dark:text-slate-500">
+      {visibleCount < loadMoreTotal ? (
+        <>
+          <div className="mb-2">
+            已显示 {Math.min(visibleCount, loadMoreTotal)} / {loadMoreTotal} 项
+          </div>
+          <button
+            type="button"
+            onClick={loadMore}
+            className="px-3 py-1.5 rounded-lg text-xs font-medium text-blue-600 dark:text-blue-400 border border-slate-200 dark:border-[var(--app-dark-border)] hover:bg-blue-500/10 transition-colors"
+          >
+            点击加载更多
+          </button>
+        </>
+      ) : (
+        `已加载全部 ${loadMoreTotal} 项`
+      )}
+    </div>
+  );
+
+  const renderBookmarkActions = (bm: BookmarkEntry) => {
+    const added = isBookmarkAdded(bm);
+    return (
+      <>
+        <FavoriteActionButton
+          label={added ? '已添加' : '添加到桌面'}
+          icon={added ? <Check className="w-3.5 h-3.5" /> : <Plus className="w-3.5 h-3.5" />}
+          tone={added ? 'success' : 'primary'}
+          disabled={added}
+          onClick={() => onAddToDesktop(bm, null)}
+        />
+        <FavoriteActionButton
+          label={bookmarksLocked ? '请先解锁安全锁' : '编辑网页'}
+          icon={<Pencil className="w-3.5 h-3.5" />}
+          disabled={bookmarksLocked}
+          onClick={() => setBookmarkToEdit(bm)}
+        />
+        <FavoriteActionButton
+          label={bookmarksLocked ? '请先解锁安全锁' : '移入回收站'}
+          icon={<Trash2 className="w-3.5 h-3.5" />}
+          tone="danger"
+          disabled={bookmarksLocked}
+          onClick={() => setBookmarkToDelete(bm)}
+        />
+      </>
+    );
+  };
+
+  const renderEmptyFolderList = () =>
+    visibleEmptyFolders.map((node) => (
+      <div
+        key={`empty-folder-${node.key}`}
+        draggable
+        title="点击查看目录，拖拽到弹窗外即可添加到桌面"
+        onClick={() => openEmptyFolder(node)}
+        onDragStart={(e) => handleFolderDragStart(e, node)}
+        onDragEnd={handleDragEnded}
+        onDragOver={(e) => handleSidebarDragOver(e, node.key)}
+        onDragLeave={(e) => handleSidebarDragLeave(e, node.key)}
+        onDrop={(e) => handleSidebarDrop(e, folderIdByPathKey.get(node.key), node.key)}
+        className={`group flex items-center justify-between gap-3 py-3.5 px-1 cursor-pointer active:cursor-grabbing rounded-xl ${
+          sidebarDropKey === node.key ? 'ring-2 ring-blue-500 bg-blue-500/10' : ''
+        }`}
+      >
+        <div className="flex items-center gap-3 min-w-0">
+          <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-amber-500/12 text-amber-600 dark:text-amber-400">
+            <Folder className="h-4 w-4" />
+          </div>
+          <div className="min-w-0">
+            <div className="flex items-center gap-2">
+              <span className="truncate text-sm font-medium">{node.name}</span>
+              <span className="shrink-0 rounded-md bg-slate-100 px-1.5 py-0.5 text-[10px] text-slate-500 dark:bg-white/10 dark:text-[var(--app-dark-muted)]">
+                空目录
+              </span>
+            </div>
+            <div className="mt-1 truncate text-xs text-slate-500 dark:text-[var(--app-dark-muted)]">
+              {node.key.split(TREE_SEP).join(' / ')}
+            </div>
+          </div>
+        </div>
+        <div onClick={(e) => e.stopPropagation()}>
+          <FavoriteActionButton
+            label="添加空目录到桌面"
+            aria-label={`将空目录 ${node.name} 添加到桌面`}
+            icon={<Plus className="h-3.5 w-3.5" />}
+            tone="primary"
+            onClick={() => addFolderToDesktop(node)}
+          />
+        </div>
+      </div>
+    ));
+
+  const renderBookmarkList = () =>
+    visibleBookmarks.map((bm) => (
+      <div
+        key={bm.id}
+        draggable
+        title={
+          isBookmarkAdded(bm)
+            ? '已添加，点击打开链接'
+            : '点击打开链接，拖拽到弹窗外即可添加到桌面'
+        }
+        onClick={() => handleBookmarkClick(bm.url)}
+        onDragStart={(e) => handleBookmarkDragStart(e, bm)}
+        onDragEnd={handleDragEnded}
+        className="group flex items-center justify-between gap-3 py-3.5 px-1 cursor-pointer active:cursor-grabbing"
+      >
+        <div className="flex items-center gap-3 min-w-0">
+          <SiteIcon title={bm.title} url={bm.url} size="sm" />
+          <div className="min-w-0">
+            <div className="flex items-center gap-1.5">
+              <button
+                type="button"
+                onClick={(e) => {
+                  e.stopPropagation();
+                  handleBookmarkClick(bm.url);
+                }}
+                className="cursor-pointer text-sm font-medium hover:text-blue-600 transition-colors truncate text-left"
+              >
+                {bm.title}
+              </button>
+              <ArrowUpRight className="w-3.5 h-3.5 opacity-0 group-hover:opacity-60 transition-opacity shrink-0" />
+            </div>
+            <div className="flex items-center gap-1.5 text-xs text-slate-500 dark:text-[var(--app-dark-muted)] mt-1 truncate">
+              <span className="truncate">{extractDomain(bm.url)}</span>
+              <span aria-hidden="true">·</span>
+              <span className="shrink-0">{bm.category}</span>
+              <span aria-hidden="true">·</span>
+              <span className="truncate">{bm.description}</span>
+            </div>
+          </div>
+        </div>
+        <div
+          className="flex items-center gap-1.5 shrink-0"
+          onClick={(e) => e.stopPropagation()}
+        >
+          {renderBookmarkActions(bm)}
+        </div>
+      </div>
+    ));
+
+  const renderEmptyFolderGrid = () =>
+    visibleEmptyFolders.map((node: BookmarkTreeNode) => (
+      <div
+        key={`empty-folder-${node.key}`}
+        draggable
+        onDragStart={(e) => handleFolderDragStart(e, node)}
+        onDragEnd={handleDragEnded}
+        onDragOver={(e) => handleSidebarDragOver(e, node.key)}
+        onDragLeave={(e) => handleSidebarDragLeave(e, node.key)}
+        onDrop={(e) => handleSidebarDrop(e, folderIdByPathKey.get(node.key), node.key)}
+        className={sidebarDropKey === node.key ? 'rounded-xl ring-2 ring-blue-500 bg-blue-500/10' : ''}
+      >
+        <DesktopTile
+          title={node.name}
+          count={0}
+          isLightSurface={isLightSurface}
+          tooltip={`${node.key.split(TREE_SEP).join(' / ')} — 空目录`}
+          dragCursor
+          onOpen={() => openEmptyFolder(node)}
+          icon={<Folder className="h-1/2 w-1/2 text-amber-500" />}
+          actions={
+            <FavoriteActionButton
+              className="h-6 w-6 rounded-lg"
+              label="添加空目录到桌面"
+              icon={<Plus className="h-3.5 w-3.5" />}
+              tone="primary"
+              onClick={() => addFolderToDesktop(node)}
+            />
+          }
+        />
+      </div>
+    ));
+
+  const renderBookmarkGrid = () => (
+    <div className="grid grid-cols-[repeat(auto-fill,minmax(96px,1fr))] gap-x-8 gap-y-10 justify-items-center py-4">
+      {renderEmptyFolderGrid()}
+      {visibleBookmarks.map((bm) => {
+        const added = isBookmarkAdded(bm);
+        return (
+          <div
+            key={bm.id}
+            draggable
+            onDragStart={(e) => handleBookmarkDragStart(e, bm)}
+            onDragEnd={handleDragEnded}
+          >
+            <DesktopTile
+              title={bm.title}
+              isLightSurface={isLightSurface}
+              tooltip={bm.title}
+              dragCursor
+              onOpen={() => handleBookmarkClick(bm.url)}
+              site={{ title: bm.title, url: bm.url }}
+              indicators={
+                added ? (
+                  <HintTooltip label="已添加">
+                    <span className="absolute -right-1 -top-1 z-10 flex h-5 w-5 items-center justify-center rounded-full bg-green-500 text-white shadow-sm">
+                      <Check className="h-3 w-3" strokeWidth={3} />
+                    </span>
+                  </HintTooltip>
+                ) : undefined
+              }
+              actions={
+                <>
+                  <FavoriteActionButton
+                    className="h-6 w-6 rounded-lg"
+                    label={added ? '已添加' : '添加到桌面'}
+                    icon={added ? <Check className="w-3.5 h-3.5" /> : <Plus className="w-3.5 h-3.5" />}
+                    tone={added ? 'success' : 'primary'}
+                    disabled={added}
+                    onClick={() => onAddToDesktop(bm, null)}
+                  />
+                  <FavoriteActionButton
+                    className="h-6 w-6 rounded-lg"
+                    label={bookmarksLocked ? '请先解锁安全锁' : '编辑网页'}
+                    icon={<Pencil className="w-3.5 h-3.5" />}
+                    disabled={bookmarksLocked}
+                    onClick={() => setBookmarkToEdit(bm)}
+                  />
+                  <FavoriteActionButton
+                    className="h-6 w-6 rounded-lg"
+                    label={bookmarksLocked ? '请先解锁安全锁' : '移入回收站'}
+                    icon={<Trash2 className="w-3.5 h-3.5" />}
+                    tone="danger"
+                    disabled={bookmarksLocked}
+                    onClick={() => setBookmarkToDelete(bm)}
+                  />
+                </>
+              }
+            />
+          </div>
+        );
+      })}
+    </div>
+  );
+
+  return (
+    <div
+      ref={listScrollRef}
+      onScroll={handleListScroll}
+      className={`flex-1 overflow-y-auto desk-scroll px-5 ${
+        viewMode === 'list' || selectedKey === TRASH_KEY
+          ? 'divide-y divide-slate-200/70 dark:divide-white/10'
+          : ''
+      }`}
+    >
+      {selectedKey === TRASH_KEY ? (
+        trashEntries.length === 0 ? (
+          <div className="py-16 text-center text-xs text-slate-500 dark:text-[var(--app-dark-muted)]">
+            回收站为空
+          </div>
+        ) : (
+          <>
+            {visibleTrash.map((entry) => (
+              <div
+                key={entry.id}
+                className="flex items-center justify-between gap-3 py-3.5 px-1"
+              >
+                <div className="flex items-center gap-3 min-w-0">
+                  <SiteIcon title={entry.title} url={entry.url} size="sm" />
+                  <div className="min-w-0">
+                    <div className="text-sm font-medium truncate">{entry.title}</div>
+                    <div className="text-xs text-slate-500 dark:text-[var(--app-dark-muted)] truncate mt-0.5">
+                      {entry.path?.length ? entry.path.join(' / ') : '根目录'}
+                      {' · '}
+                      {new Date(entry.deletedAt).toLocaleString('zh-CN')}
+                    </div>
+                    <div className="text-[11px] text-slate-400 dark:text-slate-500 truncate mt-0.5">
+                      {extractDomain(entry.url)}
+                    </div>
+                  </div>
+                </div>
+                <div className="flex items-center gap-1.5 shrink-0">
+                  <FavoriteActionButton
+                    label={bookmarksLocked ? '请先解锁安全锁' : '还原到收藏夹'}
+                    icon={<RotateCcw className="w-3.5 h-3.5" />}
+                    tone="primary"
+                    disabled={bookmarksLocked}
+                    onClick={() => void onRestoreTrashEntry(entry.id)}
+                  />
+                  <FavoriteActionButton
+                    label={bookmarksLocked ? '请先解锁安全锁' : '彻底删除'}
+                    icon={<Trash2 className="w-3.5 h-3.5" />}
+                    tone="danger"
+                    disabled={bookmarksLocked}
+                    onClick={() => setEntryToDelete(entry)}
+                  />
+                </div>
+              </div>
+            ))}
+            {renderLoadMoreHint()}
+          </>
+        )
+      ) : bookmarksLoading ? (
+        <div className="py-16 text-center text-xs text-slate-500 dark:text-[var(--app-dark-muted)]">
+          正在读取浏览器收藏夹...
+        </div>
+      ) : bookmarksError ? (
+        <div className="py-16 px-8 text-center">
+          <div className="text-xs text-red-600 dark:text-red-400">{bookmarksError}</div>
+          <button
+            type="button"
+            onClick={onReloadBookmarks}
+            className="mt-3 px-3 py-1.5 rounded-lg text-xs text-blue-600 dark:text-blue-400 hover:bg-blue-500/10 transition-colors"
+          >
+            重新读取
+          </button>
+        </div>
+      ) : contentTotal === 0 ? (
+        <div className="py-16 text-center text-xs text-slate-500 dark:text-[var(--app-dark-muted)]">
+          没有找到符合条件的收藏网页或空目录
+        </div>
+      ) : viewMode === 'grid' ? (
+        <>
+          {renderBookmarkGrid()}
+          {renderLoadMoreHint()}
+        </>
+      ) : (
+        <>
+          {renderEmptyFolderList()}
+          {renderBookmarkList()}
+          {renderLoadMoreHint()}
+        </>
+      )}
+    </div>
+  );
+};

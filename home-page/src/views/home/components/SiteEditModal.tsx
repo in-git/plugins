@@ -17,6 +17,7 @@ interface SiteEditModalProps {
   site: WebSiteItem;
   initialFolderId?: string | null;
   folderOptions: Array<{ folder: FolderItem; pathLabel: string }>;
+  description?: string;
   onSaveSite: (payload: {
     siteId: string;
     title: string;
@@ -31,6 +32,7 @@ export const SiteEditModal: React.FC<SiteEditModalProps> = ({
   site,
   initialFolderId = null,
   folderOptions,
+  description = '修改网站名称、地址或存放位置',
   onSaveSite,
   onClose,
 }) => {
@@ -87,7 +89,7 @@ export const SiteEditModal: React.FC<SiteEditModalProps> = ({
             <div>
               <h2 className="text-sm font-semibold tracking-tight">编辑网页</h2>
               <p className="text-[11px] text-slate-500 dark:text-[var(--app-dark-muted)] mt-0.5">
-                修改网站名称、地址或存放位置
+                {description}
               </p>
             </div>
           </div>

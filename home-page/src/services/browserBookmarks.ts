@@ -67,6 +67,14 @@ function removeNode(api: BookmarksApi, id: string): Promise<void> {
   return promisifyVoid((callback) => api.remove(id, callback));
 }
 
+function updateNode(
+  api: BookmarksApi,
+  id: string,
+  changes: chrome.bookmarks.UpdateChanges
+): Promise<BookmarkNode> {
+  return promisifyResult((callback) => api.update(id, changes, callback));
+}
+
 function moveNode(
   api: BookmarksApi,
   id: string,
@@ -236,6 +244,17 @@ export async function removeBrowserBookmark(id: string): Promise<void> {
   if (!api) throw new Error('当前环境不支持浏览器收藏夹 API');
   console.log('[WenlongHome] 触发浏览器收藏夹删除事件:', id);
   await removeNode(api, id);
+}
+
+export async function updateBrowserBookmark(
+  id: string,
+  title: string,
+  url: string
+): Promise<void> {
+  const api = getBookmarksApi();
+  if (!api) throw new Error('当前环境不支持浏览器收藏夹 API');
+  console.log('[WenlongHome] 触发浏览器收藏夹更新事件:', id, title, url);
+  await updateNode(api, id, { title, url: normalizeUrl(url) });
 }
 
 // targetFolderId 为 null 时移动到浏览器默认收藏根目录。

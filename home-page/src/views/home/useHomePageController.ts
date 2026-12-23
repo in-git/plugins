@@ -18,6 +18,7 @@ import {
   restoreBookmarkFromTrash,
   subscribeBrowserBookmarks,
   TrashBookmarkEntry,
+  updateBrowserBookmark,
 } from '../../services/browserBookmarks';
 import {
   AppSettings,
@@ -559,6 +560,19 @@ export function useHomePageController() {
     [bookmarks, showToast]
   );
 
+  const handleUpdateBookmark = useCallback(
+    async (id: string, title: string, url: string) => {
+      try {
+        await updateBrowserBookmark(id, title, url);
+        await reloadBookmarks();
+        showToast(`已保存「${title}」`);
+      } catch {
+        showToast('编辑收藏失败，请检查浏览器收藏夹权限。');
+      }
+    },
+    [reloadBookmarks, showToast]
+  );
+
   const handleMoveBookmarkToFolder = useCallback(
     async (id: string, targetFolderId: string | null) => {
       try {
@@ -755,6 +769,7 @@ export function useHomePageController() {
       handleAddBookmarkToDesktop,
       handleAddBookmarkFolderToDesktop,
       handleDeleteBookmark,
+      handleUpdateBookmark,
       handleMoveBookmarkToFolder,
       handleRestoreBookmark,
       handleDeleteBookmarkPermanently,
