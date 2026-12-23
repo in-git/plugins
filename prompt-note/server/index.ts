@@ -10,7 +10,7 @@ import { countTitleChars, truncateTitle } from '../src/constants/limits';
 
 const PORT = Number(process.env.API_PORT) || 3031;
 const TITLE_MAX_LENGTH = 64;
-// 封面图片以 WebP data URL（base64）存库，需低于 express.json 的 2mb 请求体上限
+// 封面图片以 WebP data URL（base64）存库，需低于单张卡片的图片长度上限
 const MAX_COVER_IMAGE_LENGTH = 1_500_000;
 const DATA_DIR = path.resolve(process.cwd(), 'data');
 const DB_PATH = process.env.PROMPTNOTE_DB_PATH
@@ -95,6 +95,12 @@ db.exec(`
     sort_order  INTEGER NOT NULL DEFAULT 0,
     created_at  INTEGER NOT NULL,
     UNIQUE (user_id, name)
+  );
+
+  CREATE TABLE IF NOT EXISTS github_accounts (
+    github_id  TEXT PRIMARY KEY,
+    user_id    TEXT NOT NULL,
+    created_at INTEGER NOT NULL
   );
 `);
 
@@ -481,7 +487,8 @@ app.use((req, res, next) => {
   next();
 });
 
-app.use(express.json({ limit: '2mb' }));
+// 备份导入会一次性提交全部卡片（含 base64 封面），上限需高于前端 20MB 备份文件限制
+app.use(express.json({ limit: '25mb' }));
 
 // 清理过期会话（启动 + 每小时）
 const cleanExpiredTokens = () => {
@@ -574,6 +581,218 @@ app.post('/api/auth/logout', requireUser, (req, res) => {
   const token = extractToken(req);
   if (token) db.prepare('DELETE FROM user_tokens WHERE token_hash = ?').run(hashToken(token));
   res.json({ ok: true });
+});
+
+// ===== GitHub OAuth 登录（Authorization Code Flow） =====
+// GitHub OAuth App 的回调地址只能精确匹配一个，故线上与本地开发各自使用一套应用配置。
+interface GithubOAuthConfig {
+  clientId: string;
+  clientSecret: string;
+  callbackUrl: string;
+}
+
+const GITHUB_PROD_CONFIG: GithubOAuthConfig = {
+  clientId: process.env.GITHUB_CLIENT_ID?.trim() || '',
+  clientSecret: process.env.GITHUB_CLIENT_SECRET?.trim() || '',
+  callbackUrl: process.env.GITHUB_CALLBACK_URL?.trim() || 'https://mx2d.cn/prompt-note/',
+};
+// 本地开发用单独的 OAuth App（Authorization callback URL 填 http://localhost:3030/）
+const GITHUB_DEV_CONFIG: GithubOAuthConfig = {
+  clientId: process.env.GITHUB_DEV_CLIENT_ID?.trim() || '',
+  clientSecret: process.env.GITHUB_DEV_CLIENT_SECRET?.trim() || '',
+  callbackUrl: process.env.GITHUB_DEV_CALLBACK_URL?.trim() || 'http://localhost:3030/',
+};
+const GITHUB_STATE_TTL_MS = 10 * 60 * 1000;
+const GITHUB_API_TIMEOUT_MS = 10_000;
+
+function githubEnabled(config: GithubOAuthConfig): boolean {
+  return Boolean(config.clientId && config.clientSecret);
+}
+
+function isLocalGithubRequest(req: express.Request): boolean {
+  const host = req.headers.host || '';
+  const origin = req.headers.origin || '';
+  return (
+    /^(localhost|127\.0\.0\.1)(:\d+)?$/.test(host) ||
+    /^https?:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/.test(origin)
+  );
+}
+
+function githubConfigFor(req: express.Request): GithubOAuthConfig {
+  return isLocalGithubRequest(req) ? GITHUB_DEV_CONFIG : GITHUB_PROD_CONFIG;
+}
+
+function sanitizeRedirect(value: string): string {
+  return value.startsWith('/') && !value.startsWith('//') && !value.includes('\\') ? value : '';
+}
+
+/** state 使用对应配置的 clientSecret 做 HMAC 签名，防 CSRF，并绑定 client_id 与 callback_url */
+function signGithubState(
+  config: GithubOAuthConfig,
+  payload: { nonce: string; exp: number; redirect: string }
+): string {
+  const body = Buffer.from(
+    JSON.stringify({ ...payload, cid: config.clientId, cb: config.callbackUrl })
+  ).toString('base64url');
+  const sig = crypto
+    .createHmac('sha256', config.clientSecret)
+    .update(body)
+    .digest('base64url');
+  return `${body}.${sig}`;
+}
+
+function verifyGithubState(state: string, config: GithubOAuthConfig): { redirect: string } | null {
+  const parts = state.split('.');
+  if (parts.length !== 2) return null;
+  const [body, sig] = parts;
+  const expected = crypto
+    .createHmac('sha256', config.clientSecret)
+    .update(body)
+    .digest('base64url');
+  if (!safeEqual(sig, expected)) return null;
+  try {
+    const parsed = JSON.parse(Buffer.from(body, 'base64url').toString('utf8')) as {
+      exp?: unknown;
+      redirect?: unknown;
+      cid?: unknown;
+      cb?: unknown;
+    };
+    if (
+      typeof parsed.exp !== 'number' ||
+      parsed.exp <= Date.now() ||
+      parsed.cid !== config.clientId ||
+      parsed.cb !== config.callbackUrl
+    ) {
+      return null;
+    }
+    return {
+      redirect:
+        typeof parsed.redirect === 'string' && sanitizeRedirect(parsed.redirect)
+          ? parsed.redirect
+          : '/myprompts',
+    };
+  } catch {
+    return null;
+  }
+}
+
+function createGithubUser(login: string): AuthUser {
+  const base = login.replace(/[^A-Za-z0-9_-]/g, '').slice(0, 24) || 'github';
+  let username = base;
+  let suffix = 1;
+  while (db.prepare('SELECT id FROM users WHERE username = ?').get(username)) {
+    const tail = `-${suffix++}`;
+    username = `${base.slice(0, 24 - tail.length)}${tail}`;
+  }
+  const id = `user-${Date.now()}-${crypto.randomBytes(4).toString('hex')}`;
+  // password_hash 使用不可通过 verifyPassword 校验的标记，GitHub 用户只能用 OAuth 登录
+  db.prepare(
+    'INSERT INTO users (id, username, password_hash, created_at) VALUES (?, ?, ?, ?)'
+  ).run(id, username, 'github-oauth', Date.now());
+  return { id, username };
+}
+
+// 生成 GitHub 授权地址
+app.get('/api/auth/github/url', (req, res) => {
+  const config = githubConfigFor(req);
+  if (!githubEnabled(config)) {
+    res.status(503).json({ error: 'GitHub 登录暂未配置，请联系管理员。' });
+    return;
+  }
+  const redirect =
+    sanitizeRedirect(typeof req.query.redirect === 'string' ? req.query.redirect : '') ||
+    '/myprompts';
+  const state = signGithubState(config, {
+    nonce: crypto.randomBytes(16).toString('hex'),
+    exp: Date.now() + GITHUB_STATE_TTL_MS,
+    redirect,
+  });
+  const url = new URL('https://github.com/login/oauth/authorize');
+  url.searchParams.set('client_id', config.clientId);
+  url.searchParams.set('redirect_uri', config.callbackUrl);
+  url.searchParams.set('scope', 'read:user');
+  url.searchParams.set('state', state);
+  res.json({ url: url.toString() });
+});
+
+// 用 GitHub 回调的 code 换取 access_token，映射到本地用户并签发本项目 token
+app.post('/api/auth/github/exchange', async (req, res) => {
+  const config = githubConfigFor(req);
+  if (!githubEnabled(config)) {
+    res.status(503).json({ error: 'GitHub 登录暂未配置，请联系管理员。' });
+    return;
+  }
+  const code = typeof req.body?.code === 'string' ? req.body.code.trim() : '';
+  const state = typeof req.body?.state === 'string' ? req.body.state.trim() : '';
+  const verified = verifyGithubState(state, config);
+  if (!code || !verified) {
+    res.status(400).json({ error: 'GitHub 授权已失效，请重新登录。' });
+    return;
+  }
+  try {
+    const tokenResponse = await fetch('https://github.com/login/oauth/access_token', {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        Accept: 'application/json',
+        'User-Agent': 'prompt-note',
+      },
+      body: JSON.stringify({
+        client_id: config.clientId,
+        client_secret: config.clientSecret,
+        code,
+        redirect_uri: config.callbackUrl,
+      }),
+      signal: AbortSignal.timeout(GITHUB_API_TIMEOUT_MS),
+    });
+    const tokenData = (await tokenResponse.json()) as {
+      access_token?: string;
+      error_description?: string;
+    };
+    if (!tokenResponse.ok || !tokenData.access_token) {
+      res.status(401).json({ error: tokenData.error_description || 'GitHub 授权失败，请重新登录。' });
+      return;
+    }
+
+    const profileResponse = await fetch('https://api.github.com/user', {
+      headers: {
+        Authorization: `Bearer ${tokenData.access_token}`,
+        Accept: 'application/vnd.github+json',
+        'User-Agent': 'prompt-note',
+      },
+      signal: AbortSignal.timeout(GITHUB_API_TIMEOUT_MS),
+    });
+    if (!profileResponse.ok) {
+      res.status(502).json({ error: '获取 GitHub 用户信息失败，请稍后重试。' });
+      return;
+    }
+    const profile = (await profileResponse.json()) as { id?: number; login?: string };
+    if (typeof profile.id !== 'number' || typeof profile.login !== 'string' || !profile.login) {
+      res.status(502).json({ error: 'GitHub 用户信息不完整，请稍后重试。' });
+      return;
+    }
+    const githubId = String(profile.id);
+
+    let user = db
+      .prepare(`
+        SELECT u.id AS id, u.username AS username
+        FROM github_accounts g JOIN users u ON u.id = g.user_id
+        WHERE g.github_id = ?
+      `)
+      .get(githubId) as AuthUser | undefined;
+
+    if (!user) {
+      user = createGithubUser(profile.login);
+      db.prepare(
+        'INSERT INTO github_accounts (github_id, user_id, created_at) VALUES (?, ?, ?)'
+      ).run(githubId, user.id, Date.now());
+    }
+
+    res.json({ token: issueUserToken(user.id), user, redirect: verified.redirect });
+  } catch (err) {
+    console.error('[github-oauth]', err);
+    res.status(502).json({ error: 'GitHub 登录服务暂时不可用，请稍后重试。' });
+  }
 });
 
 // 心跳：前端定时调用以刷新在线状态；requireUser 会自动刷新活跃时间
@@ -1693,6 +1912,26 @@ app.post('/api/admin/backup/import', requireAdmin, (req, res) => {
   }
   res.json({ ok: true, ...result });
 });
+
+// 统一处理请求体解析等中间件异常（如 413 请求体过大、400 JSON 格式错误），始终返回 JSON
+app.use(
+  (
+    error: Error & { status?: number; type?: string },
+    _req: express.Request,
+    res: express.Response,
+    _next: express.NextFunction
+  ) => {
+    const status = error.status && error.status >= 400 && error.status < 500 ? error.status : 500;
+    const message =
+      status === 413 || error.type === 'entity.too.large'
+        ? '导入内容过大，请选择不超过 20MB 的备份文件'
+        : status === 400
+          ? '请求数据格式不正确'
+          : '服务器处理失败，请稍后重试';
+    if (status >= 500) console.error('[api] unhandled error:', error);
+    res.status(status).json({ error: message });
+  }
+);
 
 app.listen(PORT, () => {
   console.log(`[api] 文龙AI提示词便签 API running at http://localhost:${PORT}`);

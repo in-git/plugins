@@ -9,7 +9,7 @@ export function Navbar() {
   const isMine = location.pathname.startsWith('/myprompts');
 
   return (
-    <header className="sticky top-0 z-40 w-full backdrop-blur-2xl bg-[#F5F5F7]/85 border-b border-black/[0.06]">
+    <header className="sticky top-0 z-40 w-full bg-white border-b border-black/[0.06]">
       <div className="page-container w-full h-16 flex items-center justify-between gap-8">
         {/* Zone 1: Brand Wordmark */}
         <Link

@@ -34,6 +34,21 @@ interface AdminPageProps {
 
 const PAGE_SIZE_OPTIONS = [12, 20, 50];
 
+/** 安全解析 JSON 响应，避免服务端返回 HTML 错误页时出现原生 JSON 解析报错 */
+async function readJsonResponse<T>(res: Response): Promise<T> {
+  let data: unknown;
+  try {
+    data = await res.json();
+  } catch {
+    throw new Error(`服务器返回了非 JSON 响应（HTTP ${res.status}），请检查后端服务或部署网关`);
+  }
+  if (!res.ok) {
+    const error = (data as { error?: string } | null)?.error;
+    throw new Error(error || `HTTP ${res.status}`);
+  }
+  return data as T;
+}
+
 export function AdminPage({ token }: AdminPageProps) {
   const { notifyCategoriesChanged } = useCategories();
   const [view, setView] = useState<'list' | 'create' | 'edit'>('list');
@@ -100,8 +115,7 @@ export function AdminPage({ token }: AdminPageProps) {
       const res = await fetch('/api/admin/backup', {
         headers: { Authorization: `Bearer ${token}` },
       });
-      if (!res.ok) throw new Error(`HTTP ${res.status}`);
-      const backup = (await res.json()) as CloudCardsBackup;
+      const backup = await readJsonResponse<CloudCardsBackup>(res);
       const blob = new Blob([JSON.stringify(backup, null, 2)], {
         type: 'application/json;charset=utf-8',
       });
@@ -155,8 +169,7 @@ export function AdminPage({ token }: AdminPageProps) {
         },
         body: JSON.stringify({ backup: importPreview.backup, mode: importMode }),
       });
-      const data = (await res.json()) as CloudBackupApplyResult & { error?: string };
-      if (!res.ok) throw new Error(data.error || `HTTP ${res.status}`);
+      const data = await readJsonResponse<CloudBackupApplyResult>(res);
       setImportPreview(null);
       toast.success(
         `导入完成：新增 ${data.added} 张，跳过 ${data.skipped} 张，冲突保留 ${data.conflicted} 张，新增分类 ${data.categoriesAdded} 个，收藏 ${data.favoritesAdded} 个`

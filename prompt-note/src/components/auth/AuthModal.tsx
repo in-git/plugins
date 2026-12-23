@@ -1,15 +1,16 @@
 import React, { useEffect, useState } from 'react';
 import { motion } from 'motion/react';
-import { LogIn, UserPlus, X } from 'lucide-react';
+import { Github, LogIn, UserPlus, X } from 'lucide-react';
 import { toast } from 'sonner';
 import { useAuth } from '../../context/AuthContext';
 
 export function AuthModal() {
-  const { authModal, closeAuth, login, register } = useAuth();
+  const { authModal, closeAuth, login, register, loginWithGithub } = useAuth();
   const [mode, setMode] = useState<'login' | 'register'>(authModal.mode);
   const [username, setUsername] = useState('');
   const [password, setPassword] = useState('');
   const [busy, setBusy] = useState(false);
+  const [githubBusy, setGithubBusy] = useState(false);
   const [error, setError] = useState('');
 
   useEffect(() => {
@@ -18,6 +19,7 @@ export function AuthModal() {
     setUsername('');
     setPassword('');
     setError('');
+    setGithubBusy(false);
   }, [authModal.open, authModal.mode]);
 
   useEffect(() => {
@@ -47,6 +49,20 @@ export function AuthModal() {
       toast.error(message);
     } finally {
       setBusy(false);
+    }
+  };
+
+  const handleGithub = async () => {
+    if (githubBusy || busy) return;
+    setError('');
+    setGithubBusy(true);
+    try {
+      await loginWithGithub();
+    } catch (err) {
+      const message = err instanceof Error ? err.message : 'GitHub 登录失败，请稍后重试';
+      setError(message);
+      toast.error(message);
+      setGithubBusy(false);
     }
   };
 
@@ -123,6 +139,22 @@ export function AuthModal() {
             {busy ? '请稍候…' : isRegister ? '注册并登录' : '登录'}
           </button>
         </form>
+
+        <div className="my-5 flex items-center gap-3">
+          <span className="h-px flex-1 bg-black/[0.08]" />
+          <span className="text-[11px] text-[#AEAEB2]">或</span>
+          <span className="h-px flex-1 bg-black/[0.08]" />
+        </div>
+
+        <button
+          type="button"
+          onClick={handleGithub}
+          disabled={githubBusy || busy}
+          className="flex w-full cursor-pointer items-center justify-center gap-2 rounded-xl border border-black/[0.12] bg-white px-4 py-2.5 text-[13px] font-semibold text-[#1D1D1F] transition hover:bg-[#F5F5F7] disabled:cursor-not-allowed disabled:opacity-60"
+        >
+          <Github className="h-4 w-4" />
+          {githubBusy ? '正在跳转…' : '使用 GitHub 登录'}
+        </button>
 
         <p className="mt-5 text-center text-[12px] text-[#86868B]">
           {isRegister ? '已有账号？' : '还没有账号？'}
