@@ -105,6 +105,14 @@ export function clearHistory() {
   return saveHistory([]);
 }
 
+export async function setHistoryFolder(urls, folderId) {
+  const existing = await getHistory();
+  const chosen = new Set(urls);
+  return saveHistory(existing.map((item) => (
+    chosen.has(item.url) ? { ...item, folderId: folderId || null } : item
+  )));
+}
+
 export function getHistoryTree() {
   if (!chrome?.storage?.local?.get) return Promise.resolve([]);
   return new Promise((resolve) => {

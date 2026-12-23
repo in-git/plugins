@@ -10,6 +10,7 @@ import { buildFolderTree, findFolder, findFolderPath, getFolderAncestors } from 
 
 const WIDTH = 560;
 const HEIGHT = 300;
+const TREE_WIDTH = 200;
 const MARGIN = 12;
 const OFFSET_RATIO = 0.1;
 const OFFSET_Y = -40;
@@ -36,6 +37,7 @@ function mount() {
   let state = {
     open: false,
     over: false,
+    hoverPanel: false,
     position: { x: MARGIN, y: MARGIN },
     mode: 'browser',
     trees: { local: null, browser: null },
@@ -83,7 +85,7 @@ function mount() {
     const mode = state.mode;
     state = { ...state, treeLoading: true, treeError: '' };
     render();
-    const request = mode === 'local' ? getHistoryTree() : fetchLocalTree();
+    const request = mode === 'local' ? fetchLocalTree() : getHistoryTree();
     return request.then((data) => {
       const tree = buildFolderTree(data);
       const selectedId = findFolder(tree, state.selected[mode]) ? state.selected[mode] : 'root';
@@ -120,13 +122,14 @@ function mount() {
       ...state,
       open: true,
       over: false,
+      hoverPanel: false,
       position: { x: box.x, y: box.y }
     };
     render();
   }
 
   function hide() {
-    state = { ...state, open: false, over: false };
+    state = { ...state, open: false, over: false, hoverPanel: false };
     render();
   }
 
@@ -134,6 +137,12 @@ function mount() {
     const { x, y } = state.position;
     const { w, h } = size();
     return e.clientX >= x && e.clientX <= x + w && e.clientY >= y && e.clientY <= y + h;
+  }
+
+  function isOverDropZone(e) {
+    const { x, y } = state.position;
+    const { w, h } = size();
+    return e.clientX >= x + TREE_WIDTH && e.clientX <= x + w && e.clientY >= y && e.clientY <= y + h;
   }
 
   // 拖拽经过文件夹时视为拖入该目录；含子文件夹则自动展开
@@ -216,8 +225,7 @@ function mount() {
     }
     const dt = e.dataTransfer;
     const mode = state.mode;
-    // 本地模式目录来自本地存储，后端不识别其 id，上传落入后端根目录
-    const parentId = mode === 'local' ? 'root' : state.selected[mode];
+    const parentId = state.selected[mode];
     hide();
     if (mode === 'local') {
       uploadDroppedImages(dt, parentId);
@@ -260,20 +268,21 @@ function mount() {
     if (overPanel) {
       try { e.dataTransfer.dropEffect = 'copy'; } catch (err) { /* 忽略 */ }
       const hoverChanged = hoverFolder(e);
+      const overDropZone = isOverDropZone(e);
       if (dragOverCount < 5 || !state.over) {
-        console.log(LOG, 'dragover over panel', { clientX: e.clientX, clientY: e.clientY, types });
+        console.log(LOG, 'dragover over panel', { clientX: e.clientX, clientY: e.clientY, types, overDropZone });
       }
-      if (!state.over || hoverChanged) {
-        if (!state.over) state = { ...state, over: true };
+      if (state.over !== overDropZone || hoverChanged || !state.hoverPanel) {
+        state = { ...state, over: overDropZone, hoverPanel: true };
         render();
       }
       dragOverCount += 1;
       return;
     }
     try { e.dataTransfer.dropEffect = 'none'; } catch (err) { /* 忽略 */ }
-    if (state.over) {
+    if (state.over || state.hoverPanel) {
       console.log(LOG, 'dragover left panel', { clientX: e.clientX, clientY: e.clientY });
-      state = { ...state, over: false };
+      state = { ...state, over: false, hoverPanel: false };
       render();
     }
   }, true);
@@ -298,7 +307,7 @@ function mount() {
       if (changes.mode) {
         state = { ...state, mode: changes.mode.newValue === 'local' ? 'local' : 'browser' };
         loadTree();
-      } else if (changes[HISTORY_TREE_KEY] && state.mode === 'local') {
+      } else if (changes[HISTORY_TREE_KEY] && state.mode === 'browser') {
         loadTree();
       }
     });

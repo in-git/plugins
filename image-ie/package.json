@@ -1,6 +1,6 @@
 {
   "name": "image-ie",
-  "version": "0.1.14",
+  "version": "0.1.25",
   "private": true,
   "type": "module",
   "scripts": {

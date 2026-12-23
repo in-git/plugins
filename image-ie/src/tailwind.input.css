@@ -10,6 +10,8 @@ body {
   --ii-grouped: 246 246 247;
   --ii-separator: 0 0 0;
   --ii-blue: 0 122 255;
+  --ii-sidebar: 245 245 247;
+  --ii-sidebar-accent: 0 0 0;
   color-scheme: light;
 }
 
@@ -22,6 +24,8 @@ body {
     --ii-grouped: 44 44 46;
     --ii-separator: 255 255 255;
     --ii-blue: 10 132 255;
+    --ii-sidebar: 34 34 36;
+    --ii-sidebar-accent: 255 255 255;
     color-scheme: dark;
   }
 }
@@ -37,4 +41,22 @@ body {
 
 .ii-root * {
   box-sizing: border-box;
+}
+
+.ii-root ::-webkit-scrollbar {
+  width: 7px;
+  height: 7px;
+}
+
+.ii-root ::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+.ii-root ::-webkit-scrollbar-thumb {
+  background: rgba(128, 128, 134, 0.28);
+  border-radius: 9999px;
+}
+
+.ii-root ::-webkit-scrollbar-thumb:hover {
+  background: rgba(128, 128, 134, 0.45);
 }

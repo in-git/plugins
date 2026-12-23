@@ -9,7 +9,9 @@ export default {
         surface: 'rgb(var(--ii-surface) / <alpha-value>)',
         grouped: 'rgb(var(--ii-grouped) / <alpha-value>)',
         separator: 'rgb(var(--ii-separator) / <alpha-value>)',
-        blue: 'rgb(var(--ii-blue) / <alpha-value>)'
+        blue: 'rgb(var(--ii-blue) / <alpha-value>)',
+        sidebar: 'rgb(var(--ii-sidebar) / <alpha-value>)',
+        'sidebar-accent': 'rgb(var(--ii-sidebar-accent) / <alpha-value>)'
       },
       fontFamily: {
         sans: [
