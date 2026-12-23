@@ -1,4 +1,4 @@
-const MIME_EXT = {
+const MIME_TO_EXT = {
   'image/png': 'png',
   'image/jpeg': 'jpg',
   'image/jpg': 'jpg',
@@ -93,13 +93,120 @@ export function createZip(files) {
 
 function extFrom(item, mime) {
   const clean = (mime || '').split(';')[0].trim().toLowerCase();
-  if (MIME_EXT[clean]) return MIME_EXT[clean];
+  if (MIME_TO_EXT[clean]) return MIME_TO_EXT[clean];
   const m = /\/([^/?#]+)$/.exec(item.url || '');
   if (m) {
     const ext = m[1].split('.').pop()?.toLowerCase();
-    if (ext && MIME_EXT['image/' + ext]) return MIME_EXT['image/' + ext];
+    if (ext && MIME_TO_EXT['image/' + ext]) return MIME_TO_EXT['image/' + ext];
   }
   return 'png';
+}
+
+function parseMeta(item) {
+  const url = String(item?.url || '');
+  const dataUrl = /^data:/i.test(url);
+  let mime = '';
+  let size = null;
+  let name = '';
+  if (dataUrl) {
+    const m = /^data:([^;,]+)?([^,]*),([\s\S]*)$/i.exec(url);
+    mime = m?.[1] || '';
+    const body = m?.[3] || '';
+    if (/;base64/i.test(m?.[2] || '')) {
+      const clean = body.replace(/\s/g, '');
+      size = Math.floor(clean.length * 3 / 4) - (clean.endsWith('==') ? 2 : clean.endsWith('=') ? 1 : 0);
+    } else {
+      try { size = new TextEncoder().encode(decodeURIComponent(body)).length; } catch { size = body.length; }
+    }
+  } else {
+    try {
+      name = decodeURIComponent(new URL(url).pathname.split('/').pop() || '');
+    } catch (err) { /* 忽略 */ }
+  }
+  return { url, dataUrl, mime, size, name };
+}
+
+export function formatBytes(bytes) {
+  if (bytes == null || !Number.isFinite(bytes)) return '';
+  if (bytes < 1024) return `${bytes} B`;
+  if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`;
+  return `${(bytes / (1024 * 1024)).toFixed(2)} MB`;
+}
+
+const infoCache = new Map();
+
+export function getItemInfo(item) {
+  const url = item?.url;
+  if (!url) return Promise.resolve(null);
+  if (infoCache.has(url)) return infoCache.get(url);
+  const meta = parseMeta(item);
+  const task = (async () => {
+    let size = meta.size;
+    let mime = meta.mime;
+    let width = 0;
+    let height = 0;
+    try {
+      const res = await fetch(url);
+      if (res.ok) {
+        const blob = await res.blob();
+        size = blob.size;
+        if (blob.type) mime = blob.type.split(';')[0].trim();
+        if (typeof createImageBitmap === 'function') {
+          try {
+            const bmp = await createImageBitmap(blob);
+            width = bmp.width;
+            height = bmp.height;
+            bmp.close();
+          } catch (err) { /* 忽略 */ }
+        }
+      }
+    } catch (err) { /* 忽略 */ }
+    if (!width || !height) {
+      const dim = await new Promise((resolve) => {
+        const img = new Image();
+        img.onload = () => resolve({ width: img.naturalWidth, height: img.naturalHeight });
+        img.onerror = () => resolve({ width: 0, height: 0 });
+        img.src = url;
+      });
+      width = dim.width;
+      height = dim.height;
+    }
+    let hostname = '';
+    try { hostname = new URL(url).hostname; } catch (err) { /* 忽略 */ }
+    return {
+      url,
+      origin: meta.dataUrl || item.origin === 'local' ? '本地' : '浏览器',
+      mime,
+      size,
+      width,
+      height,
+      name: meta.name || `image.${extFrom(item, mime)}`,
+      hostname: meta.dataUrl ? '' : hostname,
+      addedAt: item.addedAt,
+      dataUrl: meta.dataUrl
+    };
+  })();
+  infoCache.set(url, task);
+  return task;
+}
+
+export async function saveAsItem(item) {
+  const res = await fetch(item.url);
+  if (!res.ok) throw new Error('读取失败');
+  const blob = await res.blob();
+  const mime = blob.type || parseMeta(item).mime || 'image/png';
+  const baseName = (parseMeta(item).name || 'image').replace(/\.[^.]+$/, '');
+  const filename = `${baseName}.${extFrom(item, mime)}`;
+  const objectUrl = URL.createObjectURL(blob);
+  try {
+    if (chrome?.downloads?.download) {
+      await chrome.downloads.download({ url: objectUrl, filename, saveAs: true });
+      return;
+    }
+    saveBlob(blob, filename);
+  } finally {
+    setTimeout(() => URL.revokeObjectURL(objectUrl), 60000);
+  }
 }
 
 function saveBlob(blob, filename) {

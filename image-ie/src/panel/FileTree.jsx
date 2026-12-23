@@ -23,11 +23,11 @@ export default function FileTree({
     });
   };
 
-  const indent = large ? 16 : 14;
-  const rowSize = large ? 'h-[32px] text-[13px]' : 'h-[26px] text-[12px]';
-  const chevronBox = large ? 'h-[18px] w-[16px]' : 'h-[16px] w-[14px]';
-  const chevronSize = large ? 'h-[12px] w-[12px]' : 'h-[10px] w-[10px]';
-  const folderSize = large ? 'h-[18px] w-[18px]' : 'h-[14px] w-[14px]';
+  const indent = large ? 18 : 14;
+  const rowSize = large ? 'h-[38px] text-[14px]' : 'h-[26px] text-[12px]';
+  const chevronBox = large ? 'h-[22px] w-[18px]' : 'h-[16px] w-[14px]';
+  const chevronSize = large ? 'h-[14px] w-[14px]' : 'h-[10px] w-[10px]';
+  const folderSize = large ? 'h-[22px] w-[22px]' : 'h-[14px] w-[14px]';
   const rows = getVisibleRows(nodes, expanded);
 
   return (
@@ -96,7 +96,7 @@ export default function FileTree({
               {draft && draft.parentId === row.id && (
                 <form
                   onSubmit={draft.onSubmit}
-                  style={{ paddingLeft: 6 + (row.depth + 1) * indent + (large ? 21 : 17) }}
+                  style={{ paddingLeft: 6 + (row.depth + 1) * indent + (large ? 25 : 17) }}
                   className="flex flex-col gap-[3px] py-[2px] pr-[8px]"
                 >
                   <div className="flex items-center gap-[4px]">

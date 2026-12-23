@@ -3,10 +3,106 @@ import {
   getHistory, getHistoryTree, HISTORY_TREE_KEY,
   removeHistory, saveHistoryTree
 } from '../lib/chrome';
-import { downloadItems } from '../lib/download';
+import { downloadItems, formatBytes, getItemInfo, saveAsItem } from '../lib/download';
+import { qrDataUrl } from '../lib/qr';
 import FileTree from '../panel/FileTree';
 import { appendFolder, buildFolderTree, findFolder, getFolderAncestors } from '../panel/folderTree';
 import { CheckIcon, CloseIcon, DownloadIcon, ImagePlaceholderIcon, PlusIcon, TrashIcon } from '../shared/icons';
+
+function ImageCard({ item, checked, onToggle, onRemove, onDownload, onSaveAs, onQr }) {
+  const [hover, setHover] = useState(false);
+  const [info, setInfo] = useState(null);
+
+  useEffect(() => {
+    if (!hover || info) return undefined;
+    let alive = true;
+    getItemInfo(item).then((data) => {
+      if (alive) setInfo(data);
+    });
+    return () => { alive = false; };
+  }, [hover, info, item]);
+
+  const detail = info ? [
+    info.origin,
+    info.mime,
+    info.width && info.height ? `${info.width}×${info.height}` : '',
+    info.size != null ? formatBytes(info.size) : ''
+  ].filter(Boolean).join(' · ') : '';
+
+  return (
+    <div
+      className={`group relative mb-[10px] break-inside-avoid overflow-hidden rounded-[10px] border bg-surface ${
+        checked ? 'border-blue ring-2 ring-blue/40' : 'border-separator/[0.08]'
+      }`}
+      onMouseEnter={() => setHover(true)}
+      onMouseLeave={() => setHover(false)}
+    >
+      <button
+        type="button"
+        onClick={() => onToggle(item.url)}
+        className="block w-full outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-blue/70"
+      >
+        <img src={item.url} alt="" className="block h-auto w-full" />
+      </button>
+      <button
+        type="button"
+        aria-label={checked ? '取消选择' : '选择'}
+        onClick={() => onToggle(item.url)}
+        className={`absolute left-[6px] top-[6px] z-20 flex h-[22px] w-[22px] items-center justify-center rounded-full border transition-colors ${
+          checked ? 'border-blue bg-blue text-white' : 'border-white/80 bg-black/35 text-transparent'
+        }`}
+      >
+        <CheckIcon className="h-[13px] w-[13px]" />
+      </button>
+      <button
+        type="button"
+        aria-label="删除"
+        onClick={() => onRemove(item.url)}
+        className="absolute right-[6px] top-[6px] z-20 flex h-[26px] w-[26px] items-center justify-center rounded-full bg-black/55 text-white opacity-0 transition-opacity hover:bg-black/75 group-hover:opacity-100 focus-visible:opacity-100"
+      >
+        <CloseIcon className="h-[12px] w-[12px]" />
+      </button>
+      {hover && (
+        <div className="pointer-events-none absolute inset-0 z-10 flex flex-col justify-between bg-black/70 p-[8px] text-[11px] leading-[1.4] text-white">
+          {info && (
+            <div className="space-y-[2px] break-all">
+              <div className="truncate font-medium">{info.name}</div>
+              {detail && <div>{detail}</div>}
+              {info.hostname && <div>{info.hostname}</div>}
+              {info.addedAt && <div>{new Date(info.addedAt).toLocaleString('zh-CN', { hour12: false })}</div>}
+              <div className="line-clamp-2 opacity-80">
+                {info.dataUrl ? `${info.url.slice(0, 80)}… (${info.url.length})` : info.url}
+              </div>
+            </div>
+          )}
+          <div className="pointer-events-auto flex gap-[5px]">
+            <button
+              type="button"
+              onClick={(e) => { e.stopPropagation(); onDownload(item); }}
+              className="flex h-[24px] flex-1 items-center justify-center rounded-[6px] bg-white/20 text-[11px] text-white transition-colors hover:bg-white/35"
+            >
+              下载
+            </button>
+            <button
+              type="button"
+              onClick={(e) => { e.stopPropagation(); onSaveAs(item); }}
+              className="flex h-[24px] flex-1 items-center justify-center rounded-[6px] bg-white/20 text-[11px] text-white transition-colors hover:bg-white/35"
+            >
+              另存为
+            </button>
+            <button
+              type="button"
+              onClick={(e) => { e.stopPropagation(); onQr(item, e.currentTarget); }}
+              className="flex h-[24px] flex-1 items-center justify-center rounded-[6px] bg-white/20 text-[11px] text-white transition-colors hover:bg-white/35"
+            >
+              二维码
+            </button>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
 
 export default function History() {
   const [items, setItems] = useState([]);
@@ -17,6 +113,7 @@ export default function History() {
   const [saving, setSaving] = useState(false);
   const [selected, setSelected] = useState(() => new Set());
   const [notice, setNotice] = useState('');
+  const [qr, setQr] = useState(null);
 
   useEffect(() => {
     console.log('[image-ie][history] mount, loading list');
@@ -97,13 +194,42 @@ export default function History() {
     setSelected((prev) => new Set(items.filter((it) => !prev.has(it.url)).map((it) => it.url)));
   };
 
+  const showNotice = (message) => {
+    setNotice(message);
+    setTimeout(() => setNotice((current) => (current === message ? '' : current)), 2500);
+  };
+
   const downloadSelected = async () => {
     const chosen = items.filter((it) => selected.has(it.url));
     if (!chosen.length) return;
     const { failed } = await downloadItems(chosen);
-    if (failed) {
-      setNotice(`${failed} 张图片下载失败`);
-      setTimeout(() => setNotice(''), 2500);
+    if (failed) showNotice(`${failed} 张图片下载失败`);
+  };
+
+  const downloadOne = async (item) => {
+    const { failed } = await downloadItems([item]);
+    if (failed) showNotice('下载失败');
+  };
+
+  const saveAsOne = async (item) => {
+    try {
+      await saveAsItem(item);
+    } catch (err) {
+      showNotice('另存为失败');
+    }
+  };
+
+  const showQr = (item, button) => {
+    try {
+      const src = qrDataUrl(item.url);
+      const rect = button.getBoundingClientRect();
+      setQr({
+        src,
+        x: Math.max(12, Math.min(rect.left, window.innerWidth - 216)),
+        y: Math.max(12, Math.min(rect.bottom + 8, window.innerHeight - 240))
+      });
+    } catch (err) {
+      showNotice(err?.message || '二维码生成失败');
     }
   };
 
@@ -190,43 +316,18 @@ export default function History() {
           </div>
         ) : (
           <div className="columns-2 gap-[10px] p-[16px] sm:columns-3 md:columns-4 lg:columns-5">
-            {items.map((item) => {
-              const checked = selected.has(item.url);
-              return (
-                <div
-                  key={item.url}
-                  className={`group relative mb-[10px] break-inside-avoid overflow-hidden rounded-[10px] border bg-surface ${
-                    checked ? 'border-blue ring-2 ring-blue/40' : 'border-separator/[0.08]'
-                  }`}
-                >
-                  <button
-                    type="button"
-                    onClick={() => toggleSelect(item.url)}
-                    className="block w-full outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-blue/70"
-                  >
-                    <img src={item.url} alt="" className="block h-auto w-full" />
-                  </button>
-                  <button
-                    type="button"
-                    aria-label={checked ? '取消选择' : '选择'}
-                    onClick={() => toggleSelect(item.url)}
-                    className={`absolute left-[6px] top-[6px] flex h-[22px] w-[22px] items-center justify-center rounded-full border transition-colors ${
-                      checked ? 'border-blue bg-blue text-white' : 'border-white/80 bg-black/35 text-transparent'
-                    }`}
-                  >
-                    <CheckIcon className="h-[13px] w-[13px]" />
-                  </button>
-                  <button
-                    type="button"
-                    aria-label="删除"
-                    onClick={() => remove(item.url)}
-                    className="absolute right-[6px] top-[6px] flex h-[26px] w-[26px] items-center justify-center rounded-full bg-black/55 text-white opacity-0 transition-opacity hover:bg-black/75 group-hover:opacity-100 focus-visible:opacity-100"
-                  >
-                    <CloseIcon className="h-[12px] w-[12px]" />
-                  </button>
-                </div>
-              );
-            })}
+            {items.map((item) => (
+              <ImageCard
+                key={item.url}
+                item={item}
+                checked={selected.has(item.url)}
+                onToggle={toggleSelect}
+                onRemove={remove}
+                onDownload={downloadOne}
+                onSaveAs={saveAsOne}
+                onQr={showQr}
+              />
+            ))}
           </div>
         )}
       </div>
@@ -237,6 +338,25 @@ export default function History() {
         </div>
       )}
 
+      {qr && (
+        <>
+          <div className="fixed inset-0 z-30" onClick={() => setQr(null)} />
+          <div
+            className="fixed z-40 flex flex-col items-center gap-[8px] rounded-[12px] bg-surface p-[12px] shadow-[0_12px_40px_rgba(0,0,0,0.25)]"
+            style={{ left: qr.x, top: qr.y }}
+          >
+            <img src={qr.src} alt="二维码" className="h-[180px] w-[180px]" />
+            <button
+              type="button"
+              aria-label="关闭"
+              onClick={() => setQr(null)}
+              className="flex h-[26px] w-[26px] items-center justify-center rounded-full text-secondary transition-colors hover:bg-grouped hover:text-label"
+            >
+              <CloseIcon className="h-[14px] w-[14px]" />
+            </button>
+          </div>
+        </>
+      )}
     </div>
   );
 }

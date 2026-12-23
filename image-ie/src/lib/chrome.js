@@ -89,7 +89,8 @@ export function saveHistory(items) {
 export async function addHistory(added) {
   const existing = await getHistory();
   const seen = new Set(existing.map((item) => item.url));
-  const unique = added.filter((item) => item?.url && !seen.has(item.url));
+  const unique = added.filter((item) => item?.url && !seen.has(item.url))
+    .map((item) => ({ ...item, addedAt: Date.now() }));
   console.log(LOG, 'addHistory', { added: added.length, unique: unique.length, existing: existing.length });
   if (!unique.length) return existing;
   return saveHistory([...unique, ...existing]);

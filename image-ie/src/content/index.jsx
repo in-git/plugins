@@ -83,7 +83,7 @@ function mount() {
     const mode = state.mode;
     state = { ...state, treeLoading: true, treeError: '' };
     render();
-    const request = mode === 'local' ? fetchLocalTree() : getHistoryTree();
+    const request = mode === 'local' ? getHistoryTree() : fetchLocalTree();
     return request.then((data) => {
       const tree = buildFolderTree(data);
       const selectedId = findFolder(tree, state.selected[mode]) ? state.selected[mode] : 'root';
@@ -216,7 +216,8 @@ function mount() {
     }
     const dt = e.dataTransfer;
     const mode = state.mode;
-    const parentId = state.selected[mode];
+    // 本地模式目录来自本地存储，后端不识别其 id，上传落入后端根目录
+    const parentId = mode === 'local' ? 'root' : state.selected[mode];
     hide();
     if (mode === 'local') {
       uploadDroppedImages(dt, parentId);
@@ -297,7 +298,7 @@ function mount() {
       if (changes.mode) {
         state = { ...state, mode: changes.mode.newValue === 'local' ? 'local' : 'browser' };
         loadTree();
-      } else if (changes[HISTORY_TREE_KEY] && state.mode === 'browser') {
+      } else if (changes[HISTORY_TREE_KEY] && state.mode === 'local') {
         loadTree();
       }
     });

@@ -315,6 +315,7 @@ export function encodeQr(text) {
   if (!version) throw new Error('内容过长，无法生成二维码');
   const codewords = interleave(encodeData(text, version), version);
   const base = makeMatrix(version);
+  drawCodewords(base, codewords);
   let best = null;
   let bestPenalty = Infinity;
   for (let mask = 0; mask < 8; mask++) {
