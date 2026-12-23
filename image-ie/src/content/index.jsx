@@ -1,11 +1,11 @@
 import { createRoot } from 'react-dom/client';
 import Panel from '../panel/Panel';
-import { collectDroppedImages, extractImageUrls, isDraggableImage, isImageFile } from '../panel/drag';
+import { collectDroppedImages, collectOriginalCandidates, extractImageUrls, isDraggableImage, isImageFile } from '../panel/drag';
 import {
   addHistory, getBrowserTarget, getHistoryTree, getStoredMode, getStoredTarget,
   HISTORY_TREE_KEY, saveBrowserTarget, saveTarget
 } from '../lib/chrome';
-import { fetchLocalTree, fetchRemoteImage, uploadLocalFiles } from '../shared/localApi';
+import { fetchLocalTree, fetchRemoteImage, probeImageUrl, uploadLocalFiles } from '../shared/localApi';
 import { buildFolderTree, findFolder, findFolderPath, getFolderAncestors } from '../panel/folderTree';
 
 const WIDTH = 560;
@@ -40,6 +40,7 @@ function mount() {
     hoverPanel: false,
     position: { x: MARGIN, y: MARGIN },
     dragImageUrl: '',
+    dragImageCandidates: [],
     mode: 'browser',
     trees: { local: null, browser: null },
     treeLoading: false,
@@ -137,7 +138,7 @@ function mount() {
   }
 
   function hide() {
-    state = { ...state, open: false, over: false, hoverPanel: false, dragImageUrl: '' };
+    state = { ...state, open: false, over: false, hoverPanel: false, dragImageUrl: '', dragImageCandidates: [] };
     render();
   }
 
@@ -206,13 +207,29 @@ function mount() {
   }
 
   // [禁止修改] 同步读取拖放数据，随后在后台上传；面板关闭不影响上传
-  function uploadDroppedImages(dt, parentId, extraUrls = []) {
+  async function resolveOriginalUrl(candidates) {
+    const urls = [...new Set(candidates)].slice(0, 10);
+    if (!urls.length) return null;
+    const probes = await Promise.all(urls.map((url) => probeImageUrl(url).catch(() => null)));
+    const valid = probes
+      .map((probe, index) => ({ probe, index }))
+      .filter(({ probe }) => probe?.ok);
+    if (!valid.length) return null;
+    valid.sort((a, b) => (b.probe.size - a.probe.size) || (a.index - b.index));
+    return urls[valid[0].index];
+  }
+
+  function uploadDroppedImages(dt, parentId, extraUrls = [], resolvedUrl = null) {
     let files = Array.from(dt.files || []).filter(isImageFile);
     if (!files.length) {
       const untyped = Array.from(dt.files || []).filter((f) => !f.type && !/\./.test(f.name || ''));
       if (untyped.length) files = untyped;
     }
-    const urls = [...new Set([...extraUrls, ...extractImageUrls(dt)])];
+    const urls = [...new Set([
+      ...(resolvedUrl ? [resolvedUrl] : []),
+      ...extraUrls,
+      ...extractImageUrls(dt)
+    ])];
     console.log(LOG, 'local upload sources', {
       types: Array.from(dt.types || []),
       files: files.map((f) => ({ name: f.name, type: f.type, size: f.size })),
@@ -261,15 +278,34 @@ function mount() {
     const mode = state.mode;
     const parentId = state.selected[mode];
     const extraUrls = state.dragImageUrl ? [state.dragImageUrl] : [];
+    const candidates = state.dragImageCandidates || [];
+    const readData = (type) => {
+      try { return dt.getData(type); } catch (err) { return ''; }
+    };
+    const html = readData('text/html');
+    const uriList = readData('text/uri-list');
+    const plain = readData('text/plain');
+    const snapshot = {
+      files: Array.from(dt.files || []),
+      types: Array.from(dt.types || []),
+      getData: (type) => (
+        type === 'text/html' ? html
+          : type === 'text/uri-list' ? uriList
+            : type === 'text/plain' ? plain : ''
+      )
+    };
     hide();
-    if (mode === 'local') {
-      uploadDroppedImages(dt, parentId, extraUrls);
-      return;
-    }
-    const addedPromise = Promise.resolve(collectDroppedImages(dt));
-    addedPromise.then((added) => {
-      console.log(LOG, 'drop collected', added.map((item) => ({ origin: item.origin, length: item.url.length, url: item.url.slice(0, 120) })));
-      if (added.length) return addHistory(added);
+    Promise.resolve(resolveOriginalUrl(candidates)).then((resolvedUrl) => {
+      console.log(LOG, 'resolved original', resolvedUrl);
+      if (mode === 'local') {
+        uploadDroppedImages(snapshot, parentId, extraUrls, resolvedUrl);
+        return null;
+      }
+      return Promise.resolve(collectDroppedImages(snapshot, resolvedUrl ? [resolvedUrl] : []))
+        .then((added) => {
+          console.log(LOG, 'drop collected', added.map((item) => ({ origin: item.origin, length: item.url.length, url: item.url.slice(0, 120) })));
+          if (added.length) return addHistory(added);
+        });
     }).catch((err) => {
       console.log(LOG, 'drop save error', err);
     });
@@ -285,7 +321,11 @@ function mount() {
     });
     if (!isDraggableImage(e.target)) return;
     const img = e.target.tagName === 'IMG' ? e.target : e.target.querySelector?.('img');
-    state = { ...state, dragImageUrl: img?.currentSrc || img?.src || '' };
+    state = {
+      ...state,
+      dragImageUrl: img?.currentSrc || img?.src || '',
+      dragImageCandidates: collectOriginalCandidates(img, document)
+    };
     show(e.clientX, e.clientY);
   }, true);
 

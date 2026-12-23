@@ -45,7 +45,21 @@ async function fetchImage(url) {
   return { name, type, base64: toBase64(await blob.arrayBuffer()) };
 }
 
+async function probeImage(url) {
+  let res = await fetch(url, { method: 'HEAD' });
+  let type = res.headers.get('content-type') || '';
+  if (!res.ok || !/^image\//i.test(type)) {
+    res = await fetch(url, { headers: { Range: 'bytes=0-2047' } });
+    type = res.headers.get('content-type') || '';
+  }
+  const size = Number(res.headers.get('content-length') || 0) || 0;
+  return { ok: res.ok && /^image\//i.test(type), type, size, url: res.url || url };
+}
+
 async function handle(message) {
+  if (message.type === 'image:probe') {
+    return { data: await probeImage(message.url) };
+  }
   if (message.type === 'image:fetch') {
     return { data: await fetchImage(message.url) };
   }
@@ -73,7 +87,7 @@ async function handle(message) {
 }
 
 chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
-  if (!message || !['image:fetch', 'local:tree', 'local:createFolder', 'local:upload'].includes(message.type)) return false;
+  if (!message || !['image:probe', 'image:fetch', 'local:tree', 'local:createFolder', 'local:upload'].includes(message.type)) return false;
   handle(message)
     .then((result) => sendResponse(result))
     .catch((err) => sendResponse({ error: err?.message || String(err) }));

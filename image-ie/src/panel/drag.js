@@ -109,10 +109,126 @@ function readBlobUrl(url) {
     .catch(() => null);
 }
 
+const FULL_DATA_KEYS = [
+  'data-full', 'data-full-image', 'data-fullsrc', 'data-original', 'data-original-src',
+  'data-large', 'data-large-src', 'data-hd', 'data-hq', 'data-highres', 'data-raw',
+  'data-zoom', 'data-big', 'data-image', 'data-img', 'data-href', 'data-url', 'data-src'
+];
+
+const RESIZE_PARAMS = [
+  'w', 'h', 'width', 'height', 'size', 'thumb', 'thumbnail', 'crop', 'fit',
+  'q', 'quality', 'fm', 'format', 's', 'sx', 'sy', 'auto', 'dpr'
+];
+
+function toAbsoluteUrl(url, base) {
+  try { return new URL(url, base).href; } catch (err) { return ''; }
+}
+
+function parseSrcset(srcset, base) {
+  if (!srcset) return [];
+  return String(srcset).split(',')
+    .map((part) => {
+      const [url, descriptor] = part.trim().split(/\s+/);
+      const w = /^(\d+)w$/.exec(descriptor || '');
+      const d = /^([\d.]+)x$/.exec(descriptor || '');
+      return { url: toAbsoluteUrl(url, base), weight: w ? Number(w[1]) : d ? Number(d[1]) * 1000 : 0 };
+    })
+    .filter((it) => it.url && /^https?:/i.test(it.url))
+    .sort((a, b) => b.weight - a.weight)
+    .map((it) => it.url);
+}
+
+function upgradeThumbnail(url) {
+  const out = [];
+  try {
+    const u = new URL(url);
+    const stripped = u.pathname.replace(/[-_](?:\d{2,5}x\d{2,5}|\d{2,5})(?=\.[a-z0-9]{2,5}$)/i, '');
+    if (stripped !== u.pathname) {
+      const next = new URL(url);
+      next.pathname = stripped;
+      out.push(next.href);
+    }
+    const segments = [
+      [/\/thumbs?\//i, '/full/'],
+      [/\/thumbnails?\//i, '/original/'],
+      [/\/small\//i, '/large/'],
+      [/\/medium\//i, '/large/'],
+      [/\/preview\//i, '/original/']
+    ];
+    for (const [re, replacement] of segments) {
+      if (re.test(u.pathname)) {
+        const next = new URL(url);
+        next.pathname = u.pathname.replace(re, replacement);
+        out.push(next.href);
+      }
+    }
+    for (const param of RESIZE_PARAMS) {
+      if (u.searchParams.has(param)) u.searchParams.delete(param);
+    }
+    if (u.href !== url) out.push(u.href);
+  } catch (err) { /* 忽略 */ }
+  return out;
+}
+
+// 通用原图候选：DOM 大图属性、srcset、通用缩略图 URL 升级、页面元数据
+export function collectOriginalCandidates(img, doc = document) {
+  if (!img || img.nodeType !== 1) return [];
+  const base = doc.baseURI || location.href;
+  const groups = [[], [], [], [], []];
+  const add = (group, url) => {
+    try {
+      const abs = toAbsoluteUrl(url, base);
+      if (abs && /^(https?:|data:image|blob:)/i.test(abs) && !groups[group].includes(abs)) {
+        groups[group].push(abs);
+      }
+    } catch (err) { /* 忽略 */ }
+  };
+  const readAttrs = (el) => {
+    if (!el || el.nodeType !== 1) return;
+    for (const key of FULL_DATA_KEYS) {
+      const value = el.getAttribute?.(key);
+      if (!value) continue;
+      const trimmed = value.trim();
+      if (/^(?:[^\s]+\s+\d+[wx]\s*,?)+$/.test(trimmed)) {
+        for (const u of parseSrcset(trimmed, base)) add(1, u);
+      } else {
+        add(/full|original|hd|hq|highres|raw|zoom|big|large/i.test(key) ? 0 : 1, trimmed);
+      }
+    }
+  };
+
+  readAttrs(img);
+  for (const u of parseSrcset(img.getAttribute('srcset'), base)) add(1, u);
+  const picture = img.closest?.('picture');
+  for (const source of picture?.querySelectorAll?.('source[srcset]') || []) {
+    for (const u of parseSrcset(source.getAttribute('srcset'), base)) add(1, u);
+  }
+  const direct = [img.currentSrc, img.src].filter(Boolean);
+  for (const url of direct) add(3, url);
+  for (const url of [...groups[0], ...groups[1], ...groups[3]]) {
+    for (const up of upgradeThumbnail(url)) add(2, up);
+  }
+
+  let node = img.parentElement;
+  for (let depth = 0; node && depth < 6; depth++, node = node.parentElement) {
+    readAttrs(node);
+    const href = node.getAttribute?.('href');
+    if (href && /\.(?:png|jpe?g|gif|webp|avif|bmp)(?:\?|#|$)/i.test(href)) add(3, href);
+  }
+
+  for (const selector of ['meta[property="og:image"]', 'meta[name="twitter:image"]', 'link[rel="image_src"]']) {
+    const el = doc.querySelector?.(selector);
+    const url = el?.getAttribute?.('content') || el?.getAttribute?.('href');
+    if (url) add(4, url);
+  }
+
+  return [...new Set([...groups[0], ...groups[1], ...groups[2], ...groups[3], ...groups[4]])];
+}
+
 // 同步读取 DataTransfer，避免事件结束后数据失效
-export function collectDroppedImages(dt) {
+export function collectDroppedImages(dt, extraUrls = []) {
   if (!dt) return Promise.resolve([]);
-  const urls = extractImageUrls(dt)
+  const urls = [...new Set([...extraUrls, ...extractImageUrls(dt)])]
     .map((url) => {
       try {
         return new URL(url, location.href).href;

@@ -34,6 +34,12 @@ export async function createLocalFolder(name, parentId) {
   return res.data;
 }
 
+export async function probeImageUrl(url) {
+  const res = await call({ type: 'image:probe', url });
+  if (res.error) throw new Error(res.error);
+  return res.data;
+}
+
 export async function fetchRemoteImage(url) {
   const res = await call({ type: 'image:fetch', url });
   if (res.error) throw new Error(res.error);
