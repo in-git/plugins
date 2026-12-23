@@ -1,6 +1,6 @@
 import { createRoot } from 'react-dom/client';
 import Panel from '../panel/Panel';
-import { collectDroppedImages, extractImageUrls, hasImageFiles, isDraggableImage, isImageFile } from '../panel/drag';
+import { collectDroppedImages, extractImageUrls, isDraggableImage, isImageFile } from '../panel/drag';
 import {
   addHistory, getBrowserTarget, getHistoryTree, getStoredMode, getStoredTarget,
   HISTORY_TREE_KEY, saveBrowserTarget, saveTarget
@@ -238,8 +238,6 @@ function mount() {
       console.log(LOG, 'drop ignored (panel closed)');
       return;
     }
-    e.preventDefault();
-    e.stopPropagation();
     const overPanel = isOverPanel(e);
     const inPanel = overPanel || state.over;
     console.log(LOG, 'drop', {
@@ -257,6 +255,8 @@ function mount() {
       hide();
       return;
     }
+    e.preventDefault();
+    e.stopPropagation();
     const dt = e.dataTransfer;
     const mode = state.mode;
     const parentId = state.selected[mode];
@@ -292,17 +292,10 @@ function mount() {
   let dragOverCount = 0;
   document.addEventListener('dragover', (e) => {
     const types = Array.from(e.dataTransfer?.types || []);
-    if (!state.open) {
-      if (hasImageFiles(e.dataTransfer)) {
-        e.preventDefault();
-        console.log(LOG, 'dragover show panel', { clientX: e.clientX, clientY: e.clientY, types });
-        show(e.clientX, e.clientY);
-      }
-      return;
-    }
-    e.preventDefault();
+    if (!state.open) return;
     const overPanel = isOverPanel(e);
     if (overPanel) {
+      e.preventDefault();
       try { e.dataTransfer.dropEffect = 'copy'; } catch (err) { /* 忽略 */ }
       const hoverChanged = hoverFolder(e);
       const overDropZone = isOverDropZone(e);
@@ -316,7 +309,6 @@ function mount() {
       dragOverCount += 1;
       return;
     }
-    try { e.dataTransfer.dropEffect = 'none'; } catch (err) { /* 忽略 */ }
     if (state.over || state.hoverPanel) {
       console.log(LOG, 'dragover left panel', { clientX: e.clientX, clientY: e.clientY });
       state = { ...state, over: false, hoverPanel: false };

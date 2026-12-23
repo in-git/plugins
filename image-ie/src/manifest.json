@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "文龙图片采集助手",
-  "version": "0.1.35",
+  "version": "0.1.38",
   "description": "本地与浏览器两种图片模式。",
   "permissions": ["storage", "downloads"],
   "host_permissions": ["http://localhost:51837/*", "<all_urls>"],
