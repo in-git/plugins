@@ -1,14 +1,15 @@
 import { createRoot } from 'react-dom/client';
 import Panel from '../panel/Panel';
 import { collectDroppedImages, extractImageUrls, hasImageFiles, isDraggableImage, isImageFile } from '../panel/drag';
-import { addHistory, getStoredMode, getStoredTarget, saveTarget } from '../lib/chrome';
+import {
+  addHistory, getBrowserTarget, getHistoryTree, getStoredMode, getStoredTarget,
+  HISTORY_TREE_KEY, saveBrowserTarget, saveTarget
+} from '../lib/chrome';
 import { fetchLocalTree, uploadLocalFiles } from '../shared/localApi';
-import { buildFolderTree, findFolder, findFolderPath } from '../panel/folderTree';
+import { buildFolderTree, findFolder, findFolderPath, getFolderAncestors } from '../panel/folderTree';
 
-const WIDTH = 320;
-const HEIGHT = 264;
-const LOCAL_WIDTH = 560;
-const LOCAL_HEIGHT = 300;
+const WIDTH = 560;
+const HEIGHT = 300;
 const MARGIN = 12;
 const OFFSET_RATIO = 0.1;
 const OFFSET_Y = -40;
@@ -37,27 +38,33 @@ function mount() {
     over: false,
     position: { x: MARGIN, y: MARGIN },
     mode: 'browser',
-    tree: null,
+    trees: { local: null, browser: null },
     treeLoading: false,
     treeError: '',
-    selectedId: 'root',
-    upload: null
+    selected: { local: 'root', browser: 'root' },
+    expanded: { local: new Set(['root']), browser: new Set(['root']) }
   };
 
   function size() {
-    const local = state.mode === 'local';
     return {
-      w: Math.min(local ? LOCAL_WIDTH : WIDTH, window.innerWidth - MARGIN * 2),
-      h: Math.min(local ? LOCAL_HEIGHT : HEIGHT, window.innerHeight - MARGIN * 2)
+      w: Math.min(WIDTH, window.innerWidth - MARGIN * 2),
+      h: Math.min(HEIGHT, window.innerHeight - MARGIN * 2)
     };
   }
 
   function render() {
-    const selectedPath = state.mode === 'local' ? findFolderPath(state.tree, state.selectedId) : '';
+    const mode = state.mode;
     reactRoot.render(
       <Panel
         {...state}
-        selectedPath={selectedPath}
+        tree={state.trees[mode]}
+        selectedId={state.selected[mode]}
+        expanded={state.expanded[mode]}
+        selectedPath={findFolderPath(state.trees[mode], state.selected[mode])}
+        onExpandedChange={(next) => {
+          state = { ...state, expanded: { ...state.expanded, [mode]: next } };
+          render();
+        }}
         onSelectFolder={selectFolder}
         onRefreshTree={loadTree}
       />
@@ -65,22 +72,32 @@ function mount() {
   }
 
   function selectFolder(id) {
-    state = { ...state, selectedId: id, upload: null };
-    saveTarget(id);
+    const mode = state.mode;
+    state = { ...state, selected: { ...state.selected, [mode]: id } };
+    if (mode === 'local') saveTarget(id);
+    else saveBrowserTarget(id);
     render();
   }
 
   function loadTree() {
-    if (state.treeLoading) return Promise.resolve();
+    const mode = state.mode;
     state = { ...state, treeLoading: true, treeError: '' };
     render();
-    return fetchLocalTree().then((data) => {
+    const request = mode === 'local' ? fetchLocalTree() : getHistoryTree();
+    return request.then((data) => {
       const tree = buildFolderTree(data);
-      const selectedId = findFolder(tree, state.selectedId) ? state.selectedId : 'root';
-      state = { ...state, tree, treeLoading: false, treeError: '', selectedId };
+      const selectedId = findFolder(tree, state.selected[mode]) ? state.selected[mode] : 'root';
+      const expanded = new Set([...state.expanded[mode], ...getFolderAncestors(tree, selectedId)]);
+      state = {
+        ...state,
+        trees: { ...state.trees, [mode]: tree },
+        selected: { ...state.selected, [mode]: selectedId },
+        expanded: { ...state.expanded, [mode]: expanded }
+      };
+      if (state.mode === mode) state = { ...state, treeLoading: false, treeError: '' };
       render();
     }).catch((err) => {
-      state = { ...state, treeLoading: false, treeError: err?.message || '加载目录失败' };
+      if (state.mode === mode) state = { ...state, treeLoading: false, treeError: err?.message || '加载目录失败' };
       render();
     });
   }
@@ -103,7 +120,6 @@ function mount() {
       ...state,
       open: true,
       over: false,
-      upload: null,
       position: { x: box.x, y: box.y }
     };
     render();
@@ -120,6 +136,28 @@ function mount() {
     return e.clientX >= x && e.clientX <= x + w && e.clientY >= y && e.clientY <= y + h;
   }
 
+  // 拖拽经过文件夹时视为拖入该目录；含子文件夹则自动展开
+  function hoverFolder(e) {
+    const mode = state.mode;
+    const path = typeof e.composedPath === 'function' ? e.composedPath() : [];
+    const el = path.find((node) => node && node.nodeType === 1 && node.getAttribute?.('data-folder-id'));
+    if (!el) return false;
+    const id = el.getAttribute('data-folder-id');
+    const node = findFolder(state.trees[mode], id);
+    if (!node) return false;
+    const currentExpanded = state.expanded[mode];
+    const expanded = node.children?.length && !currentExpanded.has(id)
+      ? new Set([...currentExpanded, id])
+      : currentExpanded;
+    if (state.selected[mode] === id && expanded === currentExpanded) return false;
+    state = {
+      ...state,
+      selected: { ...state.selected, [mode]: id },
+      expanded: { ...state.expanded, [mode]: expanded }
+    };
+    return true;
+  }
+
   async function urlToFile(url) {
     const res = await fetch(url);
     if (!res.ok) return null;
@@ -133,11 +171,10 @@ function mount() {
     return new File([blob], name, { type: blob.type || 'image/png' });
   }
 
-  function handleLocalDrop(dt) {
+  // [禁止修改] 同步读取拖放数据，随后在后台上传；面板关闭不影响上传
+  function uploadDroppedImages(dt, parentId) {
     const files = Array.from(dt.files || []).filter(isImageFile);
     const urls = extractImageUrls(dt);
-    state = { ...state, over: false, upload: { uploading: true } };
-    render();
     (async () => {
       let payload = files;
       if (!payload.length && urls.length) {
@@ -145,17 +182,14 @@ function mount() {
         payload = converted.filter(Boolean);
       }
       if (!payload.length) throw new Error('未获取到可上传的图片');
-      await uploadLocalFiles(state.selectedId, payload, location.href);
-    }).then(() => {
-      state = { ...state, upload: null };
-      hide();
+      const created = await uploadLocalFiles(parentId, payload, location.href);
+      console.log(LOG, 'local upload created', created?.length || 0);
     }).catch((err) => {
       console.log(LOG, 'local upload error', err);
-      state = { ...state, upload: { error: err?.message || '上传失败' } };
-      render();
     });
   }
 
+  // [禁止修改] 放入图片后立即关闭拖拽面板；上传或保存继续在后台执行，不再保留或重开面板
   function handleDrop(e) {
     if (!state.open) {
       console.log(LOG, 'drop ignored (panel closed)');
@@ -180,12 +214,15 @@ function mount() {
       hide();
       return;
     }
-    if (state.mode === 'local') {
-      handleLocalDrop(e.dataTransfer);
+    const dt = e.dataTransfer;
+    const mode = state.mode;
+    const parentId = state.selected[mode];
+    hide();
+    if (mode === 'local') {
+      uploadDroppedImages(dt, parentId);
       return;
     }
-    const addedPromise = collectDroppedImages(e.dataTransfer);
-    hide();
+    const addedPromise = collectDroppedImages(dt);
     addedPromise.then((added) => {
       console.log(LOG, 'drop collected', added.map((item) => ({ origin: item.origin, length: item.url.length, url: item.url.slice(0, 120) })));
       if (added.length) return addHistory(added);
@@ -221,11 +258,12 @@ function mount() {
     const overPanel = isOverPanel(e);
     if (overPanel) {
       try { e.dataTransfer.dropEffect = 'copy'; } catch (err) { /* 忽略 */ }
+      const hoverChanged = hoverFolder(e);
       if (dragOverCount < 5 || !state.over) {
         console.log(LOG, 'dragover over panel', { clientX: e.clientX, clientY: e.clientY, types });
       }
-      if (!state.over) {
-        state = { ...state, over: true };
+      if (!state.over || hoverChanged) {
+        if (!state.over) state = { ...state, over: true };
         render();
       }
       dragOverCount += 1;
@@ -255,16 +293,22 @@ function mount() {
 
   if (chrome?.storage?.onChanged) {
     chrome.storage.onChanged.addListener((changes, area) => {
-      if (area !== 'local' || !changes.mode) return;
-      const mode = changes.mode.newValue === 'local' ? 'local' : 'browser';
-      state = { ...state, mode, upload: null };
-      if (mode === 'local') loadTree(); else render();
+      if (area !== 'local') return;
+      if (changes.mode) {
+        state = { ...state, mode: changes.mode.newValue === 'local' ? 'local' : 'browser' };
+        loadTree();
+      } else if (changes[HISTORY_TREE_KEY] && state.mode === 'browser') {
+        loadTree();
+      }
     });
   }
 
-  Promise.all([getStoredMode(), getStoredTarget()]).then(([mode, target]) => {
-    const nextMode = mode === 'local' ? 'local' : 'browser';
-    state = { ...state, mode: nextMode, selectedId: target || 'root' };
-    if (nextMode === 'local') loadTree(); else render();
+  Promise.all([getStoredMode(), getStoredTarget(), getBrowserTarget()]).then(([mode, localTarget, browserTarget]) => {
+    state = {
+      ...state,
+      mode: mode === 'local' ? 'local' : 'browser',
+      selected: { local: localTarget || 'root', browser: browserTarget || 'root' }
+    };
+    loadTree();
   });
 }

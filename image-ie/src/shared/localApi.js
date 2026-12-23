@@ -28,6 +28,12 @@ function toBase64(buffer) {
   return btoa(binary);
 }
 
+export async function createLocalFolder(name, parentId) {
+  const res = await call({ type: 'local:createFolder', name, parentId });
+  if (res.error) throw new Error(res.error);
+  return res.data;
+}
+
 export async function uploadLocalFiles(parentId, files, sourceUrl) {
   const payload = await Promise.all(files.map(async (file) => ({
     name: file.name || 'image.png',

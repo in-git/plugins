@@ -1,5 +1,7 @@
 const HISTORY_KEY = 'browserImageHistory';
+export const HISTORY_TREE_KEY = 'historyFolderTree';
 const TARGET_KEY = 'localTargetFolder';
+const BROWSER_TARGET_KEY = 'browserTargetFolder';
 const HISTORY_LIMIT = 60;
 const LOG = '[image-ie]';
 
@@ -36,6 +38,17 @@ export function getStoredTarget() {
 
 export function saveTarget(id) {
   chrome?.storage?.local?.set?.({ [TARGET_KEY]: id });
+}
+
+export function getBrowserTarget() {
+  if (!chrome?.storage?.local?.get) return Promise.resolve(null);
+  return new Promise((resolve) => {
+    chrome.storage.local.get(BROWSER_TARGET_KEY, (result) => resolve(result?.[BROWSER_TARGET_KEY] || null));
+  });
+}
+
+export function saveBrowserTarget(id) {
+  chrome?.storage?.local?.set?.({ [BROWSER_TARGET_KEY]: id });
 }
 
 export function getHistory() {
@@ -89,6 +102,23 @@ export async function removeHistory(url) {
 
 export function clearHistory() {
   return saveHistory([]);
+}
+
+export function getHistoryTree() {
+  if (!chrome?.storage?.local?.get) return Promise.resolve([]);
+  return new Promise((resolve) => {
+    chrome.storage.local.get(HISTORY_TREE_KEY, (result) => {
+      const list = result?.[HISTORY_TREE_KEY];
+      resolve(Array.isArray(list) ? list : []);
+    });
+  });
+}
+
+export function saveHistoryTree(nodes) {
+  if (!chrome?.storage?.local?.set) return Promise.resolve(nodes);
+  return new Promise((resolve) => {
+    chrome.storage.local.set({ [HISTORY_TREE_KEY]: nodes }, () => resolve(nodes));
+  });
 }
 
 export function openHistoryPage() {

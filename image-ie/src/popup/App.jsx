@@ -1,24 +1,30 @@
 import { useEffect, useState } from 'react';
 import { MODES } from '../shared/constants';
-import { ActionIcon, ChevronIcon, CloseIcon, ModeIcon } from '../shared/icons';
-import { getManifest, getStoredMode, openHistoryPage, saveMode } from '../lib/chrome';
+import { ActionIcon, ChevronIcon, CloseIcon, ModeIcon, SettingsIcon, TrashIcon } from '../shared/icons';
+import { clearHistory, getHistory, getManifest, getStoredMode, openHistoryPage, saveMode } from '../lib/chrome';
 
 const ACTIONS = [
   { id: 'history', label: '已存图片' },
   { id: 'help', label: '帮助' },
-  { id: 'info', label: '信息' }
+  { id: 'info', label: '信息' },
+  { id: 'settings', label: '设置' }
 ];
 
 const HELP_ITEMS = [
   { label: '本地', desc: '从电脑选择或拖入图片' },
-  { label: '浏览器', desc: '浏览当前网页中的图片' },
-  { label: '采集', desc: '截取屏幕或选取区域' }
+  { label: '浏览器', desc: '浏览当前网页中的图片' }
 ];
 
 export default function App() {
   const [mode, setMode] = useState('browser');
   const [sheet, setSheet] = useState(null);
+  const [storedCount, setStoredCount] = useState(0);
   const manifest = getManifest();
+
+  useEffect(() => {
+    if (sheet !== 'settings') return;
+    getHistory().then((list) => setStoredCount(list.length));
+  }, [sheet]);
 
   useEffect(() => {
     getStoredMode().then((stored) => {
@@ -50,7 +56,7 @@ export default function App() {
 
   return (
     <div className="ii-root relative w-[360px] bg-grouped p-[14px] font-sans">
-      <div className="grid grid-cols-3 gap-[10px]" role="radiogroup" aria-label="图片模式">
+      <div className="grid grid-cols-2 gap-[10px]" role="radiogroup" aria-label="图片模式">
         {MODES.map((item) => {
           const active = mode === item.id;
           return (
@@ -88,7 +94,11 @@ export default function App() {
               index > 0 ? 'border-t border-separator/[0.08]' : ''
             }`}
           >
-            <ActionIcon action={action.id} className="h-[18px] w-[18px] shrink-0 text-blue" />
+            {action.id === 'settings' ? (
+              <SettingsIcon className="h-[18px] w-[18px] shrink-0 text-blue" />
+            ) : (
+              <ActionIcon action={action.id} className="h-[18px] w-[18px] shrink-0 text-blue" />
+            )}
             <span className="flex-1 text-[13px] font-[450] text-label">{action.label}</span>
             <ChevronIcon className="h-[14px] w-[14px] shrink-0 text-secondary/70" />
           </button>
@@ -98,7 +108,9 @@ export default function App() {
       {sheet && (
         <div className="fixed inset-0 z-10 flex flex-col bg-surface">
           <div className="flex h-[48px] shrink-0 items-center justify-between border-b border-separator/[0.08] pl-[18px] pr-[14px]">
-            <span className="text-[14px] font-semibold text-label">{sheet === 'help' ? '帮助' : '信息'}</span>
+            <span className="text-[14px] font-semibold text-label">
+              {sheet === 'help' ? '帮助' : sheet === 'settings' ? '设置' : '信息'}
+            </span>
             <button
               type="button"
               aria-label="关闭"
@@ -109,7 +121,27 @@ export default function App() {
             </button>
           </div>
           <div className="p-[16px] px-[18px] text-[13px] leading-[1.65] text-label">
-            {sheet === 'help' ? (
+            {sheet === 'settings' ? (
+              <div className="grid gap-[12px]">
+                <div className="flex items-center justify-between text-[13px]">
+                  <span className="text-secondary">已存图片</span>
+                  <span className="tabular-nums">{storedCount} 张</span>
+                </div>
+                <button
+                  type="button"
+                  disabled={!storedCount}
+                  onClick={async () => {
+                    if (!window.confirm('清空已存图片？')) return;
+                    await clearHistory();
+                    setStoredCount(0);
+                  }}
+                  className="flex h-[36px] items-center justify-center gap-[6px] rounded-[8px] border border-separator/10 text-[13px] text-label transition-colors hover:bg-grouped disabled:opacity-40"
+                >
+                  <TrashIcon className="h-[15px] w-[15px]" />
+                  清空已存图片
+                </button>
+              </div>
+            ) : sheet === 'help' ? (
               <ul className="grid gap-[12px]">
                 {HELP_ITEMS.map((item) => (
                   <li key={item.label}>

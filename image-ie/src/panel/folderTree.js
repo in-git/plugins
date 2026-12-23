@@ -62,6 +62,31 @@ export function findFolderPath(root, id) {
   return path ? path.join(' / ') : '';
 }
 
+export function getFolderAncestors(root, id) {
+  const walk = (node, trail) => {
+    const path = [...trail, node.id];
+    if (node.id === id) return path;
+    for (const child of node.children || []) {
+      const found = walk(child, path);
+      if (found) return found;
+    }
+    return null;
+  };
+  return root ? walk(root, []) || ['root'] : ['root'];
+}
+
+export function appendFolder(root, parentId, node) {
+  const insert = (list) => list.map((item) => (
+    item.id === parentId
+      ? { ...item, children: [...(item.children || []), node] }
+      : { ...item, children: insert(item.children || []) }
+  ));
+  return {
+    ...root,
+    children: parentId === 'root' ? [...(root.children || []), node] : insert(root.children || [])
+  };
+}
+
 export function getVisibleRows(root, expanded) {
   const rows = [];
   if (!root) return rows;

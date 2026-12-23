@@ -26,6 +26,13 @@ async function handle(message) {
   if (message.type === 'local:tree') {
     return { data: await request('/api/v1/files/tree') };
   }
+  if (message.type === 'local:createFolder') {
+    return { data: await request('/api/v1/folders', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ name: message.name, parentId: message.parentId || 'root' })
+    }) };
+  }
   if (message.type === 'local:upload') {
     const fd = new FormData();
     fd.append('parentId', message.parentId || 'root');
@@ -40,7 +47,7 @@ async function handle(message) {
 }
 
 chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
-  if (!message || message.type !== 'local:tree' && message.type !== 'local:upload') return false;
+  if (!message || !['local:tree', 'local:createFolder', 'local:upload'].includes(message.type)) return false;
   handle(message)
     .then((result) => sendResponse(result))
     .catch((err) => sendResponse({ error: err?.message || String(err) }));

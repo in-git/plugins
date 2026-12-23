@@ -1,9 +1,18 @@
-import { useState } from 'react';
+import { Fragment, useState } from 'react';
 import { getVisibleRows } from './folderTree';
-import { ChevronIcon, FolderIcon, RefreshIcon } from '../shared/icons';
+import { CheckIcon, ChevronIcon, CloseIcon, FolderIcon, RefreshIcon } from '../shared/icons';
 
-export default function FileTree({ nodes, loading, error, selectedId, onSelect, onRefresh }) {
-  const [expanded, setExpanded] = useState(() => new Set(['root']));
+export default function FileTree({
+  nodes, loading, error, selectedId, expanded: controlledExpanded, onExpandedChange,
+  onSelect, onRefresh, headerExtra, draft, large, title = '目录'
+}) {
+  const [internalExpanded, setInternalExpanded] = useState(() => new Set(['root']));
+  const expanded = controlledExpanded || internalExpanded;
+  const setExpanded = (updater) => {
+    const next = typeof updater === 'function' ? updater(expanded) : updater;
+    if (controlledExpanded) onExpandedChange?.(next);
+    else setInternalExpanded(next);
+  };
 
   const toggle = (id) => {
     setExpanded((prev) => {
@@ -14,20 +23,30 @@ export default function FileTree({ nodes, loading, error, selectedId, onSelect, 
     });
   };
 
+  const indent = large ? 16 : 14;
+  const rowSize = large ? 'h-[32px] text-[13px]' : 'h-[26px] text-[12px]';
+  const chevronBox = large ? 'h-[18px] w-[16px]' : 'h-[16px] w-[14px]';
+  const chevronSize = large ? 'h-[12px] w-[12px]' : 'h-[10px] w-[10px]';
+  const folderSize = large ? 'h-[18px] w-[18px]' : 'h-[14px] w-[14px]';
   const rows = getVisibleRows(nodes, expanded);
 
   return (
     <div className="flex min-h-0 flex-1 flex-col" role="tree" aria-label="目录">
       <div className="flex h-[34px] shrink-0 items-center justify-between border-b border-separator/[0.08] px-[10px]">
-        <span className="text-[12px] font-medium text-label">目录</span>
-        <button
-          type="button"
-          aria-label="刷新目录"
-          onClick={onRefresh}
-          className="flex h-[20px] w-[20px] items-center justify-center rounded text-secondary transition-colors hover:bg-grouped hover:text-label"
-        >
-          <RefreshIcon className="h-[13px] w-[13px]" />
-        </button>
+        <span className="text-[12px] font-medium text-label">{title}</span>
+        <div className="flex items-center gap-[2px]">
+          {headerExtra}
+          {onRefresh && (
+            <button
+              type="button"
+              aria-label="刷新目录"
+              onClick={onRefresh}
+              className="flex h-[20px] w-[20px] items-center justify-center rounded text-secondary transition-colors hover:bg-grouped hover:text-label"
+            >
+              <RefreshIcon className="h-[13px] w-[13px]" />
+            </button>
+          )}
+        </div>
       </div>
       <div className="min-h-0 flex-1 overflow-auto py-[4px]">
         {loading && <div className="px-[10px] py-[6px] text-[12px] text-secondary">加载中…</div>}
@@ -40,39 +59,80 @@ export default function FileTree({ nodes, loading, error, selectedId, onSelect, 
         {!loading && !error && rows.map((row) => {
           const selected = row.id === selectedId;
           return (
-            <div
-              key={row.id}
-              role="treeitem"
-              aria-selected={selected}
-              aria-expanded={row.hasChildren ? row.expanded : undefined}
-              title={row.name}
-              onClick={() => {
-                onSelect(row.id);
-                if (row.hasChildren && !row.expanded) toggle(row.id);
-              }}
-              style={{ paddingLeft: 6 + row.depth * 14 }}
-              className={`flex h-[26px] cursor-default items-center gap-[3px] pr-[8px] text-[12px] outline-none transition-colors ${
-                selected ? 'bg-blue/[0.12] font-medium text-blue' : 'text-label hover:bg-separator/[0.05]'
-              }`}
-            >
-              {row.hasChildren ? (
-                <button
-                  type="button"
-                  aria-label={row.expanded ? '折叠' : '展开'}
-                  onClick={(e) => {
-                    e.stopPropagation();
-                    toggle(row.id);
-                  }}
-                  className={`flex h-[16px] w-[14px] shrink-0 items-center justify-center rounded transition-colors ${selected ? 'text-blue' : 'text-secondary/80 hover:text-label'}`}
+            <Fragment key={row.id}>
+              <div
+                role="treeitem"
+                data-folder-id={row.id}
+                aria-selected={selected}
+                aria-expanded={row.hasChildren ? row.expanded : undefined}
+                title={row.name}
+                onClick={() => {
+                  onSelect(row.id);
+                  if (row.hasChildren && !row.expanded) toggle(row.id);
+                }}
+                style={{ paddingLeft: 6 + row.depth * indent }}
+                className={`flex cursor-default items-center gap-[3px] pr-[8px] outline-none transition-colors ${rowSize} ${
+                  selected ? 'bg-blue/[0.12] font-medium text-blue' : 'text-label hover:bg-separator/[0.05]'
+                }`}
+              >
+                {row.hasChildren ? (
+                  <button
+                    type="button"
+                    aria-label={row.expanded ? '折叠' : '展开'}
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      toggle(row.id);
+                    }}
+                    className={`flex shrink-0 items-center justify-center rounded transition-colors ${chevronBox} ${selected ? 'text-blue' : 'text-secondary/80 hover:text-label'}`}
+                  >
+                    <ChevronIcon className={`${chevronSize} transition-transform ${row.expanded ? 'rotate-90' : ''}`} />
+                  </button>
+                ) : (
+                  <span className={`${chevronBox} shrink-0`} />
+                )}
+                <FolderIcon className={`${folderSize} shrink-0`} />
+                <span className="truncate">{row.name}</span>
+              </div>
+              {draft && draft.parentId === row.id && (
+                <form
+                  onSubmit={draft.onSubmit}
+                  style={{ paddingLeft: 6 + (row.depth + 1) * indent + (large ? 21 : 17) }}
+                  className="flex flex-col gap-[3px] py-[2px] pr-[8px]"
                 >
-                  <ChevronIcon className={`h-[10px] w-[10px] transition-transform ${row.expanded ? 'rotate-90' : ''}`} />
-                </button>
-              ) : (
-                <span className="h-[16px] w-[14px] shrink-0" />
+                  <div className="flex items-center gap-[4px]">
+                    <input
+                      autoFocus
+                      required
+                      maxLength={80}
+                      value={draft.value}
+                      onChange={(e) => draft.onChange(e.target.value)}
+                      onKeyDown={(e) => {
+                        if (e.key === 'Escape') draft.onCancel();
+                      }}
+                      placeholder="新目录名称"
+                      aria-label="新目录名称"
+                      className="h-[24px] min-w-0 flex-1 rounded-[5px] border border-blue/70 bg-surface px-[6px] text-[12px] text-label outline-none"
+                    />
+                    <button
+                      type="submit"
+                      aria-label="保存"
+                      className="flex h-[22px] w-[22px] shrink-0 items-center justify-center rounded text-blue transition-colors hover:bg-blue/10"
+                    >
+                      <CheckIcon className="h-[13px] w-[13px]" />
+                    </button>
+                    <button
+                      type="button"
+                      aria-label="取消"
+                      onClick={draft.onCancel}
+                      className="flex h-[22px] w-[22px] shrink-0 items-center justify-center rounded text-secondary transition-colors hover:bg-grouped hover:text-label"
+                    >
+                      <CloseIcon className="h-[12px] w-[12px]" />
+                    </button>
+                  </div>
+                  {draft.error && <span className="break-all text-[11px] text-red-500">{draft.error}</span>}
+                </form>
               )}
-              <FolderIcon className="h-[14px] w-[14px] shrink-0" />
-              <span className="truncate">{row.name}</span>
-            </div>
+            </Fragment>
           );
         })}
       </div>
