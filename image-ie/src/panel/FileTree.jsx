@@ -1,6 +1,6 @@
-import { Fragment, useState } from 'react';
+import { Fragment, useEffect, useState } from 'react';
 import { getVisibleRows } from './folderTree';
-import { CheckIcon, ChevronIcon, CloseIcon, FolderIcon, RefreshIcon } from '../shared/icons';
+import { FolderIcon, PencilIcon, PlusIcon, RefreshIcon, TrashIcon } from '../shared/icons';
 
 function Indent({ depth, size }) {
   return (
@@ -15,8 +15,20 @@ function Indent({ depth, size }) {
 
 export default function FileTree({
   nodes, loading, error, selectedId, expanded: controlledExpanded, onExpandedChange,
-  onSelect, onRefresh, headerExtra, draft, large, title = '目录'
+  onSelect, onCreateChild, onRename, onDelete, onRefresh, headerExtra, large, title = '目录',
+  dragActive, onDropImages
 }) {
+  const [dropTargetId, setDropTargetId] = useState(null);
+  useEffect(() => {
+    const clear = () => setDropTargetId(null);
+    document.addEventListener('dragend', clear);
+    document.addEventListener('drop', clear);
+    return () => {
+      document.removeEventListener('dragend', clear);
+      document.removeEventListener('drop', clear);
+    };
+  }, []);
+
   const [internalExpanded, setInternalExpanded] = useState(() => new Set(['root']));
   const expanded = controlledExpanded || internalExpanded;
   const setExpanded = (updater) => {
@@ -34,11 +46,10 @@ export default function FileTree({
     });
   };
 
-  const indent = large ? 14 : 12;
-  const rowSize = large ? 'h-[38px] text-[14px]' : 'h-[26px] text-[12px]';
-  const chevronBox = large ? 'h-[22px] w-[18px]' : 'h-[16px] w-[14px]';
-  const chevronSize = large ? 'h-[14px] w-[14px]' : 'h-[10px] w-[10px]';
-  const folderSize = large ? 'h-[22px] w-[22px]' : 'h-[14px] w-[14px]';
+  const indent = large ? 16 : 12;
+  const rowSize = large ? 'h-[40px] text-[14px]' : 'py-[5px] text-[11px]';
+  const rowGap = large ? 'gap-[6px]' : 'gap-[4px]';
+  const folderSize = large ? 'h-[20px] w-[20px]' : 'h-[12px] w-[12px]';
   const rows = getVisibleRows(nodes, expanded);
 
   return (
@@ -69,6 +80,7 @@ export default function FileTree({
         )}
         {!loading && !error && rows.map((row) => {
           const selected = row.id === selectedId;
+          const dropping = dropTargetId === row.id;
           return (
             <Fragment key={row.id}>
               <div
@@ -79,73 +91,82 @@ export default function FileTree({
                 title={row.name}
                 onClick={() => {
                   onSelect(row.id);
-                  if (row.hasChildren && !row.expanded) toggle(row.id);
+                  if (row.hasChildren) toggle(row.id);
                 }}
-                className={`mx-[6px] flex w-[calc(100%-12px)] cursor-default items-center gap-[3px] rounded-[8px] px-[4px] outline-none transition-colors ${rowSize} ${
-                  selected
-                    ? 'bg-blue/10 font-medium text-blue'
-                    : 'text-label/85 hover:bg-sidebar-accent/[0.06]'
+                onDragOver={(e) => {
+                  if (!onDropImages || !dragActive) return;
+                  e.preventDefault();
+                  e.dataTransfer.dropEffect = 'move';
+                  if (dropTargetId !== row.id) setDropTargetId(row.id);
+                }}
+                onDragLeave={(e) => {
+                  if (!e.currentTarget.contains(e.relatedTarget)) setDropTargetId(null);
+                }}
+                onDrop={(e) => {
+                  if (!onDropImages || !dragActive) return;
+                  e.preventDefault();
+                  e.stopPropagation();
+                  setDropTargetId(null);
+                  onDropImages(row.id);
+                }}
+                className={`group flex w-full cursor-default items-center ${rowGap} border-b border-separator/[0.06] pl-[6px] pr-[8px] outline-none transition-colors ${rowSize} ${
+                  dropping
+                    ? 'bg-blue/10 font-medium text-blue ring-1 ring-inset ring-blue/40'
+                    : selected
+                      ? 'bg-blue/10 font-medium text-blue'
+                      : 'text-label/85 hover:bg-grouped'
                 }`}
               >
                 <Indent depth={row.depth} size={indent} />
-                {row.hasChildren ? (
-                  <button
-                    type="button"
-                    aria-label={row.expanded ? '折叠' : '展开'}
-                    onClick={(e) => {
-                      e.stopPropagation();
-                      toggle(row.id);
-                    }}
-                    className={`flex shrink-0 items-center justify-center rounded-[6px] transition-colors ${chevronBox} ${selected ? 'text-blue' : 'text-secondary/70 hover:bg-sidebar-accent/[0.06] hover:text-label'}`}
-                  >
-                    <ChevronIcon className={`${chevronSize} transition-transform ${row.expanded ? 'rotate-90' : ''}`} />
-                  </button>
-                ) : (
-                  <span className={`${chevronBox} shrink-0`} />
-                )}
-                <FolderIcon className={`${folderSize} shrink-0`} />
-                <span className="min-w-0 truncate">{row.name}</span>
-              </div>
-              {draft && draft.parentId === row.id && (
-                <form
-                  onSubmit={draft.onSubmit}
-                  className="flex w-full flex-col gap-[3px] py-[2px] pr-[8px]"
-                >
-                  <div className="flex items-center gap-[4px]">
-                    <Indent depth={row.depth + 1} size={indent} />
-                    <span style={{ width: large ? 25 : 17 }} className="shrink-0" />
-                    <input
-                      autoFocus
-                      required
-                      maxLength={80}
-                      value={draft.value}
-                      onChange={(e) => draft.onChange(e.target.value)}
-                      onKeyDown={(e) => {
-                        if (e.key === 'Escape') draft.onCancel();
-                      }}
-                      placeholder="新目录名称"
-                      aria-label="新目录名称"
-                      className="h-[24px] min-w-0 flex-1 rounded-[5px] border border-blue/70 bg-surface px-[6px] text-[12px] text-label outline-none"
-                    />
-                    <button
-                      type="submit"
-                      aria-label="保存"
-                      className="flex h-[22px] w-[22px] shrink-0 items-center justify-center rounded text-blue transition-colors hover:bg-blue/10"
-                    >
-                      <CheckIcon className="h-[13px] w-[13px]" />
-                    </button>
-                    <button
-                      type="button"
-                      aria-label="取消"
-                      onClick={draft.onCancel}
-                      className="flex h-[22px] w-[22px] shrink-0 items-center justify-center rounded text-secondary transition-colors hover:bg-grouped hover:text-label"
-                    >
-                      <CloseIcon className="h-[12px] w-[12px]" />
-                    </button>
+                <FolderIcon className={`${folderSize} shrink-0`} open={row.expanded} />
+                <span className="min-w-0 flex-1 truncate">{row.name}</span>
+                {(onCreateChild || onRename || onDelete) && (
+                  <div className="flex shrink-0 items-center gap-[1px] opacity-0 focus-within:opacity-100 group-hover:opacity-100">
+                    {onCreateChild && (
+                      <button
+                        type="button"
+                        aria-label="新增子目录"
+                        title="新增子目录"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          onCreateChild(row.id);
+                        }}
+                        className="flex h-[24px] w-[24px] items-center justify-center rounded-[6px] text-secondary/70 hover:bg-sidebar-accent/[0.08] hover:text-label"
+                      >
+                        <PlusIcon className="h-[14px] w-[14px]" />
+                      </button>
+                    )}
+                    {onRename && (
+                      <button
+                        type="button"
+                        aria-label="重命名目录"
+                        title="重命名"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          onRename(row.id);
+                        }}
+                        className="flex h-[24px] w-[24px] items-center justify-center rounded-[6px] text-secondary/70 hover:bg-sidebar-accent/[0.08] hover:text-label"
+                      >
+                        <PencilIcon className="h-[13px] w-[13px]" />
+                      </button>
+                    )}
+                    {onDelete && (
+                      <button
+                        type="button"
+                        aria-label="删除目录"
+                        title="删除"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          onDelete(row.id);
+                        }}
+                        className="flex h-[24px] w-[24px] items-center justify-center rounded-[6px] text-secondary/70 hover:bg-red-500/10 hover:text-red-500"
+                      >
+                        <TrashIcon className="h-[13px] w-[13px]" />
+                      </button>
+                    )}
                   </div>
-                  {draft.error && <span className="break-all text-[11px] text-red-500">{draft.error}</span>}
-                </form>
-              )}
+                )}
+              </div>
             </Fragment>
           );
         })}

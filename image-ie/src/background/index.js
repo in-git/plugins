@@ -22,7 +22,33 @@ function fromBase64(base64) {
   return bytes;
 }
 
+function toBase64(buffer) {
+  const bytes = new Uint8Array(buffer);
+  const size = 0x8000;
+  let binary = '';
+  for (let i = 0; i < bytes.length; i += size) {
+    binary += String.fromCharCode.apply(null, bytes.subarray(i, i + size));
+  }
+  return btoa(binary);
+}
+
+async function fetchImage(url) {
+  const res = await fetch(url);
+  if (!res.ok) throw new Error(`HTTP ${res.status}`);
+  const blob = await res.blob();
+  if (!/^image\//i.test(blob.type || '')) throw new Error('不是图片');
+  const type = blob.type || 'image/png';
+  let name = '';
+  try { name = decodeURIComponent(new URL(url).pathname.split('/').pop() || ''); } catch (err) { /* 忽略 */ }
+  const ext = (type.split('/')[1] || 'png').replace('jpeg', 'jpg').replace('svg+xml', 'svg');
+  if (!name || !/\.[a-z0-9]{2,5}$/i.test(name)) name = `${name || 'image'}.${ext}`;
+  return { name, type, base64: toBase64(await blob.arrayBuffer()) };
+}
+
 async function handle(message) {
+  if (message.type === 'image:fetch') {
+    return { data: await fetchImage(message.url) };
+  }
   if (message.type === 'local:tree') {
     return { data: await request('/api/v1/files/tree') };
   }
@@ -47,7 +73,7 @@ async function handle(message) {
 }
 
 chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
-  if (!message || !['local:tree', 'local:createFolder', 'local:upload'].includes(message.type)) return false;
+  if (!message || !['image:fetch', 'local:tree', 'local:createFolder', 'local:upload'].includes(message.type)) return false;
   handle(message)
     .then((result) => sendResponse(result))
     .catch((err) => sendResponse({ error: err?.message || String(err) }));

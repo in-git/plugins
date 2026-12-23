@@ -34,11 +34,19 @@ export async function createLocalFolder(name, parentId) {
   return res.data;
 }
 
+export async function fetchRemoteImage(url) {
+  const res = await call({ type: 'image:fetch', url });
+  if (res.error) throw new Error(res.error);
+  return res.data;
+}
+
 export async function uploadLocalFiles(parentId, files, sourceUrl) {
   const payload = await Promise.all(files.map(async (file) => ({
     name: file.name || 'image.png',
     type: file.type || 'application/octet-stream',
-    base64: toBase64(await file.arrayBuffer())
+    base64: typeof file.base64 === 'string'
+      ? file.base64
+      : toBase64(await file.arrayBuffer())
   })));
   const res = await call({ type: 'local:upload', parentId, sourceUrl, files: payload });
   if (res.error) throw new Error(res.error);

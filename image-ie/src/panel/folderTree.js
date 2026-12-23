@@ -87,6 +87,36 @@ export function appendFolder(root, parentId, node) {
   };
 }
 
+export function renameFolder(root, id, name) {
+  const update = (node) => (
+    node.id === id
+      ? { ...node, name }
+      : { ...node, children: (node.children || []).map(update) }
+  );
+  return update(root);
+}
+
+export function removeFolder(root, id) {
+  const prune = (node) => ({
+    ...node,
+    children: (node.children || []).filter((child) => child.id !== id).map(prune)
+  });
+  return prune(root);
+}
+
+export function getFolderIds(root, id) {
+  const collect = (node) => [node.id, ...(node.children || []).flatMap(collect)];
+  const find = (node) => {
+    if (node.id === id) return collect(node);
+    for (const child of node.children || []) {
+      const found = find(child);
+      if (found) return found;
+    }
+    return null;
+  };
+  return find(root) || [];
+}
+
 export function getVisibleRows(root, expanded) {
   const rows = [];
   if (!root) return rows;

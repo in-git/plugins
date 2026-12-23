@@ -5,7 +5,7 @@ import {
   addHistory, getBrowserTarget, getHistoryTree, getStoredMode, getStoredTarget,
   HISTORY_TREE_KEY, saveBrowserTarget, saveTarget
 } from '../lib/chrome';
-import { fetchLocalTree, uploadLocalFiles } from '../shared/localApi';
+import { fetchLocalTree, fetchRemoteImage, uploadLocalFiles } from '../shared/localApi';
 import { buildFolderTree, findFolder, findFolderPath, getFolderAncestors } from '../panel/folderTree';
 
 const WIDTH = 560;
@@ -39,6 +39,7 @@ function mount() {
     over: false,
     hoverPanel: false,
     position: { x: MARGIN, y: MARGIN },
+    dragImageUrl: '',
     mode: 'browser',
     trees: { local: null, browser: null },
     treeLoading: false,
@@ -68,7 +69,7 @@ function mount() {
           render();
         }}
         onSelectFolder={selectFolder}
-        onRefreshTree={loadTree}
+        onRefreshTree={() => loadTree()}
       />
     );
   }
@@ -81,11 +82,13 @@ function mount() {
     render();
   }
 
-  function loadTree() {
+  function loadTree(silent = false) {
     const mode = state.mode;
-    state = { ...state, treeLoading: true, treeError: '' };
-    render();
-    const request = mode === 'local' ? fetchLocalTree() : getHistoryTree();
+    if (!silent) {
+      state = { ...state, treeLoading: true, treeError: '' };
+      render();
+    }
+    const request = Promise.resolve(mode === 'local' ? fetchLocalTree() : getHistoryTree());
     return request.then((data) => {
       const tree = buildFolderTree(data);
       const selectedId = findFolder(tree, state.selected[mode]) ? state.selected[mode] : 'root';
@@ -126,10 +129,15 @@ function mount() {
       position: { x: box.x, y: box.y }
     };
     render();
+    Promise.resolve(getStoredMode()).then((stored) => {
+      const mode = stored === 'local' ? 'local' : 'browser';
+      if (state.mode !== mode) state = { ...state, mode };
+      return loadTree(true);
+    });
   }
 
   function hide() {
-    state = { ...state, open: false, over: false, hoverPanel: false };
+    state = { ...state, open: false, over: false, hoverPanel: false, dragImageUrl: '' };
     render();
   }
 
@@ -180,14 +188,40 @@ function mount() {
     return new File([blob], name, { type: blob.type || 'image/png' });
   }
 
+  async function urlToUploadItem(url) {
+    let absolute;
+    try { absolute = new URL(url, location.href).href; } catch (err) { return null; }
+    if (!/^(https?:|data:image|blob:)/i.test(absolute)) return null;
+    const direct = await Promise.resolve(urlToFile(absolute)).catch((err) => {
+      console.log(LOG, 'direct image fetch failed', absolute, err?.message || err);
+      return null;
+    });
+    if (direct) return direct;
+    try {
+      return await fetchRemoteImage(absolute);
+    } catch (err) {
+      console.log(LOG, 'remote image fetch failed', absolute, err);
+      return null;
+    }
+  }
+
   // [禁止修改] 同步读取拖放数据，随后在后台上传；面板关闭不影响上传
-  function uploadDroppedImages(dt, parentId) {
-    const files = Array.from(dt.files || []).filter(isImageFile);
-    const urls = extractImageUrls(dt);
-    (async () => {
+  function uploadDroppedImages(dt, parentId, extraUrls = []) {
+    let files = Array.from(dt.files || []).filter(isImageFile);
+    if (!files.length) {
+      const untyped = Array.from(dt.files || []).filter((f) => !f.type && !/\./.test(f.name || ''));
+      if (untyped.length) files = untyped;
+    }
+    const urls = [...new Set([...extraUrls, ...extractImageUrls(dt)])];
+    console.log(LOG, 'local upload sources', {
+      types: Array.from(dt.types || []),
+      files: files.map((f) => ({ name: f.name, type: f.type, size: f.size })),
+      urls
+    });
+    Promise.resolve().then(async () => {
       let payload = files;
       if (!payload.length && urls.length) {
-        const converted = await Promise.all(urls.map((url) => urlToFile(url).catch(() => null)));
+        const converted = await Promise.all(urls.map((url) => urlToUploadItem(url)));
         payload = converted.filter(Boolean);
       }
       if (!payload.length) throw new Error('未获取到可上传的图片');
@@ -226,12 +260,13 @@ function mount() {
     const dt = e.dataTransfer;
     const mode = state.mode;
     const parentId = state.selected[mode];
+    const extraUrls = state.dragImageUrl ? [state.dragImageUrl] : [];
     hide();
     if (mode === 'local') {
-      uploadDroppedImages(dt, parentId);
+      uploadDroppedImages(dt, parentId, extraUrls);
       return;
     }
-    const addedPromise = collectDroppedImages(dt);
+    const addedPromise = Promise.resolve(collectDroppedImages(dt));
     addedPromise.then((added) => {
       console.log(LOG, 'drop collected', added.map((item) => ({ origin: item.origin, length: item.url.length, url: item.url.slice(0, 120) })));
       if (added.length) return addHistory(added);
@@ -249,6 +284,8 @@ function mount() {
       types: Array.from(e.dataTransfer?.types || [])
     });
     if (!isDraggableImage(e.target)) return;
+    const img = e.target.tagName === 'IMG' ? e.target : e.target.querySelector?.('img');
+    state = { ...state, dragImageUrl: img?.currentSrc || img?.src || '' };
     show(e.clientX, e.clientY);
   }, true);
 

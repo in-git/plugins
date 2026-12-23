@@ -5,9 +5,11 @@ import {
   CircleHelp,
   Download,
   Folder,
+  FolderOpen,
   History,
   Image as ImageIcon,
   Info,
+  Pencil,
   Plus,
   RefreshCw,
   Settings,
@@ -50,12 +52,17 @@ export function ImagePlaceholderIcon({ className }) {
   return <ImageIcon className={className} strokeWidth={1.4} aria-hidden="true" />;
 }
 
-export function FolderIcon({ className }) {
-  return <Folder className={className} fill="#FFD56B" color="#F0B43C" strokeWidth={1.5} aria-hidden="true" />;
+export function FolderIcon({ className, open }) {
+  const Icon = open ? FolderOpen : Folder;
+  return <Icon className={className} fill="#FFD56B" color="#F0B43C" strokeWidth={1.5} aria-hidden="true" />;
 }
 
 export function PlusIcon({ className }) {
   return <Plus className={className} strokeWidth={1.5} aria-hidden="true" />;
+}
+
+export function PencilIcon({ className }) {
+  return <Pencil className={className} strokeWidth={1.5} aria-hidden="true" />;
 }
 
 export function SaveAsIcon({ className }) {

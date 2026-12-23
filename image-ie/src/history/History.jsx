@@ -1,19 +1,21 @@
 import { useEffect, useRef, useState } from 'react';
 import {
   getHistory, getHistoryTree, HISTORY_TREE_KEY,
-  removeHistory, saveHistoryTree
+  removeHistory, saveHistory, saveHistoryTree, setHistoryFolder
 } from '../lib/chrome';
 import { downloadItems, formatBytes, getItemInfo, saveAsItem } from '../lib/download';
 import { qrDataUrl } from '../lib/qr';
 import FileTree from '../panel/FileTree';
-import { appendFolder, buildFolderTree, findFolder, getFolderAncestors } from '../panel/folderTree';
+import {
+  appendFolder, buildFolderTree, findFolder, getFolderAncestors,
+  getFolderIds, removeFolder, renameFolder
+} from '../panel/folderTree';
 import {
   CheckIcon, CloseIcon, DownloadIcon, ImagePlaceholderIcon, PlusIcon,
   QrCodeIcon, SaveAsIcon, TrashIcon
 } from '../shared/icons';
 
-function ImageCard({ item, checked, onToggle, onRemove, onDownload, onSaveAs, onQr }) {
-  const [hover, setHover] = useState(false);
+function ImageCard({ item, checked, onToggle, onRemove, onDownload, onSaveAs, onQr, draggable, onDragStart, onDragEnd }) {
   const [info, setInfo] = useState(null);
 
   useEffect(() => {
@@ -38,15 +40,18 @@ function ImageCard({ item, checked, onToggle, onRemove, onDownload, onSaveAs, on
     info.dataUrl ? `data URL（${info.url.length} 字符）` : info.url
   ].filter(Boolean).join('\n') : '';
 
+  const actionButton = 'flex h-[26px] w-[26px] items-center justify-center rounded-[6px] text-secondary hover:bg-grouped hover:text-label';
+
   return (
     <div
-      className={`group relative mb-[14px] break-inside-avoid overflow-hidden rounded-[12px] bg-surface transition-[transform,box-shadow] duration-150 ${
+      className={`relative mb-[14px] break-inside-avoid overflow-hidden rounded-[12px] bg-surface ${
         checked
           ? 'shadow-[0_0_0_2px_rgb(var(--ii-blue))]'
           : 'shadow-[0_1px_3px_rgba(0,0,0,0.06)]'
-      } ${hover ? '-translate-y-px shadow-[0_6px_20px_rgba(0,0,0,0.10)] dark:shadow-[0_6px_20px_rgba(0,0,0,0.4)]' : ''}`}
-      onMouseEnter={() => setHover(true)}
-      onMouseLeave={() => setHover(false)}
+      }`}
+      draggable={draggable}
+      onDragStart={onDragStart}
+      onDragEnd={onDragEnd}
     >
       <button
         type="button"
@@ -54,70 +59,45 @@ function ImageCard({ item, checked, onToggle, onRemove, onDownload, onSaveAs, on
         onClick={() => onToggle(item.url)}
         className="block w-full outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-blue/70"
       >
-        <img src={item.url} alt="" className="block h-auto w-full" />
+        <img src={item.url} alt="" draggable={false} className="block h-auto w-full" />
       </button>
       <button
         type="button"
         aria-label={checked ? '取消选择' : '选择'}
         onClick={() => onToggle(item.url)}
-        className={`absolute left-[6px] top-[6px] z-20 flex h-[24px] w-[24px] items-center justify-center rounded-full border transition-colors ${
+        className={`absolute left-[8px] top-[8px] z-20 flex h-[28px] w-[28px] items-center justify-center rounded-full border ${
           checked ? 'border-transparent bg-blue text-white' : 'border-white/85 bg-black/35 text-transparent backdrop-blur-sm'
         }`}
       >
-        <CheckIcon className="h-[13px] w-[13px]" />
+        <CheckIcon className="h-[15px] w-[15px]" />
       </button>
-      <button
-        type="button"
-        aria-label="删除"
-        title="删除"
-        onClick={() => onRemove(item.url)}
-        className={`absolute right-[6px] top-[6px] z-20 flex h-[24px] w-[24px] items-center justify-center rounded-full bg-black/45 text-white backdrop-blur-sm transition-colors hover:bg-black/70 ${
-          hover ? 'opacity-100' : 'opacity-0'
-        }`}
-      >
-        <CloseIcon className="h-[12px] w-[12px]" />
-      </button>
-      {hover && (
-        <div className="absolute bottom-0 left-0 right-0 z-10 flex h-[52px] items-end justify-center gap-[8px] bg-gradient-to-t from-black/55 to-transparent pb-[8px]">
-          <button
-            type="button"
-            title="下载"
-            aria-label="下载"
-            onClick={(e) => { e.stopPropagation(); onDownload(item); }}
-            className="flex h-[26px] w-[26px] items-center justify-center rounded-full bg-white/15 text-white backdrop-blur-sm transition-colors hover:bg-white/30"
-          >
-            <DownloadIcon className="h-[12px] w-[12px]" />
-          </button>
-          <button
-            type="button"
-            title="另存为"
-            aria-label="另存为"
-            onClick={(e) => { e.stopPropagation(); onSaveAs(item); }}
-            className="flex h-[26px] w-[26px] items-center justify-center rounded-full bg-white/15 text-white backdrop-blur-sm transition-colors hover:bg-white/30"
-          >
-            <SaveAsIcon className="h-[12px] w-[12px]" />
-          </button>
-          <button
-            type="button"
-            title="二维码"
-            aria-label="二维码"
-            onClick={(e) => { e.stopPropagation(); onQr(item, e.currentTarget); }}
-            className="flex h-[26px] w-[26px] items-center justify-center rounded-full bg-white/15 text-white backdrop-blur-sm transition-colors hover:bg-white/30"
-          >
-            <QrCodeIcon className="h-[12px] w-[12px]" />
-          </button>
-        </div>
-      )}
-      {(sizeLine || hostLine) && (
-        <div className="border-t border-separator/[0.06] px-[10px] pb-[10px] pt-[8px]" title={tooltip}>
+      <div className="flex items-center justify-between gap-[8px] border-t border-separator/[0.06] px-[10px] py-[8px]">
+        <div className="min-w-0 flex-1" title={tooltip}>
+          {info?.name && (
+            <div className="truncate text-[12px] font-medium text-label">{info.name}</div>
+          )}
           {sizeLine && (
-            <div className="text-[11px] leading-[16px] tabular-nums text-secondary">{sizeLine}</div>
+            <div className="truncate text-[11px] leading-[16px] tabular-nums text-secondary">{sizeLine}</div>
           )}
           {hostLine && (
             <div className="truncate text-[11px] leading-[16px] text-secondary/60">{hostLine}</div>
           )}
         </div>
-      )}
+        <div className="flex shrink-0 items-center gap-[2px]">
+          <button type="button" title="下载" aria-label="下载" onClick={() => onDownload(item)} className={actionButton}>
+            <DownloadIcon className="h-[14px] w-[14px]" />
+          </button>
+          <button type="button" title="另存为" aria-label="另存为" onClick={() => onSaveAs(item)} className={actionButton}>
+            <SaveAsIcon className="h-[14px] w-[14px]" />
+          </button>
+          <button type="button" title="二维码" aria-label="二维码" onClick={() => onQr(item)} className={actionButton}>
+            <QrCodeIcon className="h-[14px] w-[14px]" />
+          </button>
+          <button type="button" title="删除" aria-label="删除" onClick={() => onRemove(item.url)} className={`${actionButton} hover:bg-red-500/10 hover:text-red-500`}>
+            <TrashIcon className="h-[14px] w-[14px]" />
+          </button>
+        </div>
+      </div>
     </div>
   );
 }
@@ -127,11 +107,20 @@ export default function History() {
   const [tree, setTree] = useState(() => buildFolderTree([]));
   const [selectedId, setSelectedId] = useState('root');
   const [expanded, setExpanded] = useState(() => new Set(['root']));
-  const [draft, setDraft] = useState(null);
+  const [createParentId, setCreateParentId] = useState(null);
+  const [folderName, setFolderName] = useState('');
+  const [folderError, setFolderError] = useState('');
+  const [renameTarget, setRenameTarget] = useState(null);
+  const [renameValue, setRenameValue] = useState('');
+  const [renameError, setRenameError] = useState('');
+  const [deleteTarget, setDeleteTarget] = useState(null);
   const [saving, setSaving] = useState(false);
   const [selected, setSelected] = useState(() => new Set());
   const [notice, setNotice] = useState('');
   const [qr, setQr] = useState(null);
+  const [dragUrls, setDragUrls] = useState(null);
+  const [sidebarWidth, setSidebarWidth] = useState(280);
+  const dragUrlsRef = useRef(null);
   const toggleAllRef = useRef(null);
 
   useEffect(() => {
@@ -161,35 +150,85 @@ export default function History() {
 
   const selectFolder = (id) => {
     setSelectedId(id);
-    setDraft(null);
   };
 
-  const startCreate = () => {
-    setExpanded((prev) => new Set([...prev, ...getFolderAncestors(tree, selectedId)]));
-    setDraft({ value: '', error: '' });
+  const startCreate = (parentId = selectedId) => {
+    setCreateParentId(parentId);
+    setFolderName('');
+    setFolderError('');
   };
 
   const submitCreate = async (e) => {
     e.preventDefault();
-    const name = (draft?.value || '').trim();
-    if (!name || saving) return;
+    const name = folderName.trim();
+    if (!name || saving || createParentId == null) return;
     setSaving(true);
     const node = {
       id: crypto.randomUUID?.() || `f-${Date.now()}-${Math.random().toString(36).slice(2)}`,
       name,
       children: []
     };
-    const nextRoot = appendFolder(tree, selectedId, node);
-    await saveHistoryTree(nextRoot.children);
-    setTree(nextRoot);
-    setSelectedId(node.id);
-    setExpanded(new Set(getFolderAncestors(nextRoot, node.id)));
-    setDraft(null);
-    setSaving(false);
+    const nextRoot = appendFolder(tree, createParentId, node);
+    try {
+      await saveHistoryTree(nextRoot.children);
+      setTree(nextRoot);
+      setSelectedId(node.id);
+      setExpanded(new Set(getFolderAncestors(nextRoot, node.id)));
+      setCreateParentId(null);
+    } catch (err) {
+      setFolderError('创建失败');
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const startRename = (id) => {
+    const folder = findFolder(tree, id);
+    setRenameTarget(id);
+    setRenameValue(folder?.name || '');
+    setRenameError('');
+  };
+
+  const submitRename = async (e) => {
+    e.preventDefault();
+    const name = renameValue.trim();
+    if (!name || saving || renameTarget == null) return;
+    setSaving(true);
+    const nextRoot = renameFolder(tree, renameTarget, name);
+    try {
+      await saveHistoryTree(nextRoot.children);
+      setTree(nextRoot);
+      setRenameTarget(null);
+    } catch (err) {
+      setRenameError('重命名失败');
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const confirmDelete = async () => {
+    if (saving || deleteTarget == null) return;
+    setSaving(true);
+    const ids = new Set(getFolderIds(tree, deleteTarget));
+    const nextRoot = removeFolder(tree, deleteTarget);
+    const nextItems = items.map((item) => (ids.has(item.folderId) ? { ...item, folderId: null } : item));
+    try {
+      await saveHistoryTree(nextRoot.children);
+      if (items.some((item) => ids.has(item.folderId))) await saveHistory(nextItems);
+      setTree(nextRoot);
+      setItems(nextItems);
+      setSelectedId((current) => (ids.has(current) ? 'root' : current));
+      setExpanded((prev) => new Set([...prev].filter((id) => !ids.has(id))));
+      setDeleteTarget(null);
+    } catch (err) {
+      showNotice('删除失败');
+    } finally {
+      setSaving(false);
+    }
   };
 
   const visibleItems = selectedId === 'root'
-    ? items
+    ? items.filter((item) => !item.folderId)
     : items.filter((item) => item.folderId === selectedId);
 
   useEffect(() => {
@@ -225,6 +264,37 @@ export default function History() {
     setTimeout(() => setNotice((current) => (current === message ? '' : current)), 2500);
   };
 
+  const startDrag = (item) => (e) => {
+    const urls = selected.has(item.url) ? [...selected] : [item.url];
+    dragUrlsRef.current = urls;
+    setDragUrls(urls);
+    e.dataTransfer.effectAllowed = 'move';
+    e.dataTransfer.setData('application/x-image-ie-urls', JSON.stringify(urls));
+    e.dataTransfer.setData('text/plain', urls.join('\n'));
+  };
+
+  const endDrag = () => {
+    dragUrlsRef.current = null;
+    setDragUrls(null);
+  };
+
+  const moveToFolder = async (folderId) => {
+    const urls = dragUrlsRef.current;
+    if (!urls?.length) return;
+    dragUrlsRef.current = null;
+    setDragUrls(null);
+    try {
+      const next = await setHistoryFolder(urls, folderId === 'root' ? null : folderId);
+      setItems(next);
+      setSelected((prev) => {
+        const moved = new Set(urls);
+        return new Set([...prev].filter((url) => !moved.has(url)));
+      });
+    } catch (err) {
+      showNotice('移动失败');
+    }
+  };
+
   const downloadSelected = async () => {
     const chosen = items.filter((it) => selected.has(it.url));
     if (!chosen.length) return;
@@ -245,15 +315,10 @@ export default function History() {
     }
   };
 
-  const showQr = (item, button) => {
+  const showQr = (item) => {
     try {
       const src = qrDataUrl(item.url);
-      const rect = button.getBoundingClientRect();
-      setQr({
-        src,
-        x: Math.max(12, Math.min(rect.left, window.innerWidth - 216)),
-        y: Math.max(12, Math.min(rect.bottom + 8, window.innerHeight - 240))
-      });
+      setQr({ src });
     } catch (err) {
       showNotice(err?.message || '二维码生成失败');
     }
@@ -268,9 +333,25 @@ export default function History() {
     });
   };
 
+  const startResize = (e) => {
+    e.preventDefault();
+    const startX = e.clientX;
+    const startWidth = sidebarWidth;
+    const onMove = (ev) => {
+      const max = Math.max(160, Math.min(640, window.innerWidth - 320));
+      setSidebarWidth(Math.max(160, Math.min(max, startWidth + ev.clientX - startX)));
+    };
+    const onUp = () => {
+      window.removeEventListener('mousemove', onMove);
+      window.removeEventListener('mouseup', onUp);
+    };
+    window.addEventListener('mousemove', onMove);
+    window.addEventListener('mouseup', onUp);
+  };
+
   return (
     <div className="ii-root flex min-h-screen bg-grouped font-sans text-label">
-      <aside className="flex w-[200px] shrink-0 flex-col border-r border-separator/[0.08] bg-sidebar">
+      <aside style={{ width: sidebarWidth }} className="relative flex shrink-0 flex-col border-r border-separator/[0.08] bg-sidebar">
         <FileTree
           nodes={tree}
           selectedId={selectedId}
@@ -283,20 +364,24 @@ export default function History() {
               type="button"
               aria-label="新建目录"
               title="新建目录"
-              onClick={startCreate}
+              onClick={() => startCreate()}
               className="flex h-[22px] w-[22px] items-center justify-center rounded-[6px] text-secondary transition-colors hover:bg-sidebar-accent/[0.06] hover:text-label"
             >
               <PlusIcon className="h-[14px] w-[14px]" />
             </button>
           )}
-          draft={draft ? {
-            parentId: selectedId,
-            value: draft.value,
-            error: draft.error,
-            onChange: (value) => setDraft((current) => (current ? { ...current, value, error: '' } : null)),
-            onSubmit: submitCreate,
-            onCancel: () => setDraft(null)
-          } : null}
+          onCreateChild={startCreate}
+          onRename={startRename}
+          onDelete={setDeleteTarget}
+          dragActive={!!dragUrls}
+          onDropImages={moveToFolder}
+        />
+        <div
+          role="separator"
+          aria-orientation="vertical"
+          aria-label="调整侧边栏宽度"
+          onMouseDown={startResize}
+          className="absolute bottom-0 right-[-2px] top-0 z-10 w-[5px] cursor-col-resize hover:bg-blue/30"
         />
       </aside>
 
@@ -354,6 +439,9 @@ export default function History() {
                 onDownload={downloadOne}
                 onSaveAs={saveAsOne}
                 onQr={showQr}
+                draggable
+                onDragStart={startDrag(item)}
+                onDragEnd={endDrag}
               />
             ))}
           </div>
@@ -366,21 +454,124 @@ export default function History() {
         </div>
       )}
 
+      {createParentId != null && (
+        <>
+          <div className="fixed inset-0 z-30 flex items-center justify-center bg-black/15 backdrop-blur-[3px]" onClick={() => setCreateParentId(null)} />
+          <form
+            onSubmit={submitCreate}
+            onKeyDown={(e) => { if (e.key === 'Escape') setCreateParentId(null); }}
+            className="fixed left-1/2 top-1/2 z-40 flex w-[300px] -translate-x-1/2 -translate-y-1/2 flex-col gap-[12px] rounded-[16px] bg-surface/95 p-[20px] shadow-[0_24px_80px_rgba(0,0,0,0.22)] ring-1 ring-separator/10 backdrop-blur-xl"
+          >
+            <div className="text-[14px] font-semibold text-label">新建目录</div>
+            <input
+              autoFocus
+              required
+              maxLength={80}
+              value={folderName}
+              onChange={(e) => { setFolderName(e.target.value); setFolderError(''); }}
+              placeholder="目录名称"
+              aria-label="目录名称"
+              className="h-[32px] w-full rounded-[7px] border border-blue/70 bg-surface px-[8px] text-[13px] text-label outline-none"
+            />
+            {folderError && <span className="break-all text-[11px] text-red-500">{folderError}</span>}
+            <div className="flex justify-end gap-[8px]">
+              <button
+                type="button"
+                onClick={() => setCreateParentId(null)}
+                className="h-[30px] rounded-[8px] px-[12px] text-[12px] text-secondary transition-colors hover:bg-grouped"
+              >
+                取消
+              </button>
+              <button
+                type="submit"
+                disabled={saving || !folderName.trim()}
+                className="h-[30px] rounded-[8px] bg-blue px-[12px] text-[12px] font-medium text-white transition-opacity hover:opacity-90 disabled:opacity-40"
+              >
+                确定
+              </button>
+            </div>
+          </form>
+        </>
+      )}
+
+      {renameTarget != null && (
+        <>
+          <div className="fixed inset-0 z-30 flex items-center justify-center bg-black/15 backdrop-blur-[3px]" onClick={() => setRenameTarget(null)} />
+          <form
+            onSubmit={submitRename}
+            onKeyDown={(e) => { if (e.key === 'Escape') setRenameTarget(null); }}
+            className="fixed left-1/2 top-1/2 z-40 flex w-[300px] -translate-x-1/2 -translate-y-1/2 flex-col gap-[12px] rounded-[16px] bg-surface/95 p-[20px] shadow-[0_24px_80px_rgba(0,0,0,0.22)] ring-1 ring-separator/10 backdrop-blur-xl"
+          >
+            <div className="text-[14px] font-semibold text-label">重命名目录</div>
+            <input
+              autoFocus
+              required
+              maxLength={80}
+              value={renameValue}
+              onChange={(e) => { setRenameValue(e.target.value); setRenameError(''); }}
+              placeholder="目录名称"
+              aria-label="目录名称"
+              className="h-[32px] w-full rounded-[7px] border border-blue/70 bg-surface px-[8px] text-[13px] text-label outline-none"
+            />
+            {renameError && <span className="break-all text-[11px] text-red-500">{renameError}</span>}
+            <div className="flex justify-end gap-[8px]">
+              <button
+                type="button"
+                onClick={() => setRenameTarget(null)}
+                className="h-[30px] rounded-[8px] px-[12px] text-[12px] text-secondary hover:bg-grouped"
+              >
+                取消
+              </button>
+              <button
+                type="submit"
+                disabled={saving || !renameValue.trim()}
+                className="h-[30px] rounded-[8px] bg-blue px-[12px] text-[12px] font-medium text-white hover:opacity-90 disabled:opacity-40"
+              >
+                确定
+              </button>
+            </div>
+          </form>
+        </>
+      )}
+
+      {deleteTarget != null && (
+        <>
+          <div className="fixed inset-0 z-30 flex items-center justify-center bg-black/15 backdrop-blur-[3px]" onClick={() => setDeleteTarget(null)} />
+          <div className="fixed left-1/2 top-1/2 z-40 flex w-[300px] -translate-x-1/2 -translate-y-1/2 flex-col gap-[16px] rounded-[16px] bg-surface/95 p-[20px] shadow-[0_24px_80px_rgba(0,0,0,0.22)] ring-1 ring-separator/10 backdrop-blur-xl">
+            <div className="truncate text-[14px] font-semibold text-label">删除目录「{findFolder(tree, deleteTarget)?.name || ''}」</div>
+            <div className="flex justify-end gap-[8px]">
+              <button
+                type="button"
+                onClick={() => setDeleteTarget(null)}
+                className="h-[30px] rounded-[8px] px-[12px] text-[12px] text-secondary hover:bg-grouped"
+              >
+                取消
+              </button>
+              <button
+                type="button"
+                disabled={saving}
+                onClick={confirmDelete}
+                className="h-[30px] rounded-[8px] bg-[#b06a62] px-[12px] text-[12px] font-medium text-white hover:opacity-90 disabled:opacity-40"
+              >
+                删除
+              </button>
+            </div>
+          </div>
+        </>
+      )}
+
       {qr && (
         <>
-          <div className="fixed inset-0 z-30 bg-black/10 backdrop-blur-[2px]" onClick={() => setQr(null)} />
-          <div
-            className="fixed z-40 flex flex-col items-center gap-[10px] rounded-[14px] bg-surface/95 p-[14px] shadow-[0_24px_80px_rgba(0,0,0,0.18)] ring-1 ring-separator/10 backdrop-blur-xl"
-            style={{ left: qr.x, top: qr.y }}
-          >
-            <img src={qr.src} alt="二维码" className="h-[180px] w-[180px] rounded-[8px] border border-separator/10" />
+          <div className="fixed inset-0 z-30 flex items-center justify-center bg-black/15 backdrop-blur-[3px]" onClick={() => setQr(null)} />
+          <div className="fixed left-1/2 top-1/2 z-40 flex -translate-x-1/2 -translate-y-1/2 flex-col items-center gap-[12px] rounded-[16px] bg-surface/95 p-[20px] shadow-[0_24px_80px_rgba(0,0,0,0.22)] ring-1 ring-separator/10 backdrop-blur-xl">
+            <img src={qr.src} alt="二维码" className="h-[200px] w-[200px] rounded-[10px] border border-separator/10" />
             <button
               type="button"
               aria-label="关闭"
               onClick={() => setQr(null)}
-              className="absolute -right-[10px] -top-[10px] flex h-[24px] w-[24px] items-center justify-center rounded-full bg-black/25 text-white backdrop-blur-sm transition-colors hover:bg-black/40"
+              className="absolute -right-[12px] -top-[12px] flex h-[28px] w-[28px] items-center justify-center rounded-full bg-black/30 text-white backdrop-blur-sm transition-colors hover:bg-black/50"
             >
-              <CloseIcon className="h-[12px] w-[12px]" />
+              <CloseIcon className="h-[14px] w-[14px]" />
             </button>
           </div>
         </>
