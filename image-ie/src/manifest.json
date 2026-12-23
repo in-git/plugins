@@ -1,8 +1,11 @@
 {
   "manifest_version": 3,
   "name": "文龙图片采集助手",
-  "version": "0.1.2",
+  "version": "0.1.5",
   "description": "本地、浏览器与采集三种图片模式。",
+  "permissions": ["storage"],
+  "host_permissions": ["http://localhost:51837/*"],
+  "background": { "service_worker": "background.js" },
   "content_scripts": [
     {
       "matches": ["<all_urls>"],

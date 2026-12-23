@@ -28,9 +28,7 @@ body {
 
 html,
 body {
-  width: 360px;
   margin: 0;
-  overflow: hidden;
   font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "PingFang SC", "Microsoft YaHei UI", sans-serif;
   -webkit-font-smoothing: antialiased;
   background: rgb(var(--ii-grouped));

@@ -1,10 +1,10 @@
 import { useEffect, useState } from 'react';
 import { MODES } from '../shared/constants';
 import { ActionIcon, ChevronIcon, CloseIcon, ModeIcon } from '../shared/icons';
-import { getManifest, getStoredMode, openPanelOnActiveTab, saveMode } from '../lib/chrome';
+import { getManifest, getStoredMode, openHistoryPage, saveMode } from '../lib/chrome';
 
 const ACTIONS = [
-  { id: 'history', label: '历史文件' },
+  { id: 'history', label: '已存图片' },
   { id: 'help', label: '帮助' },
   { id: 'info', label: '信息' }
 ];
@@ -16,7 +16,7 @@ const HELP_ITEMS = [
 ];
 
 export default function App() {
-  const [mode, setMode] = useState('local');
+  const [mode, setMode] = useState('browser');
   const [sheet, setSheet] = useState(null);
   const manifest = getManifest();
 
@@ -39,9 +39,9 @@ export default function App() {
     saveMode(id);
   };
 
-  const runAction = async (id) => {
+  const runAction = (id) => {
     if (id === 'history') {
-      await openPanelOnActiveTab(mode);
+      openHistoryPage();
       window.close();
     } else {
       setSheet(id);

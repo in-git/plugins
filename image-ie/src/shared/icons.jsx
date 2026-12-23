@@ -73,12 +73,40 @@ export function CloseIcon({ className }) {
   );
 }
 
+export function TrashIcon({ className }) {
+  return (
+    <svg className={className} viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      <path d="M3.5 5.5h13M8 5.5V4a1 1 0 0 1 1-1h2a1 1 0 0 1 1 1v1.5" />
+      <path d="M5.5 5.5 6.2 16a1 1 0 0 0 1 .9h5.6a1 1 0 0 0 1-.9l.7-10.5" />
+      <path d="M8.5 8.5v5M11.5 8.5v5" />
+    </svg>
+  );
+}
+
 export function ImagePlaceholderIcon({ className }) {
   return (
     <svg className={className} viewBox="0 0 48 48" fill="none" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
       <rect x="7" y="10" width="34" height="28" rx="4" />
       <circle cx="17" cy="20" r="3" />
       <path d="m7 33 10-9 7 6 7-8 10 11" />
+    </svg>
+  );
+}
+
+export function FolderIcon({ className }) {
+  return (
+    <svg className={className} viewBox="0 0 16 16" fill="none" aria-hidden="true">
+      <path d="M1.5 4A1.5 1.5 0 0 1 3 2.5h3.2l1.4 1.6h5.4A1.5 1.5 0 0 1 14.5 5.6V12a1.5 1.5 0 0 1-1.5 1.5H3A1.5 1.5 0 0 1 1.5 12V4Z" fill="#F0B43C" />
+      <path d="M1.5 6.2h13V12a1.5 1.5 0 0 1-1.5 1.5H3A1.5 1.5 0 0 1 1.5 12V6.2Z" fill="#FFD56B" />
+    </svg>
+  );
+}
+
+export function RefreshIcon({ className }) {
+  return (
+    <svg className={className} viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      <path d="M13 8a5 5 0 1 1-1.4-3.5" />
+      <path d="M13 2.8V5.5h-2.7" />
     </svg>
   );
 }

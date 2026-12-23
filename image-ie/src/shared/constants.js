@@ -9,6 +9,3 @@ export const MODE_LABELS = {
   browser: '浏览器',
   capture: '采集'
 };
-
-export const MSG_OPEN_PANEL = 'IMAGE_IE_OPEN_PANEL';
-export const EVENT_IMAGES_ADDED = 'image-ie:images-added';

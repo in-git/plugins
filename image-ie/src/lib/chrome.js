@@ -1,7 +1,15 @@
-import { MSG_OPEN_PANEL } from '../shared/constants';
-
 const HISTORY_KEY = 'browserImageHistory';
-const HISTORY_LIMIT = 100;
+const TARGET_KEY = 'localTargetFolder';
+const HISTORY_LIMIT = 60;
+const LOG = '[image-ie]';
+
+function summarize(list) {
+  return list.map((item) => ({
+    origin: item?.origin,
+    length: String(item?.url || '').length,
+    url: String(item?.url || '').slice(0, 120)
+  }));
+}
 
 export function getManifest() {
   if (!chrome?.runtime?.getManifest) return { name: '文龙图片采集助手', version: '0.1.0' };
@@ -19,38 +27,70 @@ export function saveMode(mode) {
   chrome?.storage?.local?.set?.({ mode });
 }
 
+export function getStoredTarget() {
+  if (!chrome?.storage?.local?.get) return Promise.resolve(null);
+  return new Promise((resolve) => {
+    chrome.storage.local.get(TARGET_KEY, (result) => resolve(result?.[TARGET_KEY] || null));
+  });
+}
+
+export function saveTarget(id) {
+  chrome?.storage?.local?.set?.({ [TARGET_KEY]: id });
+}
+
 export function getHistory() {
-  if (!chrome?.storage?.local?.get) return Promise.resolve([]);
+  if (!chrome?.storage?.local?.get) {
+    console.log(LOG, 'getHistory unavailable: chrome.storage.local.get missing');
+    return Promise.resolve([]);
+  }
   return new Promise((resolve) => {
     chrome.storage.local.get(HISTORY_KEY, (result) => {
       const list = result?.[HISTORY_KEY];
-      resolve(Array.isArray(list) ? list : []);
+      const items = Array.isArray(list) ? list : [];
+      console.log(LOG, 'getHistory', items.length, summarize(items));
+      resolve(items);
     });
   });
 }
 
 export function saveHistory(items) {
-  chrome?.storage?.local?.set?.({ [HISTORY_KEY]: items.slice(0, HISTORY_LIMIT) });
-}
-
-export async function openPanelOnActiveTab(mode) {
-  if (!chrome?.tabs?.query) return false;
-  const [tab] = await chrome.tabs.query({ active: true, currentWindow: true });
-  if (!tab?.id) return false;
-  try {
-    await chrome.tabs.sendMessage(tab.id, { type: MSG_OPEN_PANEL, mode });
-    return true;
-  } catch (err) {
-    return false;
+  const list = Array.isArray(items) ? items.slice(0, HISTORY_LIMIT) : [];
+  if (!chrome?.storage?.local?.set) {
+    console.log(LOG, 'saveHistory unavailable: chrome.storage.local.set missing');
+    return Promise.resolve(list);
   }
+  return new Promise((resolve) => {
+    chrome.storage.local.set({ [HISTORY_KEY]: list }, () => {
+      const err = chrome.runtime?.lastError;
+      console.log(LOG, 'saveHistory', list.length, err ? err.message : 'ok', summarize(list));
+      if (!err) return resolve(list);
+      if (list.length > 1) {
+        saveHistory(list.slice(0, Math.floor(list.length / 2))).then(resolve);
+      } else {
+        resolve([]);
+      }
+    });
+  });
 }
 
-export function onPanelMessage(handler) {
-  if (!chrome?.runtime?.onMessage) return;
-  chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
-    if (!msg || msg.type !== MSG_OPEN_PANEL) return false;
-    handler(msg);
-    sendResponse({ ok: true });
-    return false;
-  });
+export async function addHistory(added) {
+  const existing = await getHistory();
+  const seen = new Set(existing.map((item) => item.url));
+  const unique = added.filter((item) => item?.url && !seen.has(item.url));
+  console.log(LOG, 'addHistory', { added: added.length, unique: unique.length, existing: existing.length });
+  if (!unique.length) return existing;
+  return saveHistory([...unique, ...existing]);
+}
+
+export async function removeHistory(url) {
+  const existing = await getHistory();
+  return saveHistory(existing.filter((item) => item.url !== url));
+}
+
+export function clearHistory() {
+  return saveHistory([]);
+}
+
+export function openHistoryPage() {
+  chrome?.tabs?.create?.({ url: chrome.runtime.getURL('history.html') });
 }

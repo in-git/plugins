@@ -13,6 +13,7 @@ await mkdir(dist, { recursive: true });
 await Promise.all([
   cp(resolve(src, 'manifest.json'), resolve(dist, 'manifest.json')),
   cp(resolve(src, 'popup.html'), resolve(dist, 'popup.html')),
+  cp(resolve(src, 'history.html'), resolve(dist, 'history.html')),
   cp(resolve(src, 'icons'), resolve(dist, 'icons'), { recursive: true })
 ]);
 
@@ -42,6 +43,8 @@ const common = {
 
 await Promise.all([
   build({ ...common, entryPoints: [resolve(src, 'popup/main.jsx')], outfile: resolve(dist, 'popup.js') }),
+  build({ ...common, entryPoints: [resolve(src, 'history/main.jsx')], outfile: resolve(dist, 'history.js') }),
+  build({ ...common, entryPoints: [resolve(src, 'background/index.js')], outfile: resolve(dist, 'background.js') }),
   build({
     ...common,
     entryPoints: [resolve(src, 'content/index.jsx')],
