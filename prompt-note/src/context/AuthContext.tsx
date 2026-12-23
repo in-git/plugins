@@ -28,6 +28,7 @@ interface AuthContextValue {
   requireAuth: (redirect?: string, mode?: AuthMode) => boolean;
   login: (username: string, password: string) => Promise<void>;
   register: (username: string, password: string) => Promise<void>;
+  loginWithGithub: () => Promise<void>;
   logout: () => Promise<void>;
 }
 
@@ -125,6 +126,47 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     setAuthModal((prev) => ({ ...prev, open: false }));
   }, []);
 
+  // GitHub OAuth 回调：URL 中带 code/state 时交换本项目 token，完成后清理查询参数
+  useEffect(() => {
+    const params = new URLSearchParams(window.location.search);
+    const code = params.get('code');
+    const state = params.get('state');
+    if (!code || !state) return;
+
+    const cleanup = () => {
+      params.delete('code');
+      params.delete('state');
+      const query = params.toString();
+      window.history.replaceState(
+        null,
+        '',
+        `${window.location.pathname}${query ? `?${query}` : ''}${window.location.hash}`
+      );
+    };
+
+    void (async () => {
+      try {
+        const data = await parseJson<{ token: string; user: AuthUser; redirect: string }>(
+          await fetch('/api/auth/github/exchange', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ code, state }),
+          })
+        );
+        cleanup();
+        await writeAuthToken(data.token);
+        setUser(data.user);
+        setAuthModal((prev) => ({ ...prev, open: false }));
+        toast.success(`欢迎回来，${data.user.username}`);
+        navigate(data.redirect || '/myprompts', { replace: true });
+      } catch (err) {
+        cleanup();
+        const message = err instanceof Error ? err.message : 'GitHub 登录失败，请重试';
+        toast.error(message);
+      }
+    })();
+  }, [navigate]);
+
   const requireAuth = useCallback(
     (redirect = '/myprompts', mode: AuthMode = 'login') => {
       if (user) return true;
@@ -162,6 +204,13 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     [completeAuth]
   );
 
+  const loginWithGithub = useCallback(async () => {
+    const data = await parseJson<{ url: string }>(
+      await fetch(`/api/auth/github/url?redirect=${encodeURIComponent(authModal.redirect)}`)
+    );
+    window.location.assign(data.url);
+  }, [authModal.redirect]);
+
   const logout = useCallback(async () => {
     try {
       await fetch('/api/auth/logout', { method: 'POST' });
@@ -184,9 +233,10 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       requireAuth,
       login,
       register,
+      loginWithGithub,
       logout,
     }),
-    [user, ready, authModal, openAuth, closeAuth, requireAuth, login, register, logout]
+    [user, ready, authModal, openAuth, closeAuth, requireAuth, login, register, loginWithGithub, logout]
   );
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;

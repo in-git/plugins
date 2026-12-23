@@ -2,6 +2,7 @@ import React, { createContext, useCallback, useContext, useEffect, useMemo, useS
 import { toast } from 'sonner';
 import { useAuth } from './AuthContext';
 import { CategoryProvider } from './CategoryContext';
+import { SplashTransition } from '../components/layout/SplashTransition';
 import { CreatePromptPayload, PromptCard } from '../types/prompt';
 
 interface PromptContextValue {
@@ -238,13 +239,8 @@ export function PromptProvider({ children }: { children: React.ReactNode }) {
   return (
     <CategoryProvider>
       <PromptContext.Provider value={value}>
-        {!authReady || loading ? (
-          <div className="min-h-screen flex items-center justify-center bg-[#F5F5F7] text-[#86868B] text-[14px]">
-            正在加载提示词卡片…
-          </div>
-        ) : (
-          children
-        )}
+        <SplashTransition loading={!authReady || loading} />
+        {!authReady || loading ? null : children}
       </PromptContext.Provider>
     </CategoryProvider>
   );
