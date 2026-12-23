@@ -121,6 +121,25 @@ export function PromptDetailModal({
     return () => window.removeEventListener('keydown', handleKeyDown);
   }, [prompt, onClose]);
 
+  // 弹窗打开时锁定背景页滚动，避免滚轮在弹窗内滚动时带动背后卡片列表。
+  // 用 overflow:hidden 保留原生滚动位置；补偿滚动条宽度防止页面横向跳动。
+  // 网页端与浏览器扩展共用本组件，因此一处处理即同时生效。
+  const isOpen = Boolean(prompt);
+  useEffect(() => {
+    if (!isOpen) return;
+    const originalOverflow = document.body.style.overflow;
+    const originalPaddingRight = document.body.style.paddingRight;
+    const scrollbarWidth = window.innerWidth - document.documentElement.clientWidth;
+    document.body.style.overflow = 'hidden';
+    if (scrollbarWidth > 0) {
+      document.body.style.paddingRight = `${scrollbarWidth}px`;
+    }
+    return () => {
+      document.body.style.overflow = originalOverflow;
+      document.body.style.paddingRight = originalPaddingRight;
+    };
+  }, [isOpen]);
+
   // 分类变化时更新选项；保留卡片上已有的旧标签，避免编辑时丢失
   useEffect(() => {
     setAvailableCategories((prev) => {
@@ -234,7 +253,7 @@ export function PromptDetailModal({
             animate={{ opacity: 1, scale: 1, y: 0 }}
             exit={{ opacity: 0, scale: 0.96, y: 12 }}
             transition={{ type: 'spring', stiffness: 400, damping: 32 }}
-            className={`relative z-10 flex w-full min-w-[240px] max-w-[1344px] ${modalMinHeightClass} max-h-[90vh] ${isExtension ? 'overflow-hidden' : 'overflow-y-auto'} rounded-[26px] bg-white shadow-[0_24px_80px_rgba(0,0,0,0.22)] border border-black/[0.06]`}
+            className={`relative z-10 flex w-full min-w-[240px] max-w-[1344px] ${modalMinHeightClass} max-h-[90vh] overscroll-contain ${isExtension ? 'overflow-hidden' : 'overflow-y-auto'} rounded-[26px] bg-white shadow-[0_24px_80px_rgba(0,0,0,0.22)] border border-black/[0.06]`}
           >
             {/* Close Button */}
             <button
@@ -247,7 +266,7 @@ export function PromptDetailModal({
             </button>
 
             <div className={`flex flex-1 flex-col gap-6 p-5 sm:p-8 ${isExtension ? 'min-h-0' : 'sm:grid sm:grid-cols-12'}`}>
-              <div className={`flex flex-col ${isExtension ? 'min-h-0 flex-1 overflow-y-auto min-[600px]:grid min-[600px]:grid-cols-12 min-[600px]:gap-6' : 'sm:contents'}`}>
+              <div className={`flex flex-col overscroll-contain ${isExtension ? 'min-h-0 flex-1 overflow-y-auto min-[600px]:grid min-[600px]:grid-cols-12 min-[600px]:gap-6' : 'sm:contents'}`}>
               {/* Left Column: Visual Quote Cover (editing 时实时预览草稿) */}
               <div className={`shrink-0 ${isExtension ? 'min-[600px]:col-span-4' : 'sm:col-span-4'}`}>
                 <div
@@ -391,7 +410,7 @@ export function PromptDetailModal({
                               <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
                                 {editVariables.map((variable) => (
                                   <div key={variable} className="space-y-1">
-                                    <label className="block text-[11px] font-medium text-[#6E6E73] truncate">
+                                    <label className="block text-[13px] font-medium text-[#6E6E73] truncate">
                                       {variable}
                                     </label>
                                     <input
@@ -406,7 +425,7 @@ export function PromptDetailModal({
                                           },
                                         })
                                       }
-                                      className="w-full px-3 py-1.5 rounded-xl bg-white border border-black/[0.08] text-[13px] text-[#1D1D1F] focus:outline-none focus:border-[#0071E3]"
+                                      className="w-full px-3 py-1.5 rounded-xl bg-white border border-black/[0.08] text-[15px] text-[#1D1D1F] focus:outline-none focus:border-[#0071E3]"
                                     />
                                   </div>
                                 ))}
@@ -440,7 +459,7 @@ export function PromptDetailModal({
                         <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
                           {variables.map((variable) => (
                             <div key={variable} className="space-y-1">
-                              <label className="block text-[11px] font-medium text-[#6E6E73] truncate">
+                              <label className="block text-[13px] font-medium text-[#6E6E73] truncate">
                                 {variable}
                               </label>
                               <input
@@ -453,7 +472,7 @@ export function PromptDetailModal({
                                   }))
                                 }
                                 placeholder={`输入 ${variable}`}
-                                className="w-full px-3 py-1.5 rounded-xl bg-white border border-black/[0.08] text-[13px] text-[#1D1D1F] placeholder:text-[#AEAEB2] focus:outline-none focus:border-[#0071E3]"
+                                className="w-full px-3 py-1.5 rounded-xl bg-white border border-black/[0.08] text-[15px] text-[#1D1D1F] placeholder:text-[#AEAEB2] focus:outline-none focus:border-[#0071E3]"
                               />
                             </div>
                           ))}
@@ -464,22 +483,22 @@ export function PromptDetailModal({
                     {/* Full Prompt Content */}
                     <div className={`flex min-h-0 flex-col ${isExtension ? 'min-[600px]:flex-1' : 'sm:flex-1'}`}>
                       <div className="flex items-center justify-between mb-2 gap-3">
-                        <span className="text-[12px] font-medium text-[#86868B] shrink-0">完整提示词模板</span>
+                        <span className="text-[14px] font-medium text-[#86868B] shrink-0">完整提示词模板</span>
                         <div className="flex items-center gap-2 shrink-0">
                           <button
                             type="button"
                             onClick={() => setViewMode(showSource ? 'render' : 'source')}
-                            className="rounded-full bg-[#F5F5F7] px-2.5 py-1 text-[11px] font-medium text-[#6E6E73] hover:bg-[#EAEAEF] hover:text-[#1D1D1F] transition-colors cursor-pointer"
+                            className="rounded-full bg-[#F5F5F7] px-2.5 py-1 text-[13px] font-medium text-[#6E6E73] hover:bg-[#EAEAEF] hover:text-[#1D1D1F] transition-colors cursor-pointer"
                           >
                             {showSource ? '渲染视图' : '源码'}
                           </button>
-                          <span className="text-[11px] text-[#86868B] tabular-nums">
+                          <span className="text-[13px] text-[#86868B] tabular-nums">
                             {finalPromptText.length} 字符
                           </span>
                         </div>
                       </div>
                       {showSource ? (
-                        <pre className={`w-full min-h-[200px] rounded-2xl bg-[#F5F5F7] border border-black/[0.05] p-4 text-[13px] leading-[1.65] text-[#1D1D1F] whitespace-pre-wrap break-words font-[inherit] overflow-y-auto ${isExtension ? 'min-[600px]:min-h-0 min-[600px]:flex-1' : 'sm:min-h-0 sm:flex-1'}`}>
+                        <pre className={`w-full min-h-[200px] rounded-2xl bg-[#F5F5F7] border border-black/[0.05] p-4 text-[16px] leading-[1.65] text-[#1D1D1F] whitespace-pre-wrap break-words font-[inherit] overflow-y-auto ${isExtension ? 'min-[600px]:min-h-0 min-[600px]:flex-1' : 'sm:min-h-0 sm:flex-1'}`}>
                           {finalPromptText}
                         </pre>
                       ) : (

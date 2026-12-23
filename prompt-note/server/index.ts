@@ -65,6 +65,11 @@ db.exec(`
     expires_at INTEGER NOT NULL
   );
 
+  CREATE TABLE IF NOT EXISTS user_presence (
+    user_id      TEXT PRIMARY KEY,
+    last_seen_at INTEGER NOT NULL
+  );
+
   CREATE TABLE IF NOT EXISTS admin_meta (
     key   TEXT PRIMARY KEY,
     value TEXT NOT NULL
@@ -413,8 +418,23 @@ function getUserByToken(token: string | null): AuthUser | null {
 
 function extractToken(req: express.Request): string | null {
   const header = req.headers.authorization;
-  if (!header?.startsWith('Bearer ')) return null;
-  return header.slice(7).trim() || null;
+  if (header?.startsWith('Bearer ')) {
+    const fromHeader = header.slice(7).trim();
+    if (fromHeader) return fromHeader;
+  }
+  // 发布网关会覆盖 Authorization 头；前端同时把 token 放进 query，这里作为兜底
+  const fromQuery = req.query?.token;
+  if (typeof fromQuery === 'string' && fromQuery.trim()) return fromQuery.trim();
+  return null;
+}
+
+/** 记录用户最近活跃时间；在线统计用它判断“最近 2 分钟有活动” */
+const ONLINE_WINDOW_MS = 2 * 60 * 1000;
+function touchPresence(userId: string): void {
+  db.prepare(`
+    INSERT INTO user_presence (user_id, last_seen_at) VALUES (?, ?)
+    ON CONFLICT(user_id) DO UPDATE SET last_seen_at = excluded.last_seen_at
+  `).run(userId, Date.now());
 }
 
 function requireAdmin(
@@ -436,6 +456,7 @@ function requireUser(req: express.Request, res: express.Response, next: express.
     return;
   }
   (req as UserRequest).user = user;
+  touchPresence(user.id);
   next();
 }
 
@@ -555,9 +576,160 @@ app.post('/api/auth/logout', requireUser, (req, res) => {
   res.json({ ok: true });
 });
 
+// 心跳：前端定时调用以刷新在线状态；requireUser 会自动刷新活跃时间
+app.post('/api/ping', requireUser, (_req, res) => {
+  res.json({ ok: true });
+});
+
 // 健康检查
 app.get('/api/health', (_req, res) => {
   res.json({ ok: true });
+});
+
+// ===== 用户统计（管理员） =====
+interface TrendPoint {
+  date: string;
+  newUsers: number;
+  activeUsers: number;
+  favorites: number;
+  userCards: number;
+}
+
+interface StatsUserRow {
+  id: string;
+  username: string;
+  online: boolean;
+  lastSeenAt: number | null;
+  favoriteCount: number;
+  cardCount: number;
+}
+
+/** 把按天分组的 SQL 结果收敛成 date -> count 映射 */
+function countByDay(rows: { d: string; c: number }[]): Map<string, number> {
+  return new Map(rows.map((row) => [row.d, row.c]));
+}
+
+app.get('/api/admin/stats', requireAdmin, (req, res) => {
+  const days = req.query.days === '30' ? 30 : 7;
+  const now = Date.now();
+
+  // 以本地零点为基准，覆盖今天在内的最近 N 天
+  const localMidnight = new Date(now);
+  localMidnight.setHours(0, 0, 0, 0);
+  const start = localMidnight.getTime() - (days - 1) * 24 * 60 * 60 * 1000;
+
+  const dayKeys: string[] = [];
+  for (let i = days - 1; i >= 0; i -= 1) {
+    const d = new Date(localMidnight.getTime() - i * 24 * 60 * 60 * 1000);
+    const yyyy = d.getFullYear();
+    const mm = String(d.getMonth() + 1).padStart(2, '0');
+    const dd = String(d.getDate()).padStart(2, '0');
+    dayKeys.push(`${yyyy}-${mm}-${dd}`);
+  }
+
+  const onlineRow = db
+    .prepare(`
+      SELECT COUNT(*) AS c FROM user_presence p
+      WHERE p.last_seen_at > ?
+        AND EXISTS (
+          SELECT 1 FROM user_tokens t
+          WHERE t.user_id = p.user_id AND t.expires_at > ?
+        )
+    `)
+    .get(now - ONLINE_WINDOW_MS, now) as { c: number };
+
+  const totalUsersRow = db.prepare('SELECT COUNT(*) AS c FROM users').get() as { c: number };
+  const newUsersRow = db
+    .prepare('SELECT COUNT(*) AS c FROM users WHERE created_at >= ?')
+    .get(start) as { c: number };
+  const activeUsersRow = db
+    .prepare('SELECT COUNT(DISTINCT user_id) AS c FROM user_tokens WHERE created_at >= ?')
+    .get(start) as { c: number };
+  const favoritesRow = db
+    .prepare('SELECT COUNT(*) AS c FROM favorites WHERE created_at >= ? AND user_id != ?')
+    .get(start, ADMIN_FAVORITE_USER_ID) as { c: number };
+  const userCardsRow = db
+    .prepare('SELECT COUNT(*) AS c FROM prompts WHERE owner_id IS NOT NULL AND created_at >= ?')
+    .get(start) as { c: number };
+
+  const newUsersByDay = countByDay(
+    db
+      .prepare(
+        `SELECT date(created_at / 1000, 'unixepoch', 'localtime') AS d, COUNT(*) AS c
+         FROM users WHERE created_at >= ? GROUP BY d`
+      )
+      .all(start) as { d: string; c: number }[]
+  );
+  const activeByDay = countByDay(
+    db
+      .prepare(
+        `SELECT date(created_at / 1000, 'unixepoch', 'localtime') AS d, COUNT(DISTINCT user_id) AS c
+         FROM user_tokens WHERE created_at >= ? GROUP BY d`
+      )
+      .all(start) as { d: string; c: number }[]
+  );
+  const favoritesByDay = countByDay(
+    db
+      .prepare(
+        `SELECT date(created_at / 1000, 'unixepoch', 'localtime') AS d, COUNT(*) AS c
+         FROM favorites WHERE created_at >= ? AND user_id != ? GROUP BY d`
+      )
+      .all(start, ADMIN_FAVORITE_USER_ID) as { d: string; c: number }[]
+  );
+  const userCardsByDay = countByDay(
+    db
+      .prepare(
+        `SELECT date(created_at / 1000, 'unixepoch', 'localtime') AS d, COUNT(*) AS c
+         FROM prompts WHERE owner_id IS NOT NULL AND created_at >= ? GROUP BY d`
+      )
+      .all(start) as { d: string; c: number }[]
+  );
+
+  const trend: TrendPoint[] = dayKeys.map((date) => ({
+    date,
+    newUsers: newUsersByDay.get(date) ?? 0,
+    activeUsers: activeByDay.get(date) ?? 0,
+    favorites: favoritesByDay.get(date) ?? 0,
+    userCards: userCardsByDay.get(date) ?? 0,
+  }));
+
+  const userRows = db
+    .prepare(`
+      SELECT u.id AS id, u.username AS username, p.last_seen_at AS last_seen_at,
+        (SELECT COUNT(*) FROM favorites f WHERE f.user_id = u.id) AS favorite_count,
+        (SELECT COUNT(*) FROM prompts pr WHERE pr.owner_id = u.id) AS card_count
+      FROM users u
+      LEFT JOIN user_presence p ON p.user_id = u.id
+      ORDER BY p.last_seen_at IS NULL, p.last_seen_at DESC
+    `)
+    .all() as {
+    id: string;
+    username: string;
+    last_seen_at: number | null;
+    favorite_count: number;
+    card_count: number;
+  }[];
+
+  const users: StatsUserRow[] = userRows.map((row) => ({
+    id: row.id,
+    username: row.username,
+    online: row.last_seen_at !== null && row.last_seen_at > now - ONLINE_WINDOW_MS,
+    lastSeenAt: row.last_seen_at,
+    favoriteCount: row.favorite_count,
+    cardCount: row.card_count,
+  }));
+
+  res.json({
+    days,
+    online: onlineRow.c,
+    totalUsers: totalUsersRow.c,
+    newUsers: newUsersRow.c,
+    activeUsers: activeUsersRow.c,
+    favorites: favoritesRow.c,
+    userCards: userCardsRow.c,
+    trend,
+    users,
+  });
 });
 
 // ===== 分类管理 =====

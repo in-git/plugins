@@ -104,6 +104,19 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     [validate]
   );
 
+  // 登录后定时上报活跃状态，供管理后台统计在线人数；退出或无 token 时自动停止
+  useEffect(() => {
+    if (!user) return;
+    const ping = () => {
+      void fetch('/api/ping', { method: 'POST' }).catch(() => {
+        // 心跳失败不影响用户正常使用，下一次周期会重试
+      });
+    };
+    ping();
+    const timer = window.setInterval(ping, 30_000);
+    return () => window.clearInterval(timer);
+  }, [user]);
+
   const openAuth = useCallback((mode: AuthMode = 'login', redirect = '/myprompts') => {
     setAuthModal({ open: true, mode, redirect });
   }, []);
