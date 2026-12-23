@@ -1,6 +1,0 @@
-{
-  "name": "文龙图片编辑器",
-  "description": "Precision macOS-inspired image editor supporting visual cropping, aspect-locked resizing, real-time volume compression, and custom format export.",
-  "requestFramePermissions": [],
-  "majorCapabilities": []
-}

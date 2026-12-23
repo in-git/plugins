@@ -1,0 +1,42 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+.ii-root,
+body {
+  --ii-label: 29 29 31;
+  --ii-secondary: 134 134 139;
+  --ii-surface: 255 255 255;
+  --ii-grouped: 246 246 247;
+  --ii-separator: 0 0 0;
+  --ii-blue: 0 122 255;
+  color-scheme: light;
+}
+
+@media (prefers-color-scheme: dark) {
+  .ii-root,
+  body {
+    --ii-label: 245 245 247;
+    --ii-secondary: 152 152 157;
+    --ii-surface: 28 28 30;
+    --ii-grouped: 44 44 46;
+    --ii-separator: 255 255 255;
+    --ii-blue: 10 132 255;
+    color-scheme: dark;
+  }
+}
+
+html,
+body {
+  width: 360px;
+  margin: 0;
+  overflow: hidden;
+  font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "PingFang SC", "Microsoft YaHei UI", sans-serif;
+  -webkit-font-smoothing: antialiased;
+  background: rgb(var(--ii-grouped));
+  color: rgb(var(--ii-label));
+}
+
+.ii-root * {
+  box-sizing: border-box;
+}
