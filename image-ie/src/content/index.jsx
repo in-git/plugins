@@ -14,7 +14,6 @@ const TREE_WIDTH = 200;
 const MARGIN = 12;
 const OFFSET_RATIO = 0.1;
 const OFFSET_Y = -40;
-const LOG = '[image-ie]';
 
 if (!window.__IMAGE_IE_PANEL_LOADED__) {
   window.__IMAGE_IE_PANEL_LOADED__ = true;
@@ -192,15 +191,11 @@ function mount() {
     let absolute;
     try { absolute = new URL(url, location.href).href; } catch (err) { return null; }
     if (!/^(https?:|data:image|blob:)/i.test(absolute)) return null;
-    const direct = await Promise.resolve(urlToFile(absolute)).catch((err) => {
-      console.log(LOG, 'direct image fetch failed', absolute, err?.message || err);
-      return null;
-    });
+    const direct = await Promise.resolve(urlToFile(absolute)).catch(() => null);
     if (direct) return direct;
     try {
       return await fetchRemoteImage(absolute);
     } catch (err) {
-      console.log(LOG, 'remote image fetch failed', absolute, err);
       return null;
     }
   }
@@ -229,44 +224,22 @@ function mount() {
       ...extraUrls,
       ...extractImageUrls(dt)
     ])];
-    console.log(LOG, 'local upload sources', {
-      types: Array.from(dt.types || []),
-      files: files.map((f) => ({ name: f.name, type: f.type, size: f.size })),
-      urls
-    });
     Promise.resolve().then(async () => {
       let payload = files;
       if (!payload.length && urls.length) {
         const converted = await Promise.all(urls.map((url) => urlToUploadItem(url)));
         payload = converted.filter(Boolean);
       }
-      if (!payload.length) throw new Error('未获取到可上传的图片');
-      const created = await uploadLocalFiles(parentId, payload, location.href, category);
-      console.log(LOG, 'local upload created', created?.length || 0);
-    }).catch((err) => {
-      console.log(LOG, 'local upload error', err);
-    });
+      if (!payload.length) return;
+      await uploadLocalFiles(parentId, payload, location.href, category);
+    }).catch(() => {});
   }
 
   // [禁止修改] 放入图片后立即关闭拖拽面板；上传或保存继续在后台执行，不再保留或重开面板
   function handleDrop(e) {
-    if (!state.open) {
-      console.log(LOG, 'drop ignored (panel closed)');
-      return;
-    }
+    if (!state.open) return;
     const overPanel = isOverPanel(e);
     const inPanel = overPanel || state.over;
-    console.log(LOG, 'drop', {
-      clientX: e.clientX,
-      clientY: e.clientY,
-      overPanel,
-      stateOver: state.over,
-      inPanel,
-      mode: state.mode,
-      types: Array.from(e.dataTransfer?.types || []),
-      items: Array.from(e.dataTransfer?.items || []).map((it) => ({ kind: it.kind, type: it.type })),
-      files: Array.from(e.dataTransfer?.files || []).map((f) => ({ name: f.name, type: f.type, size: f.size }))
-    });
     if (!inPanel) {
       hide();
       return;
@@ -297,29 +270,18 @@ function mount() {
     };
     hide();
     Promise.resolve(resolveOriginalUrl(candidates)).then((resolvedUrl) => {
-      console.log(LOG, 'resolved original', resolvedUrl);
       if (mode === 'local') {
         uploadDroppedImages(snapshot, parentId, extraUrls, resolvedUrl, category);
         return null;
       }
       return Promise.resolve(collectDroppedImages(snapshot, resolvedUrl ? [resolvedUrl] : []))
         .then((added) => {
-          console.log(LOG, 'drop collected', added.map((item) => ({ origin: item.origin, length: item.url.length, url: item.url.slice(0, 120) })));
           if (added.length) return addHistory(added);
         });
-    }).catch((err) => {
-      console.log(LOG, 'drop save error', err);
-    });
+    }).catch(() => {});
   }
 
   document.addEventListener('dragstart', (e) => {
-    console.log(LOG, 'dragstart', {
-      target: String(e.target?.tagName || ''),
-      clientX: e.clientX,
-      clientY: e.clientY,
-      draggable: isDraggableImage(e.target),
-      types: Array.from(e.dataTransfer?.types || [])
-    });
     if (!isDraggableImage(e.target)) return;
     const img = e.target.tagName === 'IMG' ? e.target : e.target.querySelector?.('img');
     state = {
@@ -330,9 +292,7 @@ function mount() {
     show(e.clientX, e.clientY);
   }, true);
 
-  let dragOverCount = 0;
   document.addEventListener('dragover', (e) => {
-    const types = Array.from(e.dataTransfer?.types || []);
     if (!state.open) return;
     const overPanel = isOverPanel(e);
     if (overPanel) {
@@ -340,18 +300,13 @@ function mount() {
       try { e.dataTransfer.dropEffect = 'copy'; } catch (err) { /* 忽略 */ }
       const hoverChanged = hoverFolder(e);
       const overDropZone = isOverDropZone(e);
-      if (dragOverCount < 5 || !state.over) {
-        console.log(LOG, 'dragover over panel', { clientX: e.clientX, clientY: e.clientY, types, overDropZone });
-      }
       if (state.over !== overDropZone || hoverChanged || !state.hoverPanel) {
         state = { ...state, over: overDropZone, hoverPanel: true };
         render();
       }
-      dragOverCount += 1;
       return;
     }
     if (state.over || state.hoverPanel) {
-      console.log(LOG, 'dragover left panel', { clientX: e.clientX, clientY: e.clientY });
       state = { ...state, over: false, hoverPanel: false };
       render();
     }

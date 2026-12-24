@@ -240,13 +240,6 @@ export function collectDroppedImages(dt, extraUrls = []) {
   const blobs = urls.filter((url) => /^blob:/i.test(url));
   const remote = urls.filter((url) => !/^blob:/i.test(url)).map((url) => ({ origin: 'browser', url }));
   const files = urls.length ? [] : Array.from(dt.files || []).filter(isImageFile).slice(0, 20);
-  console.log('[image-ie] collectDroppedImages', {
-    types: Array.from(dt.types || []),
-    urls: urls.length,
-    blobs: blobs.length,
-    remote: remote.length,
-    files: files.length
-  });
   if (!blobs.length && !files.length) return Promise.resolve(remote);
   return Promise.all([
     ...blobs.map(readBlobUrl),

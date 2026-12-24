@@ -124,17 +124,12 @@ export default function History() {
   const toggleAllRef = useRef(null);
 
   useEffect(() => {
-    console.log('[image-ie][history] mount, loading list');
-    getHistory().then((list) => {
-      console.log('[image-ie][history] loaded list:', list);
-      setItems(list);
-    });
+    getHistory().then(setItems);
     getHistoryTree().then((data) => setTree(buildFolderTree(data)));
     const onChange = (changes, area) => {
       if (area !== 'local') return;
       if (changes.browserImageHistory) {
         const list = Array.isArray(changes.browserImageHistory.newValue) ? changes.browserImageHistory.newValue : [];
-        console.log('[image-ie][history] storage changed list:', list);
         setItems(list);
       }
       if (changes[HISTORY_TREE_KEY]) {

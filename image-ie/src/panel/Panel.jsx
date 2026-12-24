@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import FileTree from './FileTree';
-import { FolderIcon, ImagePlaceholderIcon } from '../shared/icons';
+import { FolderIcon } from '../shared/icons';
 
 // [禁止修改] 拖拽面板固定为左右结构：左侧目录树、右侧拖放区，不得改为上下结构
 export default function Panel({
@@ -51,7 +51,19 @@ export default function Panel({
         <div className={`flex h-full w-full flex-col items-center justify-center rounded-[12px] border-[1.5px] border-dashed transition-colors ${
           over ? 'border-blue/60 bg-blue/[0.07] text-blue' : 'border-separator/[0.14] text-secondary/55'
         }`}>
-          <ImagePlaceholderIcon className="h-[64px] w-[64px]" />
+          <div className={`flex h-[50%] w-[50%] items-center justify-center ${hoverSide === 'right' ? 'ii-drop-anim text-blue' : 'text-secondary/40'}`}>
+            <svg viewBox="0 0 120 120" className="h-full w-full" fill="none" aria-hidden="true">
+              <circle className="ii-drop-ring" cx="60" cy="60" r="50" stroke="currentColor" strokeOpacity="0.3" strokeWidth="2" strokeDasharray="6 8" />
+              <g className="ii-drop-card">
+                <rect x="30" y="30" width="60" height="60" rx="12" fill="rgb(var(--ii-surface))" stroke="currentColor" strokeOpacity="0.35" strokeWidth="2" />
+                <circle cx="47" cy="47" r="6" fill="rgb(var(--ii-blue))" fillOpacity="0.85" />
+                <path d="M34 78l16-18 12 13 9-9 15 16" stroke="rgb(var(--ii-blue))" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round" />
+              </g>
+              <circle className="ii-drop-dot" cx="24" cy="70" r="3" fill="rgb(var(--ii-blue))" />
+              <circle className="ii-drop-dot" cx="96" cy="66" r="3" fill="rgb(var(--ii-blue))" />
+              <circle className="ii-drop-dot" cx="60" cy="16" r="3" fill="rgb(var(--ii-blue))" />
+            </svg>
+          </div>
           <div className="mt-[10px] flex max-w-[90%] items-center gap-[5px] rounded-full bg-surface px-[10px] py-[4px] text-[11px] text-secondary shadow-sm">
             <FolderIcon className="h-[12px] w-[12px] shrink-0" />
             <span className="truncate">未分类</span>

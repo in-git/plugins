@@ -60,3 +60,34 @@ body {
 .ii-root ::-webkit-scrollbar-thumb:hover {
   background: rgba(128, 128, 134, 0.45);
 }
+
+@keyframes ii-drop-spin {
+  to { transform: rotate(360deg); }
+}
+
+@keyframes ii-drop-pulse {
+  0%, 100% { transform: scale(1); opacity: 0.9; }
+  50% { transform: scale(1.06); opacity: 1; }
+}
+
+@keyframes ii-drop-float {
+  0%, 100% { transform: translateY(0); opacity: 0.3; }
+  50% { transform: translateY(-10px); opacity: 1; }
+}
+
+.ii-drop-anim .ii-drop-ring {
+  animation: ii-drop-spin 4s linear infinite;
+  transform-origin: 50% 50%;
+}
+
+.ii-drop-anim .ii-drop-card {
+  animation: ii-drop-pulse 1.8s ease-in-out infinite;
+  transform-origin: 50% 50%;
+}
+
+.ii-drop-anim .ii-drop-dot {
+  animation: ii-drop-float 1.4s ease-in-out infinite;
+}
+
+.ii-drop-anim .ii-drop-dot:nth-of-type(3) { animation-delay: 0.25s; }
+.ii-drop-anim .ii-drop-dot:nth-of-type(4) { animation-delay: 0.5s; }

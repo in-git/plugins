@@ -3,15 +3,6 @@ export const HISTORY_TREE_KEY = 'historyFolderTree';
 const TARGET_KEY = 'localTargetFolder';
 const BROWSER_TARGET_KEY = 'browserTargetFolder';
 const HISTORY_LIMIT = 60;
-const LOG = '[image-ie]';
-
-function summarize(list) {
-  return list.map((item) => ({
-    origin: item?.origin,
-    length: String(item?.url || '').length,
-    url: String(item?.url || '').slice(0, 120)
-  }));
-}
 
 export function getManifest() {
   if (!chrome?.runtime?.getManifest) return { name: '文龙图片采集助手', version: '0.1.0' };
@@ -52,30 +43,21 @@ export function saveBrowserTarget(id) {
 }
 
 export function getHistory() {
-  if (!chrome?.storage?.local?.get) {
-    console.log(LOG, 'getHistory unavailable: chrome.storage.local.get missing');
-    return Promise.resolve([]);
-  }
+  if (!chrome?.storage?.local?.get) return Promise.resolve([]);
   return new Promise((resolve) => {
     chrome.storage.local.get(HISTORY_KEY, (result) => {
       const list = result?.[HISTORY_KEY];
-      const items = Array.isArray(list) ? list : [];
-      console.log(LOG, 'getHistory', items.length, summarize(items));
-      resolve(items);
+      resolve(Array.isArray(list) ? list : []);
     });
   });
 }
 
 export function saveHistory(items) {
   const list = Array.isArray(items) ? items.slice(0, HISTORY_LIMIT) : [];
-  if (!chrome?.storage?.local?.set) {
-    console.log(LOG, 'saveHistory unavailable: chrome.storage.local.set missing');
-    return Promise.resolve(list);
-  }
+  if (!chrome?.storage?.local?.set) return Promise.resolve(list);
   return new Promise((resolve) => {
     chrome.storage.local.set({ [HISTORY_KEY]: list }, () => {
       const err = chrome.runtime?.lastError;
-      console.log(LOG, 'saveHistory', list.length, err ? err.message : 'ok', summarize(list));
       if (!err) return resolve(list);
       if (list.length > 1) {
         saveHistory(list.slice(0, Math.floor(list.length / 2))).then(resolve);
@@ -91,7 +73,6 @@ export async function addHistory(added) {
   const seen = new Set(existing.map((item) => item.url));
   const unique = added.filter((item) => item?.url && !seen.has(item.url))
     .map((item) => ({ ...item, addedAt: Date.now() }));
-  console.log(LOG, 'addHistory', { added: added.length, unique: unique.length, existing: existing.length });
   if (!unique.length) return existing;
   return saveHistory([...unique, ...existing]);
 }

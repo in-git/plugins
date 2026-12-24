@@ -27,6 +27,13 @@
   },
   "permissions": ["bookmarks", "tabs"],
   "host_permissions": ["http://127.0.0.1:1337/*", "http://localhost:1337/*"],
+  "externally_connectable": {
+    "matches": [
+      "http://localhost:13241/*",
+      "http://127.0.0.1:13241/*",
+      "https://mx2d.cn/home-page/*"
+    ]
+  },
   "web_accessible_resources": [
     {
       "resources": ["index.html"],
