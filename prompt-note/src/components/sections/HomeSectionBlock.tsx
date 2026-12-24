@@ -54,12 +54,12 @@ export function HomeSectionBlock({
             </Link>
           </h2>
           {tags.length > 0 && (
-            <div className="mt-2 flex flex-wrap items-center gap-1.5">
+            <div className="mt-2.5 flex flex-wrap items-center gap-1.5">
               {tags.map((tag) => (
                 <Link
                   key={tag}
                   to={`/section/${encodeURIComponent(section.id)}?category=${encodeURIComponent(tag)}`}
-                  className="rounded-full bg-white px-2 py-0.5 text-[12px] font-medium text-[#6E6E73] border border-black/[0.06] hover:text-[#1D1D1F] hover:border-black/[0.12] transition-colors"
+                  className="rounded-full bg-white px-2 py-0.5 text-[13px] font-medium text-[#6E6E73] border border-black/[0.06] hover:text-[#1D1D1F] hover:border-black/[0.12] transition-colors"
                 >
                   {tag}
                 </Link>

@@ -126,7 +126,7 @@ export function SectionPage() {
       <div className="mb-6 sm:mb-7">
         <Link
           to="/"
-          className="inline-flex items-center gap-1 mb-4 text-[13px] font-medium text-[#86868B] hover:text-[#1D1D1F] transition-colors"
+          className="inline-flex items-center gap-1 mb-4 text-[14px] font-medium text-[#86868B] hover:text-[#1D1D1F] transition-colors"
         >
           <ChevronLeft className="w-3.5 h-3.5" strokeWidth={2} />
           返回首页

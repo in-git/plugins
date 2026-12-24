@@ -30,12 +30,6 @@ export function HomePage() {
       transition={{ duration: 0.3, ease: [0.16, 1, 0.3, 1] }}
       className="page-container w-full py-6 sm:py-8"
     >
-      <div className="mb-8 sm:mb-10">
-        <h1 className="text-[24px] font-bold tracking-tight text-[#1D1D1F] leading-[1.2]">
-          按专题探索提示词
-        </h1>
-      </div>
-
       {sections.map((section) => (
         <HomeSectionBlock
           key={section.id}
