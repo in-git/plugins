@@ -6,15 +6,16 @@ import {
   Navigate,
   Route,
   Routes,
-  useLocation,
   useNavigate,
 } from 'react-router-dom';
 import { Toaster } from 'sonner';
 import { AuthModal } from './components/auth/AuthModal';
 import { Navbar } from './components/layout/Navbar';
 import { AuthProvider, useAuth } from './context/AuthContext';
+import { HomeSectionProvider } from './context/HomeSectionContext';
 import { PromptProvider } from './context/PromptContext';
 import { CreatePromptPage } from './pages/CreatePromptPage';
+import { DiscoverPage } from './pages/DiscoverPage';
 import { HomePage } from './pages/HomePage';
 import { MyPromptsPage } from './pages/MyPromptsPage';
 
@@ -25,16 +26,6 @@ const Router = isHistory ? BrowserRouter : HashRouter;
 const basename = isHistory
   ? new URL('.', window.location.href).pathname.replace(/\/$/, '') || '/'
   : undefined;
-
-function Footer() {
-  const location = useLocation();
-  if (location.pathname.endsWith('/create')) return null;
-  return (
-    <footer className="py-8 text-center text-[12px] text-[#86868B] border-t border-black/[0.04] mt-12">
-      文龙AI提示词便签 — AI 提示词工具
-    </footer>
-  );
-}
 
 function CreateRoute() {
   const { user, ready, requireAuth } = useAuth();
@@ -57,41 +48,42 @@ export default function App() {
     <MotionConfig reducedMotion="user">
       <Router basename={basename}>
         <AuthProvider>
-          <PromptProvider>
-            <div className="min-h-screen flex flex-col bg-[#F5F5F7] text-[#1D1D1F]">
-              <Navbar />
+          <HomeSectionProvider>
+            <PromptProvider>
+              <div className="min-h-screen flex flex-col bg-[#F5F5F7] text-[#1D1D1F]">
+                <Navbar />
 
-              <div className="flex-1">
-                <Routes>
-                  <Route path="/" element={<HomePage />} />
-                  <Route path="/myprompts" element={<MyPromptsPage />} />
-                  <Route path="/myprompts/favorites" element={<MyPromptsPage />} />
-                  <Route path="/myprompts/created" element={<MyPromptsPage />} />
-                  <Route path="/create" element={<CreateRoute />} />
-                  <Route path="*" element={<Navigate to="/" replace />} />
-                </Routes>
+                <div className="flex-1">
+                  <Routes>
+                    <Route path="/" element={<HomePage />} />
+                    <Route path="/discover" element={<DiscoverPage />} />
+                    <Route path="/myprompts" element={<MyPromptsPage />} />
+                    <Route path="/myprompts/favorites" element={<MyPromptsPage />} />
+                    <Route path="/myprompts/created" element={<MyPromptsPage />} />
+                    <Route path="/create" element={<CreateRoute />} />
+                    <Route path="*" element={<Navigate to="/" replace />} />
+                  </Routes>
+                </div>
+
+                <AuthModal />
+                <Toaster
+                  position="bottom-center"
+                  toastOptions={{
+                    style: {
+                      borderRadius: '9999px',
+                      background: 'rgba(29, 29, 31, 0.92)',
+                      color: '#FFFFFF',
+                      backdropFilter: 'blur(16px)',
+                      border: '1px solid rgba(255, 255, 255, 0.12)',
+                      fontSize: '13px',
+                      padding: '10px 18px',
+                      boxShadow: '0 8px 24px rgba(0, 0, 0, 0.16)',
+                    },
+                  }}
+                />
               </div>
-
-              <Footer />
-
-              <AuthModal />
-              <Toaster
-                position="bottom-center"
-                toastOptions={{
-                  style: {
-                    borderRadius: '9999px',
-                    background: 'rgba(29, 29, 31, 0.92)',
-                    color: '#FFFFFF',
-                    backdropFilter: 'blur(16px)',
-                    border: '1px solid rgba(255, 255, 255, 0.12)',
-                    fontSize: '13px',
-                    padding: '10px 18px',
-                    boxShadow: '0 8px 24px rgba(0, 0, 0, 0.16)',
-                  },
-                }}
-              />
-            </div>
-          </PromptProvider>
+            </PromptProvider>
+          </HomeSectionProvider>
         </AuthProvider>
       </Router>
     </MotionConfig>

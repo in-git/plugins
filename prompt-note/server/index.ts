@@ -41,7 +41,8 @@ db.exec(`
     style_config    TEXT,
     variable_defaults TEXT,
     cover_image     TEXT,
-    cover_tone      TEXT
+    cover_tone      TEXT,
+    is_recommended  INTEGER NOT NULL DEFAULT 0
   );
 
   CREATE TABLE IF NOT EXISTS favorites (
@@ -102,6 +103,14 @@ db.exec(`
     user_id    TEXT NOT NULL,
     created_at INTEGER NOT NULL
   );
+
+  CREATE TABLE IF NOT EXISTS home_sections (
+    id          TEXT PRIMARY KEY,
+    name        TEXT NOT NULL,
+    category    TEXT NOT NULL,
+    sort_order  INTEGER NOT NULL DEFAULT 0,
+    created_at  INTEGER NOT NULL
+  );
 `);
 
 // 兼容已有数据库：收藏改为按用户隔离（旧表只有全局卡片 ID，无法迁移归属，直接丢弃）
@@ -150,6 +159,10 @@ if (!columnNames.has('owner_id')) {
   db.exec('ALTER TABLE prompts ADD COLUMN owner_id TEXT');
   console.log('[migrate] 已添加 owner_id 列，存量卡片归管理员所有');
 }
+if (!columnNames.has('is_recommended')) {
+  db.exec('ALTER TABLE prompts ADD COLUMN is_recommended INTEGER NOT NULL DEFAULT 0');
+  console.log('[migrate] 已添加 is_recommended 列');
+}
 db.exec('UPDATE prompts SET updated_at = created_at WHERE updated_at IS NULL');
 
 // 历史数据中云端发布卡片被误标为 is_custom=1，统一归零：
@@ -195,6 +208,25 @@ if (categoryCount.count === 0) {
     insertCategory.run(`cat-${index + 1}`, name, index, Date.now());
   });
   console.log(`[seed] 已写入 ${DEFAULT_CATEGORIES.length} 个默认分类`);
+}
+
+// 首页三板块默认配置（设计 / 开发 / 生活娱乐），首次启动时写入
+const DEFAULT_HOME_SECTIONS = [
+  { id: 'section-design', name: '设计分区', category: '海报/电商' },
+  { id: 'section-dev', name: '开发分区', category: '编程开发' },
+  { id: 'section-life', name: '生活娱乐', category: '娱乐/其它' },
+];
+const homeSectionCount = db.prepare('SELECT COUNT(*) AS count FROM home_sections').get() as {
+  count: number;
+};
+if (homeSectionCount.count === 0) {
+  const insertSection = db.prepare(
+    'INSERT INTO home_sections (id, name, category, sort_order, created_at) VALUES (?, ?, ?, ?, ?)'
+  );
+  DEFAULT_HOME_SECTIONS.forEach((section, index) => {
+    insertSection.run(section.id, section.name, section.category, index, Date.now());
+  });
+  console.log(`[seed] 已写入 ${DEFAULT_HOME_SECTIONS.length} 个默认首页板块`);
 }
 
 // 规范化卡片分类：去除空白与重复；存在真实分类时剔除「未分类」，无任何真实分类时保留一个「未分类」
@@ -297,6 +329,7 @@ interface PromptRow {
   variable_defaults: string | null;
   cover_image: string | null;
   cover_tone: string | null;
+  is_recommended: number;
 }
 
 function parseJsonOrNull<T>(value: string | null): T | undefined {
@@ -328,6 +361,7 @@ function rowToCard(row: PromptRow, favoriteIds: Set<string>): PromptCard & { isF
     variableDefaults: parseJsonOrNull<Record<string, string>>(row.variable_defaults),
     coverImage: row.cover_image ?? undefined,
     coverTone: row.cover_tone === 'light' || row.cover_tone === 'dark' ? row.cover_tone : undefined,
+    isRecommended: Boolean(row.is_recommended),
     isFavorite: favoriteIds.has(row.id),
   };
 }
@@ -701,7 +735,7 @@ app.get('/api/auth/github/url', (req, res) => {
   }
   const redirect =
     sanitizeRedirect(typeof req.query.redirect === 'string' ? req.query.redirect : '') ||
-    '/myprompts';
+    '/';
   const state = signGithubState(config, {
     nonce: crypto.randomBytes(16).toString('hex'),
     exp: Date.now() + GITHUB_STATE_TTL_MS,
@@ -1329,8 +1363,8 @@ app.post('/api/prompts', requireAdmin, (req, res) => {
     INSERT INTO prompts
       (id, title, description, cover_quote, highlight_text, prompt_content,
        categories, style_id, height_preset, created_at, updated_at, is_visible, is_custom,
-       style_config, variable_defaults, cover_image, cover_tone)
-    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0, ?, ?, ?, ?)
+       style_config, variable_defaults, cover_image, cover_tone, is_recommended)
+    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0, ?, ?, ?, ?, ?)
   `).run(
     id,
     body.title.trim(),
@@ -1349,7 +1383,8 @@ app.post('/api/prompts', requireAdmin, (req, res) => {
       ? JSON.stringify(body.variableDefaults)
       : null,
     body.coverImage || null,
-    body.coverTone || null
+    body.coverTone || null,
+    body.isRecommended ? 1 : 0
   );
 
   const row = db.prepare('SELECT * FROM prompts WHERE id = ?').get(id) as unknown as PromptRow;
@@ -1372,8 +1407,8 @@ app.post('/api/user/prompts', requireUser, (req, res) => {
     INSERT INTO prompts
       (id, title, description, cover_quote, highlight_text, prompt_content,
        categories, style_id, height_preset, created_at, updated_at, is_visible, is_custom,
-       owner_id, style_config, variable_defaults, cover_image, cover_tone)
-    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1, 0, ?, ?, ?, ?, ?)
+       owner_id, style_config, variable_defaults, cover_image, cover_tone, is_recommended)
+    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1, 0, ?, ?, ?, ?, ?, ?)
   `).run(
     id,
     body.title.trim(),
@@ -1392,7 +1427,8 @@ app.post('/api/user/prompts', requireUser, (req, res) => {
       ? JSON.stringify(body.variableDefaults)
       : null,
     body.coverImage || null,
-    body.coverTone || null
+    body.coverTone || null,
+    body.isRecommended ? 1 : 0
   );
 
   const row = db.prepare('SELECT * FROM prompts WHERE id = ?').get(id) as unknown as PromptRow;
@@ -1425,7 +1461,8 @@ app.put('/api/user/prompts/:id', requireUser, (req, res) => {
     UPDATE prompts SET
       title = ?, description = ?, cover_quote = ?, highlight_text = ?,
       prompt_content = ?, categories = ?, style_id = ?, height_preset = ?,
-      style_config = ?, variable_defaults = ?, cover_image = ?, cover_tone = ?, updated_at = ?
+      style_config = ?, variable_defaults = ?, cover_image = ?, cover_tone = ?,
+      is_recommended = ?, updated_at = ?
     WHERE id = ?
   `).run(
     body.title.trim(),
@@ -1442,6 +1479,7 @@ app.put('/api/user/prompts/:id', requireUser, (req, res) => {
       : null,
     body.coverImage || null,
     body.coverTone || null,
+    body.isRecommended ? 1 : 0,
     Date.now(),
     id
   );
@@ -1495,7 +1533,8 @@ app.put('/api/prompts/:id', requireAdmin, (req, res) => {
     UPDATE prompts SET
       title = ?, description = ?, cover_quote = ?, highlight_text = ?,
       prompt_content = ?, categories = ?, style_id = ?, height_preset = ?,
-      style_config = ?, variable_defaults = ?, cover_image = ?, cover_tone = ?, updated_at = ?
+      style_config = ?, variable_defaults = ?, cover_image = ?, cover_tone = ?,
+      is_recommended = ?, updated_at = ?
     WHERE id = ?
   `).run(
     body.title.trim(),
@@ -1512,6 +1551,7 @@ app.put('/api/prompts/:id', requireAdmin, (req, res) => {
       : null,
     body.coverImage || null,
     body.coverTone || null,
+    body.isRecommended ? 1 : 0,
     Date.now(),
     id
   );
@@ -1557,7 +1597,29 @@ app.patch('/api/prompts/:id/visibility', requireAdmin, (req, res) => {
   res.json(rowToCard(row, favIds));
 });
 
-// 批量编辑：标签增删 / 显隐 / 删除
+// 切换单张卡片的首页推荐状态
+app.patch('/api/prompts/:id/recommended', requireAdmin, (req, res) => {
+  const { id } = req.params;
+  const recommended = (req.body as { recommended?: unknown })?.recommended;
+  if (typeof recommended !== 'boolean') {
+    res.status(400).json({ error: 'recommended 必须为布尔值' });
+    return;
+  }
+  const exists = db.prepare('SELECT id FROM prompts WHERE id = ?').get(id);
+  if (!exists) {
+    res.status(404).json({ error: '卡片不存在' });
+    return;
+  }
+  db.prepare('UPDATE prompts SET is_recommended = ?, updated_at = ? WHERE id = ?').run(
+    recommended ? 1 : 0,
+    Date.now(),
+    id
+  );
+  const row = db.prepare('SELECT * FROM prompts WHERE id = ?').get(id) as unknown as PromptRow;
+  res.json(rowToCard(row, new Set<string>()));
+});
+
+// 批量编辑：标签增删 / 显隐 / 推荐 / 删除
 app.post('/api/prompts/bulk', requireAdmin, (req, res) => {
   const { ids, action, value } = req.body as {
     ids?: unknown;
@@ -1595,12 +1657,13 @@ app.post('/api/prompts/bulk', requireAdmin, (req, res) => {
     return;
   }
 
-  if (action === 'setVisible') {
+  if (action === 'setVisible' || action === 'setRecommended') {
     if (typeof value !== 'boolean') {
       res.status(400).json({ error: 'value 必须为布尔值' });
       return;
     }
-    const update = db.prepare('UPDATE prompts SET is_visible = ?, updated_at = ? WHERE id = ?');
+    const column = action === 'setVisible' ? 'is_visible' : 'is_recommended';
+    const update = db.prepare(`UPDATE prompts SET ${column} = ?, updated_at = ? WHERE id = ?`);
     let affected = 0;
     for (const id of idList) {
       const result = update.run(value ? 1 : 0, now, id);
@@ -1623,6 +1686,90 @@ app.post('/api/prompts/bulk', requireAdmin, (req, res) => {
   }
 
   res.status(400).json({ error: '不支持的 action' });
+});
+
+interface HomeSectionRow {
+  id: string;
+  name: string;
+  category: string;
+  sort_order: number;
+  created_at: number;
+}
+
+function rowToHomeSection(row: HomeSectionRow) {
+  return {
+    id: row.id,
+    name: row.name,
+    category: row.category,
+    sortOrder: row.sort_order,
+    createdAt: row.created_at,
+  };
+}
+
+// 首页板块：公开读
+app.get('/api/home-sections', (_req, res) => {
+  const rows = db
+    .prepare('SELECT * FROM home_sections ORDER BY sort_order, created_at')
+    .all() as unknown as HomeSectionRow[];
+  res.json(rows.map(rowToHomeSection));
+});
+
+// 首页板块：管理员写入完整列表（改名 / 改绑定分类 / 排序 / 增删）
+app.put('/api/home-sections', requireAdmin, (req, res) => {
+  const { sections } = req.body as { sections?: unknown };
+  if (!Array.isArray(sections) || sections.length > 12) {
+    res.status(400).json({ error: 'sections 必须为不超过 12 项的数组' });
+    return;
+  }
+  const cleaned: HomeSectionRow[] = [];
+  const seenIds = new Set<string>();
+  const seenNames = new Set<string>();
+  for (let i = 0; i < sections.length; i++) {
+    const item = sections[i] as Record<string, unknown> | null;
+    if (!item || typeof item !== 'object') {
+      res.status(400).json({ error: `第 ${i + 1} 个板块格式不正确` });
+      return;
+    }
+    const id = typeof item.id === 'string' && item.id.trim() ? item.id.trim() : `section-${Date.now()}-${i}`;
+    const name = typeof item.name === 'string' ? item.name.trim() : '';
+    const category = typeof item.category === 'string' ? item.category.trim() : '';
+    if (!name || name.length > 20) {
+      res.status(400).json({ error: `第 ${i + 1} 个板块名称不能为空且不能超过 20 字` });
+      return;
+    }
+    if (!category || category.length > 20 || category === UNCATEGORIZED) {
+      res.status(400).json({ error: `第 ${i + 1} 个板块绑定的分类无效` });
+      return;
+    }
+    if (seenIds.has(id)) {
+      res.status(400).json({ error: `板块 ID 重复：${id}` });
+      return;
+    }
+    if (seenNames.has(name)) {
+      res.status(400).json({ error: `板块名称重复：${name}` });
+      return;
+    }
+    seenIds.add(id);
+    seenNames.add(name);
+    const createdAt = typeof item.createdAt === 'number' ? item.createdAt : Date.now();
+    cleaned.push({ id, name, category, sort_order: i, created_at: createdAt });
+  }
+  db.exec('BEGIN');
+  try {
+    db.exec('DELETE FROM home_sections');
+    const insert = db.prepare(
+      'INSERT INTO home_sections (id, name, category, sort_order, created_at) VALUES (?, ?, ?, ?, ?)'
+    );
+    for (const section of cleaned) {
+      insert.run(section.id, section.name, section.category, section.sort_order, section.created_at);
+    }
+    db.exec('COMMIT');
+  } catch (error) {
+    db.exec('ROLLBACK');
+    res.status(500).json({ error: error instanceof Error ? error.message : '保存板块失败' });
+    return;
+  }
+  res.json({ ok: true, sections: cleaned.map(rowToHomeSection) });
 });
 
 // 收藏按用户隔离，均需登录
@@ -1712,6 +1859,7 @@ function normalizeBackupCard(value: unknown, index: number): PromptCard {
         ? c.coverImage
         : undefined,
     coverTone: c.coverTone === 'light' || c.coverTone === 'dark' ? c.coverTone : undefined,
+    isRecommended: c.isRecommended === true,
   };
 }
 
@@ -1720,8 +1868,8 @@ function insertPromptCard(card: PromptCard, id: string): void {
     INSERT INTO prompts
       (id, title, description, cover_quote, highlight_text, prompt_content,
        categories, style_id, height_preset, created_at, updated_at, is_visible, is_custom,
-       style_config, variable_defaults, cover_image, cover_tone)
-    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+       style_config, variable_defaults, cover_image, cover_tone, is_recommended)
+    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
   `).run(
     id,
     card.title,
@@ -1741,7 +1889,8 @@ function insertPromptCard(card: PromptCard, id: string): void {
       ? JSON.stringify(card.variableDefaults)
       : null,
     card.coverImage || null,
-    card.coverTone || null
+    card.coverTone || null,
+    card.isRecommended ? 1 : 0
   );
 }
 
@@ -1759,6 +1908,9 @@ app.get('/api/admin/backup', requireAdmin, (_req, res) => {
       'SELECT id, name, sort_order, created_at FROM categories ORDER BY sort_order, created_at'
     )
     .all() as { id: string; name: string; sort_order: number; created_at: number }[];
+  const sectionRows = db
+    .prepare('SELECT * FROM home_sections ORDER BY sort_order, created_at')
+    .all() as unknown as HomeSectionRow[];
   res.json({
     app: 'prompt-note',
     type: CLOUD_BACKUP_TYPE,
@@ -1771,6 +1923,7 @@ app.get('/api/admin/backup', requireAdmin, (_req, res) => {
       sortOrder: c.sort_order,
       createdAt: c.created_at,
     })),
+    homeSections: sectionRows.map(rowToHomeSection),
     favoriteIds,
   });
 });
@@ -1821,6 +1974,17 @@ app.post('/api/admin/backup/import', requireAdmin, (req, res) => {
   const favoriteIds = Array.isArray(b.favoriteIds)
     ? b.favoriteIds.filter((v): v is string => typeof v === 'string')
     : [];
+  const homeSections = Array.isArray(b.homeSections)
+    ? (b.homeSections as Record<string, unknown>[])
+        .filter((s) => s && typeof s.name === 'string' && typeof s.category === 'string')
+        .map((s, i) => ({
+          id: typeof s.id === 'string' && s.id.trim() ? s.id.trim() : `section-${Date.now()}-${i}`,
+          name: (s.name as string).trim(),
+          category: (s.category as string).trim(),
+          sortOrder: typeof s.sortOrder === 'number' ? s.sortOrder : i,
+          createdAt: typeof s.createdAt === 'number' ? s.createdAt : Date.now(),
+        }))
+    : [];
 
   const result = {
     added: 0,
@@ -1841,6 +2005,15 @@ app.post('/api/admin/backup/import', requireAdmin, (req, res) => {
         ).run(cat.id, cat.name, cat.sortOrder, cat.createdAt);
       }
       result.categoriesAdded = categories.length;
+      if (homeSections.length > 0) {
+        db.exec('DELETE FROM home_sections');
+        const insertSection = db.prepare(
+          'INSERT INTO home_sections (id, name, category, sort_order, created_at) VALUES (?, ?, ?, ?, ?)'
+        );
+        homeSections.forEach((s, i) =>
+          insertSection.run(s.id, s.name, s.category, i, s.createdAt)
+        );
+      }
       for (const fav of favoriteIds) {
         if (!ids.has(fav)) continue;
         db.prepare('INSERT INTO favorites (user_id, prompt_id, created_at) VALUES (?, ?, ?)').run(

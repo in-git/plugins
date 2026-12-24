@@ -118,7 +118,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     return () => window.clearInterval(timer);
   }, [user]);
 
-  const openAuth = useCallback((mode: AuthMode = 'login', redirect = '/myprompts') => {
+  const openAuth = useCallback((mode: AuthMode = 'login', redirect = '/') => {
     setAuthModal({ open: true, mode, redirect });
   }, []);
 
@@ -158,7 +158,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         setUser(data.user);
         setAuthModal((prev) => ({ ...prev, open: false }));
         toast.success(`欢迎回来，${data.user.username}`);
-        navigate(data.redirect || '/myprompts', { replace: true });
+        navigate(data.redirect || '/', { replace: true });
       } catch (err) {
         cleanup();
         const message = err instanceof Error ? err.message : 'GitHub 登录失败，请重试';
@@ -168,7 +168,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   }, [navigate]);
 
   const requireAuth = useCallback(
-    (redirect = '/myprompts', mode: AuthMode = 'login') => {
+    (redirect = '/', mode: AuthMode = 'login') => {
       if (user) return true;
       openAuth(mode, redirect);
       return false;

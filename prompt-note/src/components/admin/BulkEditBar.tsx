@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Check, Plus, Minus, Trash2, X, SquareCheck } from 'lucide-react';
+import { Check, Plus, Minus, Sparkles, Trash2, X, SquareCheck } from 'lucide-react';
 
 interface BulkEditBarProps {
   count: number;
@@ -10,6 +10,7 @@ interface BulkEditBarProps {
   onAddCategories: (names: string[]) => void;
   onRemoveCategories: (names: string[]) => void;
   onSetVisible: (visible: boolean) => void;
+  onSetRecommended: (recommended: boolean) => void;
   onDelete: () => void;
 }
 
@@ -27,6 +28,7 @@ export function BulkEditBar({
   onAddCategories,
   onRemoveCategories,
   onSetVisible,
+  onSetRecommended,
   onDelete,
 }: BulkEditBarProps) {
   const [mode, setMode] = useState<Mode>(null);
@@ -113,6 +115,23 @@ export function BulkEditBar({
         className={chipClass}
       >
         隐藏
+      </button>
+      <button
+        type="button"
+        disabled={saving || count === 0}
+        onClick={() => onSetRecommended(true)}
+        className={chipClass}
+      >
+        <Sparkles className="w-3.5 h-3.5" />
+        设为推荐
+      </button>
+      <button
+        type="button"
+        disabled={saving || count === 0}
+        onClick={() => onSetRecommended(false)}
+        className={chipClass}
+      >
+        取消推荐
       </button>
       <button
         type="button"

@@ -8,6 +8,7 @@ import {
   Pencil,
   Plus,
   Search,
+  Sparkles,
   Trash2,
   Upload,
   X,
@@ -16,6 +17,7 @@ import { toast } from 'sonner';
 import { CARD_STYLE_LIST, HEIGHT_PRESET_LABELS } from '../constants/cardStyles';
 import { CategoryManager, CategoryItem } from '../components/admin/CategoryManager';
 import { CategoryTagBar } from '../components/admin/CategoryTagBar';
+import { HomeSectionManager } from '../components/admin/HomeSectionManager';
 import { BulkEditBar } from '../components/admin/BulkEditBar';
 import { PromptContentPopover } from '../components/admin/PromptContentPopover';
 import { useCategories } from '../context/CategoryContext';
@@ -60,6 +62,7 @@ export function AdminPage({ token }: AdminPageProps) {
   const [editingCard, setEditingCard] = useState<PromptCard | null>(null);
   const [deleteTarget, setDeleteTarget] = useState<PromptCard | null>(null);
   const [showCategories, setShowCategories] = useState(false);
+  const [showHomeSections, setShowHomeSections] = useState(false);
   const [categoryItems, setCategoryItems] = useState<CategoryItem[]>([]);
   const [activeCategory, setActiveCategory] = useState<string | null>(null);
   const [selectedIds, setSelectedIds] = useState<string[]>([]);
@@ -278,6 +281,25 @@ export function AdminPage({ token }: AdminPageProps) {
     }
   };
 
+  const toggleRecommended = async (p: PromptCard & { isFavorite: boolean }) => {
+    try {
+      const res = await fetch(`/api/prompts/${encodeURIComponent(p.id)}/recommended`, {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
+        body: JSON.stringify({ recommended: !p.isRecommended }),
+      });
+      if (!res.ok) throw new Error('操作失败');
+      setPrompts((prev) =>
+        prev.map((item) =>
+          item.id === p.id ? { ...item, isRecommended: !p.isRecommended, updatedAt: Date.now() } : item
+        )
+      );
+      toast.success(p.isRecommended ? '已取消首页推荐' : '已设为首页推荐卡片');
+    } catch {
+      toast.error('操作失败，请稍后重试');
+    }
+  };
+
   const allVisibleSelected =
     pagedItems.length > 0 && pagedItems.every((p) => selectedIds.includes(p.id));
   const toggleSelectAll = () => {
@@ -409,6 +431,13 @@ export function AdminPage({ token }: AdminPageProps) {
           </button>
           <button
             type="button"
+            onClick={() => setShowHomeSections(true)}
+            className="inline-flex items-center gap-1.5 px-5 py-2.5 rounded-full border border-black/[0.1] text-[#1D1D1F] text-[13px] font-medium hover:bg-[#F5F5F7] transition-colors cursor-pointer"
+          >
+            首页分区配置
+          </button>
+          <button
+            type="button"
             onClick={() => setView('create')}
             className="inline-flex items-center gap-1.5 px-5 py-2.5 rounded-full bg-[#1D1D1F] hover:bg-black text-white text-[13px] font-medium shadow-[0_2px_8px_rgba(0,0,0,0.2)] transition-colors cursor-pointer"
           >
@@ -458,6 +487,7 @@ export function AdminPage({ token }: AdminPageProps) {
             onAddCategories={(names) => runBulk('addCategories', names)}
             onRemoveCategories={(names) => runBulk('removeCategories', names)}
             onSetVisible={(visible) => runBulk('setVisible', visible)}
+            onSetRecommended={(recommended) => runBulk('setRecommended', recommended)}
             onDelete={() => runBulk('delete', [])}
           />
         </div>
@@ -490,6 +520,7 @@ export function AdminPage({ token }: AdminPageProps) {
                   <th className="px-4 py-3 font-medium">分类</th>
                   <th className="px-4 py-3 font-medium">编辑时间</th>
                   <th className="px-4 py-3 font-medium">显示</th>
+                  <th className="px-4 py-3 font-medium">推荐</th>
                   <th className="px-5 py-3 font-medium text-right">操作</th>
                 </tr>
               </thead>
@@ -559,6 +590,21 @@ export function AdminPage({ token }: AdminPageProps) {
                         ) : (
                           <EyeOff className="absolute -right-5 top-0.5 w-4 h-4 text-[#C7C7CC]" />
                         )}
+                      </button>
+                    </td>
+                    <td className="px-4 py-3">
+                      <button
+                        type="button"
+                        onClick={() => toggleRecommended(p)}
+                        title={p.isRecommended ? '取消首页推荐' : '设为首页推荐'}
+                        aria-label={p.isRecommended ? '取消首页推荐' : '设为首页推荐'}
+                        className={`h-8 w-8 rounded-full flex items-center justify-center transition-colors cursor-pointer ${
+                          p.isRecommended
+                            ? 'bg-[#FFF4D6] text-[#E0A100]'
+                            : 'bg-[#F5F5F7] text-[#C7C7CC] hover:text-[#86868B]'
+                        }`}
+                      >
+                        <Sparkles className="w-4 h-4" strokeWidth={2} />
                       </button>
                     </td>
                     <td className="px-5 py-3">
@@ -664,6 +710,15 @@ export function AdminPage({ token }: AdminPageProps) {
             loadCategories();
             void notifyCategoriesChanged();
           }}
+        />
+      )}
+
+      {/* 首页分区配置 */}
+      {showHomeSections && (
+        <HomeSectionManager
+          token={token}
+          categories={dynamicCategories}
+          onClose={() => setShowHomeSections(false)}
         />
       )}
 

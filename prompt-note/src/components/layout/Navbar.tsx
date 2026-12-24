@@ -6,6 +6,7 @@ export function Navbar() {
   const { user, openAuth, logout } = useAuth();
 
   const isExplore = location.pathname === '/';
+  const isDiscover = location.pathname.startsWith('/discover');
   const isMine = location.pathname.startsWith('/myprompts');
 
   return (
@@ -19,30 +20,39 @@ export function Navbar() {
           文龙AI提示词便签
         </Link>
 
-        {/* Zone 2: Navigation Links */}
-        <nav className="flex items-center gap-6 sm:gap-8 text-[20px] font-medium">
+        {/* Zone 2: 分段胶囊导航 */}
+        <nav className="flex items-center gap-0.5 rounded-full bg-[#F5F5F7] p-1 text-[16px] font-medium overflow-x-auto no-scrollbar">
           <Link
             to="/"
-            className={`relative py-1 whitespace-nowrap shrink-0 transition-colors ${
-              isExplore ? 'text-[#1D1D1F]' : 'text-[#6E6E73] hover:text-[#1D1D1F]'
+            className={`rounded-full px-4 py-1.5 whitespace-nowrap shrink-0 transition-all ${
+              isExplore
+                ? 'bg-white text-[#1D1D1F] shadow-[0_1px_4px_rgba(0,0,0,0.08)]'
+                : 'text-[#9E9E9E] hover:text-[#1D1D1F]'
+            }`}
+          >
+            首页
+          </Link>
+
+          <Link
+            to="/discover"
+            className={`rounded-full px-4 py-1.5 whitespace-nowrap shrink-0 transition-all ${
+              isDiscover
+                ? 'bg-white text-[#1D1D1F] shadow-[0_1px_4px_rgba(0,0,0,0.08)]'
+                : 'text-[#9E9E9E] hover:text-[#1D1D1F]'
             }`}
           >
             发现广场
-            {isExplore && (
-              <span className="absolute left-0 right-0 -bottom-0.5 h-[2px] rounded-full bg-[#1D1D1F]" />
-            )}
           </Link>
 
           <Link
             to="/myprompts"
-            className={`relative py-1 whitespace-nowrap shrink-0 transition-colors ${
-              isMine ? 'text-[#1D1D1F]' : 'text-[#6E6E73] hover:text-[#1D1D1F]'
+            className={`rounded-full px-4 py-1.5 whitespace-nowrap shrink-0 transition-all ${
+              isMine
+                ? 'bg-white text-[#1D1D1F] shadow-[0_1px_4px_rgba(0,0,0,0.08)]'
+                : 'text-[#9E9E9E] hover:text-[#1D1D1F]'
             }`}
           >
             我的提示词
-            {isMine && (
-              <span className="absolute left-0 right-0 -bottom-0.5 h-[2px] rounded-full bg-[#1D1D1F]" />
-            )}
           </Link>
         </nav>
 
@@ -50,13 +60,13 @@ export function Navbar() {
         <div className="flex shrink-0 items-center gap-2">
           {user ? (
             <>
-              <span className="hidden max-w-[90px] truncate text-[12px] text-[#6E6E73] sm:inline">
+              <span className="hidden max-w-[90px] truncate text-[14px] text-[#6E6E73] sm:inline">
                 {user.username}
               </span>
               <button
                 type="button"
                 onClick={() => void logout()}
-                className="rounded-full px-3 py-1.5 text-[12px] text-[#6E6E73] transition hover:bg-black/[0.05] hover:text-[#1D1D1F] cursor-pointer"
+                className="rounded-full px-3 py-1.5 text-[14px] text-[#6E6E73] transition hover:bg-black/[0.05] hover:text-[#1D1D1F] cursor-pointer"
               >
                 退出登录
               </button>
@@ -65,15 +75,15 @@ export function Navbar() {
             <>
               <button
                 type="button"
-                onClick={() => openAuth('login', '/myprompts')}
-                className="rounded-full px-3 py-1.5 text-[12px] font-medium text-[#1D1D1F] transition hover:bg-black/[0.05] cursor-pointer"
+                onClick={() => openAuth('login', '/')}
+                className="rounded-full px-3 py-1.5 text-[14px] font-medium text-[#1D1D1F] transition hover:bg-black/[0.05] cursor-pointer"
               >
                 登录
               </button>
               <button
                 type="button"
-                onClick={() => openAuth('register', '/myprompts')}
-                className="rounded-full bg-[#1D1D1F] px-3.5 py-1.5 text-[12px] font-medium text-white transition hover:bg-black cursor-pointer"
+                onClick={() => openAuth('register', '/')}
+                className="rounded-full bg-[#1D1D1F] px-3.5 py-1.5 text-[14px] font-medium text-white transition hover:bg-black cursor-pointer"
               >
                 注册
               </button>

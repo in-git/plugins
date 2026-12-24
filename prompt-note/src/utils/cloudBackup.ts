@@ -1,4 +1,4 @@
-import { PromptCard } from '../types/prompt';
+import { HomeSection, PromptCard } from '../types/prompt';
 
 export const CLOUD_BACKUP_TYPE = 'cloud-cards-backup';
 export const CLOUD_BACKUP_VERSION = 1;
@@ -18,6 +18,7 @@ export interface CloudCardsBackup {
   exportedAt: string;
   cards: PromptCard[];
   categories: CloudBackupCategory[];
+  homeSections?: HomeSection[];
   favoriteIds: string[];
 }
 
@@ -68,6 +69,18 @@ export function parseCloudBackup(text: string): CloudCardsBackup {
   const favoriteIds = Array.isArray(value.favoriteIds)
     ? value.favoriteIds.filter((v): v is string => typeof v === 'string')
     : [];
+  const homeSections: HomeSection[] | undefined = Array.isArray(value.homeSections)
+    ? (value.homeSections as unknown[])
+        .filter(isRecord)
+        .filter((s) => typeof s.name === 'string' && typeof s.category === 'string')
+        .map((s, i) => ({
+          id: typeof s.id === 'string' ? s.id : `section-${i}`,
+          name: s.name as string,
+          category: s.category as string,
+          sortOrder: typeof s.sortOrder === 'number' ? s.sortOrder : i,
+          createdAt: typeof s.createdAt === 'number' ? s.createdAt : Date.now(),
+        }))
+    : undefined;
 
   return {
     app: 'prompt-note',
@@ -76,6 +89,7 @@ export function parseCloudBackup(text: string): CloudCardsBackup {
     exportedAt: typeof value.exportedAt === 'string' ? value.exportedAt : '',
     cards: value.cards as PromptCard[],
     categories,
+    ...(homeSections ? { homeSections } : {}),
     favoriteIds,
   };
 }

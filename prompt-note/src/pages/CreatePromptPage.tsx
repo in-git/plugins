@@ -85,6 +85,7 @@ export function CreatePromptPage({
     initialCard?.variableDefaults ?? {}
   );
   const [isVisible, setIsVisible] = useState(initialCard?.isVisible ?? true);
+  const [isRecommended, setIsRecommended] = useState(initialCard?.isRecommended ?? false);
 
   // 创建方式：文字输入 / 图片添加
   const [createMode, setCreateMode] = useState<'text' | 'image'>(
@@ -283,6 +284,7 @@ export function CreatePromptPage({
         coverImage: createMode === 'image' ? coverImage : undefined,
         coverTone: createMode === 'image' ? coverTone : undefined,
         isVisible,
+        isRecommended,
       };
       if (isEdit && onSave) {
         const card = await onSave(payload);
@@ -718,15 +720,26 @@ export function CreatePromptPage({
               )}
 
               {embedded && (
-                <label className="flex items-center gap-2.5 text-[13px] text-[#1D1D1F] cursor-pointer">
-                  <input
-                    type="checkbox"
-                    checked={isVisible}
-                    onChange={(e) => setIsVisible(e.target.checked)}
-                    className="h-4 w-4 accent-[#1D1D1F] cursor-pointer"
-                  />
-                  创建后在前台显示
-                </label>
+                <div className="space-y-2.5">
+                  <label className="flex items-center gap-2.5 text-[13px] text-[#1D1D1F] cursor-pointer">
+                    <input
+                      type="checkbox"
+                      checked={isVisible}
+                      onChange={(e) => setIsVisible(e.target.checked)}
+                      className="h-4 w-4 accent-[#1D1D1F] cursor-pointer"
+                    />
+                    创建后在前台显示
+                  </label>
+                  <label className="flex items-center gap-2.5 text-[13px] text-[#1D1D1F] cursor-pointer">
+                    <input
+                      type="checkbox"
+                      checked={isRecommended}
+                      onChange={(e) => setIsRecommended(e.target.checked)}
+                      className="h-4 w-4 accent-[#1D1D1F] cursor-pointer"
+                    />
+                    设为首页板块推荐卡片（优先展示，与前台显示独立）
+                  </label>
+                </div>
               )}
             </motion.div>
           )}
