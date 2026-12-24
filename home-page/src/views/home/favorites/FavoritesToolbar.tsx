@@ -85,13 +85,13 @@ export const FavoritesToolbar: React.FC<FavoritesToolbarProps> = ({ controller }
           )}
         </div>
         <HintTooltip
-          label={viewMode === 'grid' ? '切换为列表视图' : '切换为网格视图'}
+          label={viewMode === 'grid' ? '切换列表' : '切换网格'}
           side="bottom"
         >
           <Button
             size="icon-sm"
             variant="ghost"
-            aria-label={viewMode === 'grid' ? '切换为列表视图' : '切换为网格视图'}
+            aria-label={viewMode === 'grid' ? '切换列表' : '切换网格'}
             onClick={() => setViewMode((prev) => (prev === 'grid' ? 'list' : 'grid'))}
             className="text-slate-500 dark:text-[var(--app-dark-muted)]"
           >
@@ -102,22 +102,25 @@ export const FavoritesToolbar: React.FC<FavoritesToolbarProps> = ({ controller }
             )}
           </Button>
         </HintTooltip>
-        <HintTooltip label="重新读取浏览器收藏夹" side="bottom">
+        <HintTooltip label="刷新" side="bottom">
           <Button
             size="icon-sm"
             variant="ghost"
-            aria-label="重新读取浏览器收藏夹"
+            aria-label="刷新"
             onClick={onReloadBookmarks}
             className="text-slate-500 dark:text-[var(--app-dark-muted)]"
           >
             <RefreshCw className={`w-3.5 h-3.5 ${bookmarksLoading ? 'animate-spin' : ''}`} />
           </Button>
         </HintTooltip>
-        <HintTooltip label="将会修改你的收藏夹" side="bottom">
+        <HintTooltip
+          label={bookmarksLocked ? '打开安全锁' : '关闭安全锁'}
+          side="bottom"
+        >
           <Button
             size="icon-sm"
             variant="ghost"
-            aria-label={bookmarksLocked ? '开启安全锁' : '关闭安全锁'}
+            aria-label={bookmarksLocked ? '打开安全锁' : '关闭安全锁'}
             aria-pressed={!bookmarksLocked}
             onClick={() => {
               if (bookmarksLocked) requestUnlockWarning();

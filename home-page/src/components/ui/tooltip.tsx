@@ -39,7 +39,9 @@ export const HintTooltip: React.FC<HintTooltipProps> = ({
 }) => (
   <TooltipProvider delayDuration={delay}>
     <Tooltip>
-      <TooltipTrigger asChild>{children}</TooltipTrigger>
+      <TooltipTrigger asChild onFocus={(event) => event.preventDefault()}>
+        {children}
+      </TooltipTrigger>
       <TooltipContent side={side}>{label}</TooltipContent>
     </Tooltip>
   </TooltipProvider>

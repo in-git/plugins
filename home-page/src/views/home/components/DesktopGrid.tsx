@@ -4,6 +4,7 @@ import {
   Bookmark,
   Image as ImageIcon,
   SlidersHorizontal,
+  UserRound,
   Wrench,
 } from 'lucide-react';
 import {
@@ -61,6 +62,10 @@ const ACTION_VISUALS: Record<
   settings: {
     Icon: SlidersHorizontal,
     bgClass: 'bg-slate-700 text-white',
+  },
+  profile: {
+    Icon: UserRound,
+    bgClass: 'bg-violet-600 text-white',
   },
 };
 

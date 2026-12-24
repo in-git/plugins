@@ -10,6 +10,7 @@ import {
   Pencil,
   SlidersHorizontal,
   Trash2,
+  UserRound,
 } from 'lucide-react';
 import { DesktopItem, FolderItem } from '../../../types';
 
@@ -28,6 +29,7 @@ interface ContextMenuProps {
   onOpenFolder: (folderId: string) => void;
   onDissolveFolder: (folderId: string) => void;
   onOpenFavorites: () => void;
+  onOpenProfile: () => void;
   onOpenSettings: () => void;
   onCreateFolder: () => void;
 }
@@ -43,6 +45,7 @@ export const ContextMenu: React.FC<ContextMenuProps> = ({
   onOpenFolder,
   onDissolveFolder,
   onOpenFavorites,
+  onOpenProfile,
   onOpenSettings,
   onCreateFolder,
 }) => {
@@ -76,7 +79,7 @@ export const ContextMenu: React.FC<ContextMenuProps> = ({
     >
       {target.kind === 'desktop' ? (
         <>
-          <HintTooltip label="在桌面创建新文件夹" side="right">
+          <HintTooltip label="新建文件夹" side="right">
             <Button
               variant="ghost"
               className="w-full h-auto justify-start gap-2.5 px-3.5 py-2 text-xs font-normal text-slate-800 dark:text-[var(--app-dark-text)]"
@@ -101,6 +104,17 @@ export const ContextMenu: React.FC<ContextMenuProps> = ({
             <span>打开收藏夹</span>
           </button>
           <div className="my-1 border-t border-slate-200/70 dark:border-[var(--app-dark-border)]" />
+          <button
+            type="button"
+            onClick={() => {
+              onOpenProfile();
+              onClose();
+            }}
+            className="w-full flex items-center gap-2.5 px-3.5 py-2 hover:bg-slate-100 dark:hover:bg-[var(--app-dark-surface-soft)] transition-colors text-left"
+          >
+            <UserRound className="w-3.5 h-3.5 opacity-70" />
+            <span>个人中心</span>
+          </button>
           <button
             type="button"
             onClick={() => {

@@ -120,6 +120,13 @@ export const DEFAULT_SYSTEM_ACTIONS: SystemActionItem[] = [
     createdAt: 1700000000400,
   },
   {
+    id: 'action-profile',
+    type: 'action',
+    action: 'profile',
+    title: '个人中心',
+    createdAt: 1700000000450,
+  },
+  {
     id: 'action-settings',
     type: 'action',
     action: 'settings',

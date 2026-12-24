@@ -94,13 +94,13 @@ export const FavoritesContent: React.FC<FavoritesContentProps> = ({ controller }
           onClick={() => onAddToDesktop(bm, null)}
         />
         <FavoriteActionButton
-          label={bookmarksLocked ? '请先解锁安全锁' : '编辑网页'}
+          label={bookmarksLocked ? '请先解锁' : '编辑网页'}
           icon={<Pencil className="w-3.5 h-3.5" />}
           disabled={bookmarksLocked}
           onClick={() => setBookmarkToEdit(bm)}
         />
         <FavoriteActionButton
-          label={bookmarksLocked ? '请先解锁安全锁' : '移入回收站'}
+          label={bookmarksLocked ? '请先解锁' : '移入回收站'}
           icon={<Trash2 className="w-3.5 h-3.5" />}
           tone="danger"
           disabled={bookmarksLocked}
@@ -144,7 +144,7 @@ export const FavoritesContent: React.FC<FavoritesContentProps> = ({ controller }
         </div>
         <div onClick={(e) => e.stopPropagation()}>
           <FavoriteActionButton
-            label="添加空目录到桌面"
+            label="添加空目录"
             aria-label={`将空目录 ${node.name} 添加到桌面`}
             icon={<Plus className="h-3.5 w-3.5" />}
             tone="primary"
@@ -226,7 +226,7 @@ export const FavoritesContent: React.FC<FavoritesContentProps> = ({ controller }
           actions={
             <FavoriteActionButton
               className="h-6 w-6 rounded-lg"
-              label="添加空目录到桌面"
+              label="添加空目录"
               icon={<Plus className="h-3.5 w-3.5" />}
               tone="primary"
               onClick={() => addFolderToDesktop(node)}
@@ -276,14 +276,14 @@ export const FavoritesContent: React.FC<FavoritesContentProps> = ({ controller }
                   />
                   <FavoriteActionButton
                     className="h-6 w-6 rounded-lg"
-                    label={bookmarksLocked ? '请先解锁安全锁' : '编辑网页'}
+                    label={bookmarksLocked ? '请先解锁' : '编辑网页'}
                     icon={<Pencil className="w-3.5 h-3.5" />}
                     disabled={bookmarksLocked}
                     onClick={() => setBookmarkToEdit(bm)}
                   />
                   <FavoriteActionButton
                     className="h-6 w-6 rounded-lg"
-                    label={bookmarksLocked ? '请先解锁安全锁' : '移入回收站'}
+                    label={bookmarksLocked ? '请先解锁' : '移入回收站'}
                     icon={<Trash2 className="w-3.5 h-3.5" />}
                     tone="danger"
                     disabled={bookmarksLocked}
@@ -336,14 +336,14 @@ export const FavoritesContent: React.FC<FavoritesContentProps> = ({ controller }
                 </div>
                 <div className="flex items-center gap-1.5 shrink-0">
                   <FavoriteActionButton
-                    label={bookmarksLocked ? '请先解锁安全锁' : '还原到收藏夹'}
+                    label={bookmarksLocked ? '请先解锁' : '还原收藏夹'}
                     icon={<RotateCcw className="w-3.5 h-3.5" />}
                     tone="primary"
                     disabled={bookmarksLocked}
                     onClick={() => void onRestoreTrashEntry(entry.id)}
                   />
                   <FavoriteActionButton
-                    label={bookmarksLocked ? '请先解锁安全锁' : '彻底删除'}
+                    label={bookmarksLocked ? '请先解锁' : '彻底删除'}
                     icon={<Trash2 className="w-3.5 h-3.5" />}
                     tone="danger"
                     disabled={bookmarksLocked}

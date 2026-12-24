@@ -1,7 +1,7 @@
 import React from 'react';
 import { motion } from 'motion/react';
 import { Bookmark, X } from 'lucide-react';
-import { Button, HintTooltip } from '../../../components/ui';
+import { Button } from '../../../components/ui';
 import { FavoritesContent } from '../favorites/FavoritesContent';
 import { FavoritesDialogs } from '../favorites/FavoritesDialogs';
 import { FavoritesSidebar } from '../favorites/FavoritesSidebar';
@@ -56,17 +56,15 @@ export const FavoritesModal: React.FC<FavoritesModalProps> = (props) => {
                 <h2 className="text-base font-semibold tracking-tight">文龙办公主页收藏夹</h2>
               </div>
             </div>
-            <HintTooltip label="关闭收藏夹" side="bottom">
-              <Button
-                size="icon-sm"
-                variant="ghost"
-                aria-label="关闭收藏夹"
-                onClick={onClose}
-                className="text-slate-500 dark:text-[var(--app-dark-muted)]"
-              >
-                <X className="w-4 h-4" />
-              </Button>
-            </HintTooltip>
+            <Button
+              size="icon-sm"
+              variant="ghost"
+              aria-label="关闭收藏夹"
+              onClick={onClose}
+              className="text-slate-500 dark:text-[var(--app-dark-muted)]"
+            >
+              <X className="w-4 h-4" />
+            </Button>
           </div>
 
           <div className="flex-1 flex min-h-0">

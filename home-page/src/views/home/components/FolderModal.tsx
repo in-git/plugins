@@ -205,7 +205,7 @@ export const FolderModal: React.FC<FolderModalProps> = ({
                   </HintTooltip>
                 </div>
               ) : (
-                <HintTooltip label="点击重命名文件夹">
+                <HintTooltip label="重命名">
                   <button
                     type="button"
                     onClick={() => setEditingName(true)}
@@ -221,16 +221,14 @@ export const FolderModal: React.FC<FolderModalProps> = ({
               </span>
             </div>
 
-            <HintTooltip label="关闭文件夹">
-              <button
-                type="button"
-                onClick={onClose}
-                className="p-1.5 rounded-lg text-slate-500 dark:text-[var(--app-dark-muted)] hover:bg-slate-200/70 dark:hover:bg-[var(--app-dark-surface-soft)] transition-colors"
-                aria-label="关闭文件夹"
-              >
-                <X className="w-4 h-4" />
-              </button>
-            </HintTooltip>
+            <button
+              type="button"
+              onClick={onClose}
+              className="p-1.5 rounded-lg text-slate-500 dark:text-[var(--app-dark-muted)] hover:bg-slate-200/70 dark:hover:bg-[var(--app-dark-surface-soft)] transition-colors"
+              aria-label="关闭文件夹"
+            >
+              <X className="w-4 h-4" />
+            </button>
           </div>
         </div>
 
@@ -342,7 +340,7 @@ export const FolderModal: React.FC<FolderModalProps> = ({
                           </ItemTileActionButton>
                           <ItemTileActionButton
                             className="h-6 w-6"
-                            label={entry.type === 'folder' ? '删除子文件夹' : '删除网页'}
+                            label={entry.type === 'folder' ? '删子文件夹' : '删除网页'}
                             tone="danger"
                             onClick={() => onDeleteItemInFolder(folder.id, entry.id)}
                           >

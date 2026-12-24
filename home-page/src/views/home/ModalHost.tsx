@@ -3,6 +3,7 @@ import { AnimatePresence } from 'motion/react';
 import { FavoritesModal } from './components/FavoritesModal';
 import { FolderCreateModal } from './components/FolderCreateModal';
 import { FolderModal } from './components/FolderModal';
+import { ProfileModal } from './profile/ProfileModal';
 import { SettingsModal } from './components/SettingsModal';
 import { SiteEditModal } from './components/SiteEditModal';
 import { ToolboxModal } from './components/ToolboxModal';
@@ -27,10 +28,12 @@ export const ModalHost: React.FC<ModalHostProps> = ({ controller }) => {
     favoritesState,
     trashEntries,
     toolboxModalOpen,
+    profileModalOpen,
     wallpaperModalOpen,
     folderCreateOpen,
     settingsState,
     siteModalState,
+    auth,
     allFolderOptions,
     isLightSurface,
   } = controller;
@@ -82,6 +85,15 @@ export const ModalHost: React.FC<ModalHostProps> = ({ controller }) => {
         isOpen={toolboxModalOpen}
         onClose={actions.closeToolbox}
       />
+
+      {profileModalOpen && (
+        <ProfileModal
+          key="profile-modal"
+          isOpen
+          auth={auth}
+          onClose={actions.closeProfile}
+        />
+      )}
 
       {wallpaperModalOpen && (
         <WallpaperModal

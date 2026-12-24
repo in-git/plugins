@@ -1,0 +1,140 @@
+export interface AuthUser {
+  id: number;
+  username: string;
+  email: string;
+  provider?: string;
+}
+
+export interface AuthSession {
+  jwt: string;
+  user: AuthUser;
+}
+
+export type OAuthProvider = 'google' | 'github';
+export type OAuthProviders = Record<OAuthProvider, boolean>;
+
+const DEFAULT_STRAPI_ORIGIN = 'http://localhost:1337';
+const STRAPI_ORIGIN = (
+  (import.meta.env.VITE_STRAPI_ORIGIN as string | undefined) || DEFAULT_STRAPI_ORIGIN
+).replace(/\/$/, '');
+
+const apiUrl = (path: string) => new URL(path, STRAPI_ORIGIN).toString();
+
+async function apiRequest<T>(path: string, init: RequestInit = {}, token?: string): Promise<T> {
+  const response = await fetch(apiUrl(path), {
+    ...init,
+    credentials: 'include',
+    headers: {
+      Accept: 'application/json',
+      ...(init.body ? { 'Content-Type': 'application/json' } : {}),
+      ...(token ? { Authorization: `Bearer ${token}` } : {}),
+      ...init.headers,
+    },
+  });
+
+  if (!response.ok) {
+    let message = '请求失败';
+    try {
+      const data = (await response.json()) as { error?: { message?: string } };
+      if (data?.error?.message) message = data.error.message;
+    } catch {
+      // keep fallback message
+    }
+    throw new Error(message);
+  }
+
+  return (await response.json()) as T;
+}
+
+export function translateAuthError(message: string): string {
+  if (/Invalid identifier or password/i.test(message)) return '邮箱或密码错误';
+  if (/Email is already taken|Email or Username are already taken/i.test(message))
+    return '该邮箱或用户名已注册';
+  if (/Username is already taken/i.test(message)) return '该用户名已被占用';
+  if (/password/i.test(message) && /length|short|characters/i.test(message))
+    return '密码格式不符合要求';
+  if (/email/i.test(message) && /invalid/i.test(message)) return '邮箱格式不正确';
+  return message;
+}
+
+export async function restoreAuthSession(): Promise<AuthSession> {
+  const { jwt } = await apiRequest<{ jwt: string }>('/api/auth/refresh', { method: 'POST' });
+  const user = await apiRequest<AuthUser>('/api/users/me', {}, jwt);
+  return { jwt, user };
+}
+
+export async function loginRequest(email: string, password: string): Promise<AuthSession> {
+  return apiRequest<AuthSession>('/api/auth/local', {
+    method: 'POST',
+    body: JSON.stringify({ identifier: email, password }),
+  });
+}
+
+async function solveRegisterProof(challenge: string, difficulty: number): Promise<string> {
+  const prefix = '0'.repeat(difficulty);
+  const encoder = new TextEncoder();
+  for (let counter = 0; counter < 2000000; counter += 1) {
+    const digest = await crypto.subtle.digest('SHA-256', encoder.encode(`${challenge}:${counter}`));
+    const hex = Array.from(new Uint8Array(digest), (byte) =>
+      byte.toString(16).padStart(2, '0')
+    ).join('');
+    if (hex.startsWith(prefix)) return String(counter);
+  }
+  throw new Error('验证失败，请重试');
+}
+
+export async function registerRequest(
+  username: string,
+  email: string,
+  password: string
+): Promise<AuthSession> {
+  const { challenge, difficulty } = await apiRequest<{ challenge: string; difficulty: number }>(
+    '/site-admin/public/auth/register-challenge'
+  );
+  const proof = await solveRegisterProof(challenge, difficulty);
+  await apiRequest('/site-admin/public/auth/register', {
+    method: 'POST',
+    body: JSON.stringify({ username, email, password, challenge, proof, website: '' }),
+  });
+  return loginRequest(email, password);
+}
+
+export async function fetchCurrentUser(token: string): Promise<AuthUser> {
+  return apiRequest<AuthUser>('/api/users/me', {}, token);
+}
+
+export async function updateProfileRequest(token: string, nickname: string): Promise<AuthUser> {
+  return apiRequest<AuthUser>(
+    '/site-admin/public/auth/profile',
+    { method: 'PUT', body: JSON.stringify({ nickname }) },
+    token
+  );
+}
+
+export async function logoutRequest(token: string): Promise<void> {
+  try {
+    await apiRequest('/api/auth/logout', { method: 'POST' }, token);
+  } catch {
+    // clear local session regardless
+  }
+}
+
+export async function fetchOAuthProviders(): Promise<OAuthProviders> {
+  return apiRequest<OAuthProviders>('/site-admin/public/auth/providers');
+}
+
+export async function exchangeOAuthCode(code: string): Promise<AuthSession> {
+  return apiRequest<AuthSession>('/site-admin/public/auth/oauth/exchange', {
+    method: 'POST',
+    body: JSON.stringify({ code }),
+  });
+}
+
+export function startOAuth(provider: OAuthProvider): void {
+  const returnTo = window.location.href.split('?')[0].split('#')[0];
+  const callback = new URL(`/site-admin/public/auth/oauth/callback/${provider}`, STRAPI_ORIGIN);
+  callback.searchParams.set('returnTo', returnTo);
+  const connect = new URL(`/api/connect/${provider}`, STRAPI_ORIGIN);
+  connect.searchParams.set('callback', callback.toString());
+  window.location.assign(connect.toString());
+}

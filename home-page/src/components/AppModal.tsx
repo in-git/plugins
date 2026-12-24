@@ -3,7 +3,6 @@ import { X } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { Button } from './ui/button';
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from './ui/dialog';
-import { HintTooltip } from './ui/tooltip';
 
 export type AppModalSize = 'xs' | 'sm' | 'md' | 'lg' | 'xl' | 'cover' | 'full';
 
@@ -101,18 +100,16 @@ export const AppModal: React.FC<AppModalProps> = ({
           </div>
 
           {showCloseTrigger && (
-            <HintTooltip label={closeLabel} side="bottom">
-              <Button
-                type="button"
-                size="icon-sm"
-                variant="ghost"
-                aria-label={closeLabel}
-                onClick={onClose}
-                className="shrink-0 text-slate-500 dark:text-[var(--app-dark-muted)]"
-              >
-                <X className="w-4 h-4" />
-              </Button>
-            </HintTooltip>
+            <Button
+              type="button"
+              size="icon-sm"
+              variant="ghost"
+              aria-label={closeLabel}
+              onClick={onClose}
+              className="shrink-0 text-slate-500 dark:text-[var(--app-dark-muted)]"
+            >
+              <X className="w-4 h-4" />
+            </Button>
           )}
         </div>
 

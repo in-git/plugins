@@ -100,6 +100,7 @@ export const DesktopView: React.FC<DesktopViewProps> = ({ controller }) => {
           onOpenFolder={actions.openFolder}
           onDissolveFolder={actions.handleDissolveFolder}
           onOpenFavorites={() => actions.openFavorites(null)}
+          onOpenProfile={actions.openProfile}
           onOpenSettings={() => actions.openSettings('behavior')}
           onCreateFolder={actions.openCreateFolder}
         />

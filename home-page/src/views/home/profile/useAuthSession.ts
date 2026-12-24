@@ -1,0 +1,258 @@
+import { useCallback, useEffect, useState } from 'react';
+import {
+  AuthUser,
+  exchangeOAuthCode,
+  fetchCurrentUser,
+  fetchOAuthProviders,
+  loginRequest,
+  logoutRequest,
+  OAuthProvider,
+  OAuthProviders,
+  registerRequest,
+  restoreAuthSession,
+  startOAuth as startOAuthRequest,
+  updateProfileRequest,
+} from '../../../services/authApi';
+import { showToast } from '../../../components/Toast';
+
+const JWT_STORAGE_KEY = 'wenlong_home_auth_jwt_v1';
+
+function createLoadOnce<T>(loader: () => Promise<T>): () => Promise<T> {
+  let pending: Promise<T> | null = null;
+  return () => {
+    if (!pending) {
+      pending = loader().catch((error) => {
+        pending = null;
+        throw error;
+      });
+    }
+    return pending;
+  };
+}
+
+const restoreCookieSession = createLoadOnce(restoreAuthSession);
+
+function readStoredJwt(): string | null {
+  try {
+    return window.localStorage.getItem(JWT_STORAGE_KEY);
+  } catch {
+    return null;
+  }
+}
+
+function saveStoredJwt(jwt: string | null) {
+  try {
+    if (jwt) window.localStorage.setItem(JWT_STORAGE_KEY, jwt);
+    else window.localStorage.removeItem(JWT_STORAGE_KEY);
+  } catch {
+    // ignore storage failures
+  }
+}
+
+export interface AuthSessionController {
+  user: AuthUser | null;
+  loading: boolean;
+  submitting: boolean;
+  providers: OAuthProviders;
+  error: string | null;
+  clearError: () => void;
+  login: (email: string, password: string) => Promise<boolean>;
+  register: (username: string, email: string, password: string) => Promise<boolean>;
+  updateNickname: (nickname: string) => Promise<boolean>;
+  logout: () => Promise<void>;
+  startOAuth: (provider: OAuthProvider) => void;
+}
+
+export function useAuthSession(): AuthSessionController {
+  const [user, setUser] = useState<AuthUser | null>(null);
+  const [jwt, setJwt] = useState<string | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [submitting, setSubmitting] = useState(false);
+  const [providers, setProviders] = useState<OAuthProviders>({ google: false, github: false });
+  const [error, setError] = useState<string | null>(null);
+
+  const clearError = useCallback(() => setError(null), []);
+
+  const applySession = useCallback((session: { jwt: string; user: AuthUser }) => {
+    saveStoredJwt(session.jwt);
+    setJwt(session.jwt);
+    setUser(session.user);
+    setError(null);
+  }, []);
+
+  useEffect(() => {
+    let cancelled = false;
+    const params = new URL(window.location.href).searchParams;
+    if (params.has('oauth') || params.has('oauth_error')) {
+      return () => {
+        cancelled = true;
+      };
+    }
+
+    restoreCookieSession()
+      .then((session) => {
+        if (!cancelled) applySession(session);
+      })
+      .catch(async () => {
+        const token = readStoredJwt();
+        if (!token) return;
+        try {
+          const user = await fetchCurrentUser(token);
+          if (!cancelled) applySession({ jwt: token, user });
+        } catch {
+          saveStoredJwt(null);
+        }
+      })
+      .finally(() => {
+        if (!cancelled) setLoading(false);
+      });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [applySession]);
+
+  useEffect(() => {
+    fetchOAuthProviders()
+      .then(setProviders)
+      .catch(() => {});
+  }, []);
+
+  useEffect(() => {
+    const url = new URL(window.location.href);
+    const oauthError = url.searchParams.get('oauth_error');
+    const oauthSuccess = url.searchParams.get('oauth');
+    const code = url.searchParams.get('code');
+    if (!oauthError && !oauthSuccess) return;
+
+    url.searchParams.delete('oauth_error');
+    url.searchParams.delete('oauth');
+    url.searchParams.delete('code');
+    window.history.replaceState(null, '', `${url.pathname}${url.search}${url.hash}`);
+
+    if (oauthError) {
+      setError(oauthError);
+      showToast(oauthError);
+      return;
+    }
+    if (oauthSuccess !== 'success') return;
+
+    let cancelled = false;
+    setLoading(true);
+    restoreCookieSession()
+      .then((session) => {
+        if (!cancelled) {
+          applySession(session);
+          showToast('登录成功');
+        }
+      })
+      .catch(async () => {
+        if (!code) {
+          if (!cancelled) setError('登录失败，请重试');
+          return;
+        }
+        try {
+          const session = await exchangeOAuthCode(code);
+          if (!cancelled) {
+            applySession(session);
+            showToast('登录成功');
+          }
+        } catch (cause) {
+          if (!cancelled) {
+            setError(cause instanceof Error ? cause.message : '登录失败，请重试');
+          }
+        }
+      })
+      .finally(() => {
+        if (!cancelled) setLoading(false);
+      });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [applySession]);
+
+  const login = useCallback(
+    async (email: string, password: string) => {
+      setError(null);
+      setSubmitting(true);
+      const startedAt = Date.now();
+      try {
+        const session = await loginRequest(email, password);
+        const remaining = 450 - (Date.now() - startedAt);
+        if (remaining > 0) await new Promise((resolve) => setTimeout(resolve, remaining));
+        applySession(session);
+        return true;
+      } catch (cause) {
+        setError(cause instanceof Error ? cause.message : '登录失败');
+        return false;
+      } finally {
+        setSubmitting(false);
+      }
+    },
+    [applySession]
+  );
+
+  const register = useCallback(
+    async (username: string, email: string, password: string) => {
+      setError(null);
+      setSubmitting(true);
+      try {
+        applySession(await registerRequest(username, email, password));
+        return true;
+      } catch (cause) {
+        setError(cause instanceof Error ? cause.message : '注册失败');
+        return false;
+      } finally {
+        setSubmitting(false);
+      }
+    },
+    [applySession]
+  );
+
+  const updateNickname = useCallback(
+    async (nickname: string) => {
+      if (!jwt) return false;
+      setError(null);
+      setSubmitting(true);
+      try {
+        setUser(await updateProfileRequest(jwt, nickname));
+        return true;
+      } catch (cause) {
+        setError(cause instanceof Error ? cause.message : '保存失败');
+        return false;
+      } finally {
+        setSubmitting(false);
+      }
+    },
+    [jwt]
+  );
+
+  const logout = useCallback(async () => {
+    if (jwt) await logoutRequest(jwt);
+    saveStoredJwt(null);
+    setJwt(null);
+    setUser(null);
+    setError(null);
+  }, [jwt]);
+
+  const startOAuth = useCallback((provider: OAuthProvider) => {
+    setError(null);
+    setSubmitting(true);
+    window.setTimeout(() => startOAuthRequest(provider), 250);
+  }, []);
+
+  return {
+    user,
+    loading,
+    submitting,
+    providers,
+    error,
+    clearError,
+    login,
+    register,
+    updateNickname,
+    logout,
+    startOAuth,
+  };
+}

@@ -41,6 +41,7 @@ import {
 } from '../../utils/desktopTree';
 import { createId, getDeterministicColor, normalizeUrl } from '../../utils/url';
 import { showToast } from '../../components/Toast';
+import { useAuthSession } from './profile/useAuthSession';
 
 export type SettingsTab = 'behavior' | 'about' | 'data';
 
@@ -106,6 +107,7 @@ function loadDesktopItemsWithActions(): DesktopItem[] {
 }
 
 export function useHomePageController() {
+  const auth = useAuthSession();
   const [desktopItems, setDesktopItems] = useState<DesktopItem[]>(loadDesktopItemsWithActions);
   const [settings, setSettings] = useState<AppSettings>(() => ({
     ...DEFAULT_SETTINGS,
@@ -127,6 +129,7 @@ export function useHomePageController() {
     targetFolderId: string | null;
   }>({ open: false, targetFolderId: null });
   const [toolboxModalOpen, setToolboxModalOpen] = useState(false);
+  const [profileModalOpen, setProfileModalOpen] = useState(false);
   const [wallpaperModalOpen, setWallpaperModalOpen] = useState(false);
   const [folderCreateOpen, setFolderCreateOpen] = useState(false);
   const [settingsState, setSettingsState] = useState<{
@@ -321,6 +324,9 @@ export function useHomePageController() {
         break;
       case 'wallpaper':
         setWallpaperModalOpen(true);
+        break;
+      case 'profile':
+        setProfileModalOpen(true);
         break;
     }
   }, []);
@@ -702,6 +708,9 @@ export function useHomePageController() {
   const openToolbox = useCallback(() => setToolboxModalOpen(true), []);
   const closeToolbox = useCallback(() => setToolboxModalOpen(false), []);
 
+  const openProfile = useCallback(() => setProfileModalOpen(true), []);
+  const closeProfile = useCallback(() => setProfileModalOpen(false), []);
+
   const openWallpaper = useCallback(() => setWallpaperModalOpen(true), []);
   const closeWallpaper = useCallback(() => setWallpaperModalOpen(false), []);
 
@@ -746,10 +755,12 @@ export function useHomePageController() {
     favoritesState,
     trashEntries,
     toolboxModalOpen,
+    profileModalOpen,
     wallpaperModalOpen,
     folderCreateOpen,
     settingsState,
     siteModalState,
+    auth,
     actions: {
       closeContextMenu,
       showDesktopContextMenu,
@@ -785,6 +796,8 @@ export function useHomePageController() {
       closeFavorites,
       openToolbox,
       closeToolbox,
+      openProfile,
+      closeProfile,
       openWallpaper,
       closeWallpaper,
       openCreateFolder,
