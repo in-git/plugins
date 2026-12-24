@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import {
   AuthUser,
+  consumeOAuthReturnUrl,
   exchangeOAuthCode,
   fetchCurrentUser,
   fetchOAuthProviders,
@@ -125,6 +126,30 @@ export function useAuthSession(): AuthSessionController {
     const oauthSuccess = url.searchParams.get('oauth');
     const code = url.searchParams.get('code');
     if (!oauthError && !oauthSuccess) return;
+
+    const extId = url.searchParams.get('ext');
+    if (extId && chrome?.runtime?.sendMessage) {
+      try {
+        chrome.runtime.sendMessage(
+          extId,
+          { type: 'home:oauth-return', oauth: oauthSuccess, oauth_error: oauthError, code },
+          () => {}
+        );
+      } catch {
+        // ignore messaging failures
+      }
+    }
+
+    const savedReturn = consumeOAuthReturnUrl();
+    if (savedReturn) {
+      const target = new URL(savedReturn);
+      if (target.href !== `${url.origin}${url.pathname}`) {
+        for (const [key, value] of url.searchParams) target.searchParams.set(key, value);
+        target.hash = '';
+        window.location.replace(target.toString());
+        return;
+      }
+    }
 
     url.searchParams.delete('oauth_error');
     url.searchParams.delete('oauth');

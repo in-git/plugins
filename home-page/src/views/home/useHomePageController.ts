@@ -43,6 +43,7 @@ import { createId, getDeterministicColor, normalizeUrl } from '../../utils/url';
 import { showToast } from '../../components/Toast';
 import {
   fetchHomeConfig,
+  HomeConfigPayload,
   RemoteHomeConfig,
   saveHomeConfig,
 } from '../../services/homeConfigApi';
@@ -57,6 +58,8 @@ export interface HomeSyncController {
   hasConflict: boolean;
   retry: () => Promise<void>;
   resolveConflict: (choice: 'remote' | 'local') => Promise<void>;
+  upload: () => Promise<boolean>;
+  download: () => Promise<boolean>;
 }
 
 const CONFIG_SCHEMA_VERSION = 1;
@@ -367,12 +370,84 @@ export function useHomePageController() {
     [conflictRemote, applyRemoteConfig, uploadLocalConfig]
   );
 
+  const forceUploadConfig = useCallback(async (): Promise<boolean> => {
+    const { jwt, userId, loading, desktopItems: items, settings: currentSettings } =
+      latestRef.current;
+    if (!jwt || userId === null || loading) return false;
+    if (syncTimerRef.current !== null) {
+      window.clearTimeout(syncTimerRef.current);
+      syncTimerRef.current = null;
+    }
+    syncInFlightRef.current = true;
+    setSyncStatus('syncing');
+    setSyncError(null);
+    try {
+      const remote = await fetchHomeConfig(jwt);
+      const payload: HomeConfigPayload = {
+        desktopItems: items,
+        settings: currentSettings,
+        schemaVersion: CONFIG_SCHEMA_VERSION,
+        clientUpdatedAt: Date.now(),
+        revision: remote.found ? (remote.revision ?? 0) : 0,
+      };
+      let result = await saveHomeConfig(jwt, payload);
+      if (result.status === 'conflict') {
+        result = await saveHomeConfig(jwt, {
+          ...payload,
+          revision: result.remote.revision ?? 0,
+        });
+      }
+      if (result.status === 'conflict') throw new Error('云端配置已更新，请重试');
+      lastSyncedSnapshotRef.current = serializeSnapshot(items, currentSettings);
+      revisionRef.current = result.config.revision ?? 1;
+      setConflictRemote(null);
+      setSyncStatus('synced');
+      return true;
+    } catch (cause) {
+      setSyncStatus('error');
+      setSyncError(cause instanceof Error ? cause.message : '上传失败');
+      return false;
+    } finally {
+      syncInFlightRef.current = false;
+    }
+  }, []);
+
+  const forceDownloadConfig = useCallback(async (): Promise<boolean> => {
+    const { jwt, userId, loading } = latestRef.current;
+    if (!jwt || userId === null || loading) return false;
+    if (syncTimerRef.current !== null) {
+      window.clearTimeout(syncTimerRef.current);
+      syncTimerRef.current = null;
+    }
+    syncInFlightRef.current = true;
+    setSyncStatus('syncing');
+    setSyncError(null);
+    try {
+      const remote = await fetchHomeConfig(jwt);
+      if (!remote.found) {
+        setSyncError('云端暂无配置');
+        setSyncStatus('error');
+        return false;
+      }
+      applyRemoteConfig(remote);
+      return true;
+    } catch (cause) {
+      setSyncStatus('error');
+      setSyncError(cause instanceof Error ? cause.message : '下载失败');
+      return false;
+    } finally {
+      syncInFlightRef.current = false;
+    }
+  }, [applyRemoteConfig]);
+
   const sync: HomeSyncController = {
     status: syncStatus,
     error: syncError,
     hasConflict: conflictRemote !== null,
     retry: retrySync,
     resolveConflict: resolveSyncConflict,
+    upload: forceUploadConfig,
+    download: forceDownloadConfig,
   };
 
   useEffect(() => {

@@ -147,8 +147,37 @@ export async function exchangeOAuthCode(code: string): Promise<AuthSession> {
   });
 }
 
-export function startOAuth(provider: OAuthProvider): void {
+const OAUTH_RETURN_KEY = 'wenlong_home_oauth_return_v1';
+
+export function saveOAuthReturnUrl(): string {
   const returnTo = window.location.href.split('?')[0].split('#')[0];
+  try {
+    window.sessionStorage.setItem(OAUTH_RETURN_KEY, returnTo);
+  } catch {
+    // ignore storage failures
+  }
+  return returnTo;
+}
+
+export function consumeOAuthReturnUrl(): string | null {
+  try {
+    const value = window.sessionStorage.getItem(OAUTH_RETURN_KEY);
+    window.sessionStorage.removeItem(OAUTH_RETURN_KEY);
+    return value;
+  } catch {
+    return null;
+  }
+}
+
+const EXTENSION_ORIGIN = /^(chrome-extension|extension|moz-extension|safari-web-extension):\/\//;
+const OAUTH_LANDING_URL =
+  (import.meta.env.VITE_OAUTH_LANDING_URL as string | undefined) || 'http://localhost:13241/';
+
+export function startOAuth(provider: OAuthProvider): void {
+  const isExtension = EXTENSION_ORIGIN.test(window.location.href);
+  const returnTo = isExtension
+    ? `${OAUTH_LANDING_URL}?ext=${encodeURIComponent(chrome.runtime.id)}`
+    : saveOAuthReturnUrl();
   const callback = new URL(`/site-admin/public/auth/oauth/callback/${provider}`, STRAPI_ORIGIN);
   callback.searchParams.set('returnTo', returnTo);
   const connect = new URL(`/api/connect/${provider}`, STRAPI_ORIGIN);

@@ -1,9 +1,11 @@
 import React, { useEffect, useState } from 'react';
 import type { FormEvent } from 'react';
-import { Loader2, LogOut, UserRound } from 'lucide-react';
+import { AlertTriangle, Download, Loader2, LogOut, Upload, UserRound } from 'lucide-react';
 import { AppModal } from '../../../components';
+import { APP_MODAL_DIALOG_CLASS } from '../../../components/AppModal';
 import { showToast } from '../../../components/Toast';
 import { Button } from '../../../components/ui/button';
+import { Dialog, DialogContent, DialogDescription, DialogTitle } from '../../../components/ui/dialog';
 import { Input } from '../../../components/ui/input';
 import { translateAuthError } from '../../../services/authApi';
 import type { HomeSyncController } from '../useHomePageController';
@@ -69,6 +71,8 @@ export const ProfileModal: React.FC<ProfileModalProps> = ({ isOpen, auth, sync, 
   const [password, setPassword] = useState('');
   const [website, setWebsite] = useState('');
   const [nickname, setNickname] = useState('');
+  const [confirmAction, setConfirmAction] = useState<'upload' | 'download' | null>(null);
+  const [configBusy, setConfigBusy] = useState(false);
 
   useEffect(() => {
     if (!isOpen) return;
@@ -77,8 +81,15 @@ export const ProfileModal: React.FC<ProfileModalProps> = ({ isOpen, auth, sync, 
     setNickname(user?.username ?? '');
   }, [isOpen, user?.username]);
 
+  useEffect(() => {
+    if (!isOpen) {
+      setConfirmAction(null);
+      setConfigBusy(false);
+    }
+  }, [isOpen]);
+
   const handleClose = () => {
-    if (submitting) return;
+    if (submitting || configBusy) return;
     clearError();
     onClose();
   };
@@ -110,6 +121,17 @@ export const ProfileModal: React.FC<ProfileModalProps> = ({ isOpen, auth, sync, 
     onClose();
   };
 
+  const handleConfirmConfig = async () => {
+    if (!confirmAction || configBusy) return;
+    const action = confirmAction;
+    setConfigBusy(true);
+    const ok = action === 'upload' ? await sync.upload() : await sync.download();
+    setConfigBusy(false);
+    setConfirmAction(null);
+    if (ok) showToast(action === 'upload' ? '已上传到云端' : '已下载云端配置');
+    else showToast(action === 'upload' ? '上传失败' : '下载失败');
+  };
+
   const loadingText = submitting
     ? user
       ? '保存中...'
@@ -119,13 +141,14 @@ export const ProfileModal: React.FC<ProfileModalProps> = ({ isOpen, auth, sync, 
     : null;
 
   return (
+    <>
     <AppModal
       isOpen={isOpen}
       onClose={handleClose}
       title="个人中心"
       icon={<UserRound className="w-4 h-4" />}
       size="sm"
-      showCloseTrigger={!submitting}
+      showCloseTrigger={!submitting && !configBusy}
       contentClassName="p-6 overflow-y-auto desk-scroll"
     >
       <div className="relative" aria-busy={submitting}>
@@ -227,11 +250,34 @@ export const ProfileModal: React.FC<ProfileModalProps> = ({ isOpen, auth, sync, 
               </Button>
             </form>
 
+            <div className="grid grid-cols-2 gap-2">
+              <Button
+                type="button"
+                variant="outline"
+                className="w-full"
+                disabled={submitting || configBusy}
+                onClick={() => setConfirmAction('upload')}
+              >
+                <Upload className="w-3.5 h-3.5" />
+                上传
+              </Button>
+              <Button
+                type="button"
+                variant="outline"
+                className="w-full"
+                disabled={submitting || configBusy}
+                onClick={() => setConfirmAction('download')}
+              >
+                <Download className="w-3.5 h-3.5" />
+                下载
+              </Button>
+            </div>
+
             <Button
               type="button"
               variant="outline"
               className="w-full"
-              disabled={submitting}
+              disabled={submitting || configBusy}
               onClick={() => void handleLogout()}
             >
               <LogOut className="w-3.5 h-3.5" />
@@ -364,5 +410,46 @@ export const ProfileModal: React.FC<ProfileModalProps> = ({ isOpen, auth, sync, 
         )}
       </div>
     </AppModal>
+
+    <Dialog
+      open={confirmAction !== null}
+      onOpenChange={(open) => {
+        if (!open && !configBusy) setConfirmAction(null);
+      }}
+    >
+      <DialogContent
+        className={`${APP_MODAL_DIALOG_CLASS} sm:max-w-[360px]`}
+        style={{ padding: 0 }}
+      >
+        <div className="px-6 py-5 space-y-4">
+          <div className="flex items-center gap-3">
+            <div className="w-9 h-9 rounded-xl bg-red-500/10 text-red-600 dark:text-red-400 flex items-center justify-center shrink-0">
+              <AlertTriangle className="w-4 h-4" />
+            </div>
+            <DialogTitle className="text-base font-semibold">
+              {confirmAction === 'upload' ? '上传配置' : '下载配置'}
+            </DialogTitle>
+          </div>
+          <DialogDescription className="text-sm text-slate-600 dark:text-[var(--app-dark-muted)]">
+            {confirmAction === 'upload' ? '将会覆盖云端数据' : '将会覆盖本地数据'}
+          </DialogDescription>
+          <div className="flex justify-end gap-2">
+            <Button
+              type="button"
+              variant="outline"
+              disabled={configBusy}
+              onClick={() => setConfirmAction(null)}
+            >
+              取消
+            </Button>
+            <Button type="button" disabled={configBusy} onClick={() => void handleConfirmConfig()}>
+              {configBusy && <Loader2 className="w-3.5 h-3.5 animate-spin" />}
+              确认
+            </Button>
+          </div>
+        </div>
+      </DialogContent>
+    </Dialog>
+    </>
   );
 };
