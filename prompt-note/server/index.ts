@@ -445,6 +445,39 @@ function updateSectionCategoryBinding(transform: (tags: string[]) => string[]): 
   return affected;
 }
 
+// 标签 → 栏目 的归属映射：一个标签只归属一个栏目，先出现的栏目的归属优先
+function categorySectionMap(): Map<string, { id: string; name: string }> {
+  const rows = db
+    .prepare('SELECT id, name, categories FROM home_sections ORDER BY sort_order, created_at')
+    .all() as { id: string; name: string; categories: string }[];
+  const map = new Map<string, { id: string; name: string }>();
+  for (const row of rows) {
+    for (const tag of parseSectionCategories(row.categories)) {
+      if (!map.has(tag)) map.set(tag, { id: row.id, name: row.name });
+    }
+  }
+  return map;
+}
+
+// 把标签绑定到指定栏目：目标栏目追加该标签，其它栏目移除该标签（一个标签只属一个栏目）
+function bindCategoryToSection(tag: string, sectionId: string): void {
+  const rows = db
+    .prepare('SELECT id, categories FROM home_sections')
+    .all() as { id: string; categories: string }[];
+  const update = db.prepare(
+    'UPDATE home_sections SET category = ?, categories = ? WHERE id = ?'
+  );
+  for (const row of rows) {
+    const current = parseSectionCategories(row.categories);
+    const next =
+      row.id === sectionId
+        ? Array.from(new Set([...current, tag]))
+        : current.filter((item) => item !== tag);
+    if (next.length === current.length && next.every((item, index) => item === current[index])) continue;
+    update.run(next[0] ?? '', JSON.stringify(next), row.id);
+  }
+}
+
 // 首次启动：把内置 12 张卡片写入数据库（已存在则跳过，不覆盖用户数据）
 const countRow = db.prepare('SELECT COUNT(*) AS count FROM prompts').get() as { count: number };
 if (countRow.count === 0) {
@@ -664,12 +697,68 @@ function requireUser(req: express.Request, res: express.Response, next: express.
 
 const app = express();
 
-// 浏览器扩展的 iframe 来自 chrome-extension:// 源，需要允许其跨源访问本地 API
+// ===== 本机 / 局域网地址识别 =====
+// 局域网测试时前端可能直接访问本机 API（如 http://192.168.31.156:3031），
+// 这些来源要按“本地开发”处理，否则会被误判成线上环境（回调地址、鉴权配置都会走错分支）。
+/** 从 host 头或 URL 中取出主机名（去掉端口，支持 IPv6 方括号写法） */
+function hostnameOf(value: string): string {
+  const trimmed = value.trim().toLowerCase();
+  if (trimmed.startsWith('[')) {
+    const end = trimmed.indexOf(']');
+    return end === -1 ? trimmed.slice(1) : trimmed.slice(1, end);
+  }
+  const colon = trimmed.indexOf(':');
+  return colon === -1 ? trimmed : trimmed.slice(0, colon);
+}
+
+/** 是否为内网地址：10.x / 172.16-31.x / 192.168.x / 169.254.x 以及 .local 主机名 */
+function isPrivateHostname(hostname: string): boolean {
+  const host = hostnameOf(hostname);
+  if (!host) return false;
+  if (host.endsWith('.local')) return true;
+  if (/^10\./.test(host)) return true;
+  if (/^192\.168\./.test(host)) return true;
+  if (/^169\.254\./.test(host)) return true;
+  const second = /^172\.(\d{1,3})\./.exec(host);
+  return second ? Number(second[1]) >= 16 && Number(second[1]) <= 31 : false;
+}
+
+/** 是否为本机地址：localhost / 127.0.0.1 / ::1 */
+function isLoopbackHostname(hostname: string): boolean {
+  const host = hostnameOf(hostname);
+  return host === 'localhost' || host === '127.0.0.1' || host === '::1';
+}
+
+/** 是否为本地来源（本机或局域网） */
+function isLocalHostOrPrivate(hostname: string): boolean {
+  return isLoopbackHostname(hostname) || isPrivateHostname(hostname);
+}
+
+/** 解析浏览器来源（Origin 头）的主机名 */
+function originHostname(req: express.Request): string {
+  const origin = req.headers.origin || '';
+  if (!origin) return '';
+  try {
+    return hostnameOf(new URL(origin).hostname);
+  } catch {
+    return '';
+  }
+}
+
+/**
+ * 判定请求落在哪个环境时，以 Host 头（API 自身地址）为准、Origin 兜底：
+ * 本机 API 被局域网 IP 直连时 Host 是内网 IP → 本地环境；
+ * 线上网关转发时 Host 是线上域名 → 线上环境（哪怕调用方在局域网内）。
+ */
+function requestHostname(req: express.Request): string {
+  const host = hostnameOf(req.headers.host || '');
+  return host || originHostname(req);
+}
+
+// 浏览器扩展的 iframe 来自 chrome-extension:// 源，局域网测试的前端来自内网 IP，均需允许跨源访问
 app.use((req, res, next) => {
   const origin = req.headers.origin;
-  const allowedLocalOrigin = origin
-    ? /^https?:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/.test(origin)
-    : false;
+  const allowedLocalOrigin = origin ? isLocalHostOrPrivate(originHostname(req)) : false;
   if (origin && (allowedLocalOrigin || origin.startsWith('chrome-extension://'))) {
     res.setHeader('Access-Control-Allow-Origin', origin);
     res.setHeader('Vary', 'Origin');
@@ -806,12 +895,9 @@ function githubEnabled(config: GithubOAuthConfig): boolean {
 }
 
 function isLocalGithubRequest(req: express.Request): boolean {
-  const host = req.headers.host || '';
-  const origin = req.headers.origin || '';
-  return (
-    /^(localhost|127\.0\.0\.1)(:\d+)?$/.test(host) ||
-    /^https?:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/.test(origin)
-  );
+  // 本机（localhost/127.0.0.1）与局域网 IP 都属于本地开发环境，
+  // 否则局域网访问会误用线上配置，回调被指向线上站点导致登录失败。
+  return isLocalHostOrPrivate(requestHostname(req));
 }
 
 function githubConfigFor(req: express.Request): GithubOAuthConfig {
@@ -907,6 +993,9 @@ app.get('/api/auth/github/url', (req, res) => {
   url.searchParams.set('client_id', config.clientId);
   url.searchParams.set('redirect_uri', config.callbackUrl);
   url.searchParams.set('scope', 'read:user');
+  // 强制 GitHub 显示账号选择页：浏览器同时登录多个 GitHub 账号时，
+  // 避免默认用错账号授权（换账号登录时尤其是局域网多设备场景）。
+  url.searchParams.set('prompt', 'select_account');
   url.searchParams.set('state', state);
   res.json({ url: url.toString() });
 });
@@ -1172,23 +1261,30 @@ function normalizeCategoryName(value: unknown): string {
   return typeof value === 'string' ? value.trim() : '';
 }
 
-// 读取分类（含使用数量），公开可读
+// 读取分类（含使用数量与所属栏目），公开可读
 app.get('/api/categories', (_req, res) => {
   const rows = db
     .prepare('SELECT id, name, sort_order, created_at FROM categories ORDER BY sort_order, created_at')
     .all() as unknown as CategoryRow[];
+  const sectionMap = categorySectionMap();
   res.json(
-    rows.map((row) => ({
-      id: row.id,
-      name: row.name,
-      sortOrder: row.sort_order,
-      createdAt: row.created_at,
-      usageCount: categoryUsage(row.name),
-    }))
+    rows.map((row) => {
+      const section = sectionMap.get(row.name);
+      return {
+        id: row.id,
+        name: row.name,
+        sortOrder: row.sort_order,
+        createdAt: row.created_at,
+        usageCount: categoryUsage(row.name),
+        // 该标签归属的首页栏目（一个标签只属一个栏目）
+        sectionId: section?.id ?? null,
+        sectionName: section?.name ?? null,
+      };
+    })
   );
 });
 
-// 新增分类
+// 新增分类：可选同时把新标签绑定到某个首页栏目
 app.post('/api/categories', requireAdmin, (req, res) => {
   const name = normalizeCategoryName(req.body?.name);
   if (!name) {
@@ -1203,17 +1299,49 @@ app.post('/api/categories', requireAdmin, (req, res) => {
     res.status(409).json({ error: '该分类已存在。' });
     return;
   }
+  // 可选：新增时直接指定归属的首页栏目
+  const sectionId =
+    typeof req.body?.sectionId === 'string' ? req.body.sectionId.trim() : '';
+  let sectionRow: HomeSectionRow | undefined;
+  if (sectionId) {
+    sectionRow = db.prepare('SELECT * FROM home_sections WHERE id = ?').get(sectionId) as
+      | HomeSectionRow
+      | undefined;
+    if (!sectionRow) {
+      res.status(400).json({ error: '所选栏目不存在，请刷新后重试。' });
+      return;
+    }
+  }
   const maxOrder = (db.prepare('SELECT MAX(sort_order) AS max FROM categories').get() as {
     max: number | null;
   }).max ?? -1;
   const id = `cat-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`;
-  db.prepare('INSERT INTO categories (id, name, sort_order, created_at) VALUES (?, ?, ?, ?)').run(
+  db.exec('BEGIN');
+  try {
+    db.prepare('INSERT INTO categories (id, name, sort_order, created_at) VALUES (?, ?, ?, ?)').run(
+      id,
+      name,
+      maxOrder + 1,
+      Date.now()
+    );
+    if (sectionRow) {
+      // 新标签加入目标栏目；若它此前挂在别的栏目下则从原栏目移除
+      bindCategoryToSection(name, sectionRow.id);
+    }
+    db.exec('COMMIT');
+  } catch (error) {
+    db.exec('ROLLBACK');
+    res.status(500).json({ error: error instanceof Error ? error.message : '添加失败' });
+    return;
+  }
+  res.status(201).json({
     id,
     name,
-    maxOrder + 1,
-    Date.now()
-  );
-  res.status(201).json({ id, name, sortOrder: maxOrder + 1, usageCount: 0 });
+    sortOrder: maxOrder + 1,
+    usageCount: 0,
+    sectionId: sectionRow?.id ?? null,
+    sectionName: sectionRow?.name ?? null,
+  });
 });
 
 // 调整分类标签顺序：接收完整 id 顺序，持久化到 sort_order

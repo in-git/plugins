@@ -11,6 +11,14 @@ import {
 
 type AuthMode = 'login' | 'register';
 
+/** GitHub 授权失败的常见原因 → 面向用户的中文提示 */
+const GITHUB_ERROR_MESSAGES: Record<string, string> = {
+  redirect_uri_mismatch:
+    '回调地址与 GitHub 应用注册的 Authorization callback URL 不一致，请检查 GitHub 后台配置。',
+  access_denied: '你已取消 GitHub 授权。',
+  application_suspended: 'GitHub 应用已被停用，请联系管理员。',
+};
+
 interface AuthModalState {
   open: boolean;
   mode: AuthMode;
@@ -126,16 +134,18 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     setAuthModal((prev) => ({ ...prev, open: false }));
   }, []);
 
-  // GitHub OAuth 回调：URL 中带 code/state 时交换本项目 token，完成后清理查询参数
+  // GitHub 回调失败时 GitHub 会带上 error 参数（不返回 code），这里给出明确提示，避免静默失败
   useEffect(() => {
     const params = new URLSearchParams(window.location.search);
     const code = params.get('code');
     const state = params.get('state');
-    if (!code || !state) return;
+    const oauthError = params.get('error');
+    if (!code && !oauthError) return;
 
     const cleanup = () => {
-      params.delete('code');
-      params.delete('state');
+      for (const key of ['code', 'state', 'error', 'error_description', 'iss']) {
+        params.delete(key);
+      }
       const query = params.toString();
       window.history.replaceState(
         null,
@@ -143,6 +153,12 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         `${window.location.pathname}${query ? `?${query}` : ''}${window.location.hash}`
       );
     };
+
+    if (oauthError || !code || !state) {
+      cleanup();
+      toast.error(GITHUB_ERROR_MESSAGES[oauthError ?? ''] ?? 'GitHub 授权失败，请重新登录。');
+      return;
+    }
 
     void (async () => {
       try {

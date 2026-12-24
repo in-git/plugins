@@ -57,3 +57,16 @@ export function matchesSection(prompt: PromptCard, section: HomeSection): boolea
   const cardTags = prompt.categories ?? [];
   return tags.some((tag) => cardTags.includes(tag));
 }
+
+/** 按后台分类标签的排序排列栏目标签；不在后台分类表中的标签（如「未分类」）排在末尾 */
+export function sortTagsByCategoryOrder(tags: string[], categoryOrder: string[]): string[] {
+  const rank = new Map(categoryOrder.map((name, index) => [name, index]));
+  return [...tags].sort((a, b) => {
+    const ra = rank.get(a);
+    const rb = rank.get(b);
+    if (ra === undefined && rb === undefined) return 0;
+    if (ra === undefined) return 1;
+    if (rb === undefined) return -1;
+    return ra - rb;
+  });
+}

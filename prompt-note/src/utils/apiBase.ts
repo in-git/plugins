@@ -12,12 +12,35 @@ const PATCHED_FLAG = Symbol.for('promptnote.apiBaseFetch');
 const DEFAULT_API_BASE =
   'https://a2eb76d3263cbb385.app.workbuddy.host/api?sharecode=AMYNFESSRT';
 
+/** 本机 API 服务端口（server/index.ts 的 API_PORT 默认值） */
+const LOCAL_API_PORT = '3031';
+
+/** 是否为内网地址：10.x / 172.16-31.x / 192.168.x / 169.254.x 以及 .local 主机名 */
+function isPrivateHostname(hostname: string): boolean {
+  const host = hostname.trim().toLowerCase();
+  if (!host) return false;
+  if (host.endsWith('.local')) return true;
+  if (/^10\./.test(host)) return true;
+  if (/^192\.168\./.test(host)) return true;
+  if (/^169\.254\./.test(host)) return true;
+  const second = /^172\.(\d{1,3})\./.exec(host);
+  return second ? Number(second[1]) >= 16 && Number(second[1]) <= 31 : false;
+}
+
 /** 本地开发（含局域网 IP 访问 dev server）走相对路径，交给 Vite 代理到本机 API */
 function resolveDefaultApiBase(): string {
-  const hostname = window.location.hostname;
+  const { hostname, port } = window.location;
+  // dev server(3030) / API server(3031) 自身：相对路径交给 Vite 代理转发
+  if (port === '3030' || port === '3031') return '';
   const isLocalhost = hostname === 'localhost' || hostname === '127.0.0.1';
-  const isDevPort = window.location.port === '3030' || window.location.port === '3031';
-  return isLocalhost || isDevPort ? '' : DEFAULT_API_BASE;
+  // 局域网内访问前端构建产物（含 localhost 的其它端口）：直连本机 API，
+  // 否则相对路径会打到静态服务器上变成 404，线上旧接口也缺少 GitHub 登录路由
+  if (isLocalhost || isPrivateHostname(hostname)) {
+    const host = hostname.includes(':') ? `[${hostname}]` : hostname || 'localhost';
+    // 必须带上 /api 前缀：buildApiUrl 会把相对路径里的 /api 段替换成基址
+    return `http://${host}:${LOCAL_API_PORT}/api`;
+  }
+  return DEFAULT_API_BASE;
 }
 
 /**
