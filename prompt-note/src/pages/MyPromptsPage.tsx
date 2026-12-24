@@ -273,7 +273,7 @@ export function MyPromptsPage() {
               to="/"
               className="mt-6 inline-flex items-center justify-center px-5 py-2.5 rounded-full bg-[#1D1D1F] hover:bg-black text-white text-[13px] font-medium transition-colors"
             >
-              前往发现广场
+              前往首页
             </Link>
           ) : (
             <button

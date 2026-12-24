@@ -5,8 +5,7 @@ export function Navbar() {
   const location = useLocation();
   const { user, openAuth, logout } = useAuth();
 
-  const isExplore = location.pathname === '/';
-  const isDiscover = location.pathname.startsWith('/discover');
+  const isExplore = location.pathname === '/' || location.pathname.startsWith('/section');
   const isMine = location.pathname.startsWith('/myprompts');
 
   return (
@@ -31,17 +30,6 @@ export function Navbar() {
             }`}
           >
             首页
-          </Link>
-
-          <Link
-            to="/discover"
-            className={`rounded-full px-4 py-1.5 whitespace-nowrap shrink-0 transition-all ${
-              isDiscover
-                ? 'bg-white text-[#1D1D1F] shadow-[0_1px_4px_rgba(0,0,0,0.08)]'
-                : 'text-[#9E9E9E] hover:text-[#1D1D1F]'
-            }`}
-          >
-            发现广场
           </Link>
 
           <Link

@@ -60,7 +60,8 @@ export function PromptDetailModal({
   onEditLocal,
   isLocal,
 }: PromptDetailModalProps) {
-  const { selectableCategories: categories } = useCategories();
+  // 标签候选只取后台「分类管理」维护的全局分类
+  const { categories } = useCategories();
   const [variableValues, setVariableValues] = useState<Record<string, string>>({});
   const [editing, setEditing] = useState(false);
   const [draft, setDraft] = useState<EditDraft | null>(null);

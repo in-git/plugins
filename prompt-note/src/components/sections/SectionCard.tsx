@@ -135,7 +135,7 @@ export function SectionCard({
 
       {/* Single-line title, matching reference */}
       <h3
-        className="mt-2 font-medium text-[#1D1D1F] truncate text-[18px]"
+        className="mt-2 font-medium text-[#1D1D1F] truncate text-[14px] sm:text-[16px] lg:text-[18px]"
         title={prompt.title}
       >
         {prompt.title}

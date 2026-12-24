@@ -1,4 +1,4 @@
-import { PromptCard, PromptCategory } from '../types/prompt';
+import { HomeSection, PromptCard, PromptCategory } from '../types/prompt';
 
 /** 合并分类表与卡片上实际存在的标签，保证「未分类」等卡片标签也能被筛选 */
 export function collectFilterCategories(
@@ -35,4 +35,25 @@ export function countCategories(prompts: PromptCard[]): Record<string, number> {
   });
 
   return counts;
+}
+
+/** 栏目包含的标签集合（去重、去空白） */
+export function sectionTags(section: HomeSection): string[] {
+  const source = section.categories?.length ? section.categories : [section.category];
+  return Array.from(
+    new Set(
+      source
+        .filter((name): name is string => typeof name === 'string')
+        .map((name) => name.trim())
+        .filter(Boolean)
+    )
+  );
+}
+
+/** 卡片是否命中栏目：卡片标签与栏目标签集合有交集即可 */
+export function matchesSection(prompt: PromptCard, section: HomeSection): boolean {
+  const tags = sectionTags(section);
+  if (!tags.length) return false;
+  const cardTags = prompt.categories ?? [];
+  return tags.some((tag) => cardTags.includes(tag));
 }

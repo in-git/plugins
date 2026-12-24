@@ -16,11 +16,19 @@ interface CategoryFilterBarProps {
   /** 传入时在状态行右侧显示列数分段控件（首页不传则不显示） */
   columnCount?: number;
   onColumnCountChange?: (count: number) => void;
+  /** 作为「栏目内的二级标签行」时隐藏「全部灵感」，由栏目行承担 */
+  hideAllOption?: boolean;
+  /** 「全部」选项文案，专题页传入更贴合语境的措辞 */
+  allOptionLabel?: string;
+  /** 二级标签行所属栏目名，用于状态行展示「已筛选：栏目 / 标签」 */
+  scopeLabel?: string;
+  /** 每个标签的卡片数量，用于在标签后展示计数 */
+  counts?: Record<string, number>;
 }
 
 const COLUMN_OPTIONS = isExtensionPage() ? [1, 2, 3, 4, 5] : [1, 2, 3, 4, 5, 6];
 
-/** 列数分段控件：白底胶囊 + 黑色圆形高亮（发现广场与我的提示词共用） */
+/** 列数分段控件：白底胶囊 + 黑色圆形高亮（专题页与我的提示词共用） */
 function ColumnSegmentedControl({
   value,
   onChange,
@@ -74,6 +82,10 @@ export function CategoryFilterBar({
   totalCount,
   columnCount,
   onColumnCountChange,
+  hideAllOption = false,
+  allOptionLabel = '全部灵感',
+  scopeLabel,
+  counts,
 }: CategoryFilterBarProps) {
   const isAllActive = selectedCategory === null;
 
@@ -82,28 +94,31 @@ export function CategoryFilterBar({
       <div className="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4">
         {/* Single-category Interactive Filter Strip */}
         <div className="flex flex-wrap items-center gap-2 pb-1">
-          <button
-            type="button"
-            onClick={() => onSelectCategory(null)}
-            aria-pressed={isAllActive}
-            className={`relative px-3 py-1.5 rounded-full text-[12px] sm:px-4 sm:py-2 sm:text-[13px] font-medium whitespace-nowrap shrink-0 transition-colors duration-200 cursor-pointer ${
-              isAllActive
-                ? 'text-white'
-                : 'bg-white text-[#6E6E73] hover:text-[#1D1D1F] border border-black/[0.06]'
-            }`}
-          >
-            {isAllActive && (
-              <motion.span
-                layoutId="category-all-bg"
-                transition={{ type: 'spring', stiffness: 450, damping: 34 }}
-                className="absolute inset-0 rounded-full bg-[#1D1D1F] -z-0"
-              />
-            )}
-            <span className="relative z-10">全部灵感</span>
-          </button>
+          {!hideAllOption && (
+            <button
+              type="button"
+              onClick={() => onSelectCategory(null)}
+              aria-pressed={isAllActive}
+              className={`relative px-3 py-1.5 rounded-full text-[12px] sm:px-4 sm:py-2 sm:text-[13px] font-medium whitespace-nowrap shrink-0 transition-colors duration-200 cursor-pointer ${
+                isAllActive
+                  ? 'text-white'
+                  : 'bg-white text-[#6E6E73] hover:text-[#1D1D1F] border border-black/[0.06]'
+              }`}
+            >
+              {isAllActive && (
+                <motion.span
+                  layoutId="category-all-bg"
+                  transition={{ type: 'spring', stiffness: 450, damping: 34 }}
+                  className="absolute inset-0 rounded-full bg-[#1D1D1F] -z-0"
+                />
+              )}
+              <span className="relative z-10">{allOptionLabel}</span>
+            </button>
+          )}
 
           {categories.map((category) => {
             const isActive = selectedCategory === category;
+            const count = counts?.[category];
             return (
               <motion.button
                 key={category}
@@ -118,6 +133,11 @@ export function CategoryFilterBar({
                 }`}
               >
                 {category}
+                {typeof count === 'number' && (
+                  <span className={isActive ? 'text-white/70 ml-1' : 'text-[#AEAEB2] ml-1'}>
+                    {count}
+                  </span>
+                )}
               </motion.button>
             );
           })}
@@ -155,10 +175,16 @@ export function CategoryFilterBar({
       <div className="flex items-center justify-between gap-3 text-[12px] text-[#86868B] px-1">
         <div className="flex items-center gap-2 flex-wrap">
           <span className="tabular-nums">共 {totalCount} 张提示词卡片</span>
+          {scopeLabel && (
+            <>
+              <span aria-hidden="true">·</span>
+              <span>栏目：{scopeLabel}</span>
+            </>
+          )}
           {selectedCategory && (
             <>
               <span aria-hidden="true">·</span>
-              <span>已筛选：{selectedCategory}</span>
+              <span>已筛选：{scopeLabel ? `${scopeLabel} / ` : ''}{selectedCategory}</span>
               <button
                 type="button"
                 onClick={() => onSelectCategory(null)}

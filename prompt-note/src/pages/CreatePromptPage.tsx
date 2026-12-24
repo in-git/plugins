@@ -1,6 +1,6 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { motion } from 'motion/react';
-import { ArrowLeft, Check, ChevronDown, ChevronUp, Copy, Crop, FileText, Heart, ImagePlus, Plus, RefreshCw, SlidersHorizontal, X } from 'lucide-react';
+import { ArrowLeft, Check, ChevronDown, ChevronUp, Copy, Crop, FileText, Heart, ImagePlus, RefreshCw, SlidersHorizontal, X } from 'lucide-react';
 import { Link, useNavigate } from 'react-router-dom';
 import { toast } from 'sonner';
 import { QuoteCover } from '../components/cards/QuoteCover';
@@ -49,7 +49,8 @@ export function CreatePromptPage({
   const navigate = useNavigate();
   const { user, requireAuth } = useAuth();
   const { addPrompt, publishPrompt } = usePromptStore();
-  const { selectableCategories, addUserCategory } = useCategories();
+  // 标签分类只取后台「分类管理」维护的全局分类
+  const { categories } = useCategories();
   const isEdit = Boolean(initialCard);
 
   const [title, setTitle] = useState(initialCard?.title ?? '');
@@ -57,9 +58,6 @@ export function CreatePromptPage({
   const [selectedCategories, setSelectedCategories] = useState<PromptCategory[]>(
     initialCard?.categories ?? []
   );
-  const [isAddingCategory, setIsAddingCategory] = useState(false);
-  const [newCategoryName, setNewCategoryName] = useState('');
-  const [savingCategory, setSavingCategory] = useState(false);
 
   // 高级选项
   const [showAdvanced, setShowAdvanced] = useState(() =>
@@ -127,32 +125,8 @@ export function CreatePromptPage({
   // 分类变更同步过来后，仅移除已失效的选中项，不再自动补默认值
   useEffect(() => {
     if (isEdit) return;
-    setSelectedCategories((prev) => prev.filter((c) => selectableCategories.includes(c)));
-  }, [selectableCategories, isEdit]);
-
-  const handleAddCategory = async () => {
-    const name = newCategoryName.trim();
-    if (!name) {
-      toast.error('请输入分类名称');
-      return;
-    }
-    if (selectableCategories.includes(name)) {
-      toast.error('该分类已存在');
-      return;
-    }
-    setSavingCategory(true);
-    try {
-      await addUserCategory(name);
-      setSelectedCategories((prev) => (prev.includes(name) ? prev : [...prev, name]));
-      setNewCategoryName('');
-      setIsAddingCategory(false);
-      toast.success(`已创建分类「${name}」`);
-    } catch (error) {
-      toast.error(error instanceof Error ? error.message : '创建分类失败');
-    } finally {
-      setSavingCategory(false);
-    }
-  };
+    setSelectedCategories((prev) => prev.filter((c) => categories.includes(c)));
+  }, [categories, isEdit]);
 
   const variables = useMemo(
     () => extractPromptVariables(promptContent),
@@ -374,7 +348,7 @@ export function CreatePromptPage({
               </span>
             </div>
             <div className="flex flex-wrap gap-2">
-              {selectableCategories.map((c) => {
+              {categories.map((c) => {
                 const active = selectedCategories.includes(c);
                 return (
                   <button
@@ -395,62 +369,26 @@ export function CreatePromptPage({
                   </button>
                 );
               })}
-              {!embedded && !isAddingCategory && (
-                <button
-                  type="button"
-                  onClick={() => setIsAddingCategory(true)}
-                  className="inline-flex items-center gap-1 px-3 py-1.5 rounded-full text-[12px] font-medium text-[#6E6E73] border border-dashed border-[#C7C7CC] hover:border-[#1D1D1F] hover:text-[#1D1D1F] transition-colors cursor-pointer"
-                >
-                  <Plus className="w-3 h-3" strokeWidth={2.4} />
-                  新建分类
-                </button>
-              )}
-              {!embedded && isAddingCategory && (
-                <div className="inline-flex items-center gap-1.5">
-                  <input
-                    autoFocus
-                    value={newCategoryName}
-                    onChange={(e) => setNewCategoryName(e.target.value)}
-                    onKeyDown={(e) => {
-                      if (e.key === 'Enter') {
-                        e.preventDefault();
-                        void handleAddCategory();
-                      } else if (e.key === 'Escape') {
-                        setIsAddingCategory(false);
-                        setNewCategoryName('');
-                      }
-                    }}
-                    maxLength={20}
-                    placeholder="分类名称（最多 20 字）"
-                    className="w-44 rounded-full border border-black/[0.12] bg-white px-3 py-1.5 text-[12px] outline-none focus:border-[#1D1D1F]"
-                  />
+              {/* 卡片上已有、但后台分类里没有的标签（历史或个人标签）：照常展示，可点掉 */}
+              {selectedCategories
+                .filter((c) => !categories.includes(c))
+                .map((c) => (
                   <button
+                    key={`legacy-${c}`}
                     type="button"
-                    onClick={() => void handleAddCategory()}
-                    disabled={savingCategory}
-                    className="rounded-full bg-[#1D1D1F] px-3 py-1.5 text-[12px] font-medium text-white disabled:opacity-50 cursor-pointer"
+                    title="后台分类中没有该标签，点击可移除"
+                    onClick={() =>
+                      setSelectedCategories((prev) => prev.filter((item) => item !== c))
+                    }
+                    className="px-3 py-1.5 rounded-full text-[12px] font-medium transition-colors cursor-pointer border border-dashed border-[#C7C7CC] text-[#AEAEB2] bg-white hover:text-[#FF3B30] hover:border-[#FF3B30]"
                   >
-                    {savingCategory ? '添加中' : '添加'}
+                    {c}
                   </button>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setIsAddingCategory(false);
-                      setNewCategoryName('');
-                    }}
-                    className="rounded-full p-1.5 text-[#86868B] hover:bg-black/[0.05] cursor-pointer"
-                    aria-label="取消新建分类"
-                  >
-                    <X className="w-3.5 h-3.5" />
-                  </button>
-                </div>
-              )}
+                ))}
             </div>
-            {!embedded && (
-              <p className="text-[11px] text-[#AEAEB2]">
-                新建的分类仅自己可见，可在「我的分类」中管理
-              </p>
-            )}
+            <p className="text-[11px] text-[#AEAEB2]">
+              标签分类由后台「分类管理」统一维护
+            </p>
           </div>
 
           <div className="space-y-2">

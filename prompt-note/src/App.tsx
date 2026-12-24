@@ -15,16 +15,17 @@ import { AuthProvider, useAuth } from './context/AuthContext';
 import { HomeSectionProvider } from './context/HomeSectionContext';
 import { PromptProvider } from './context/PromptContext';
 import { CreatePromptPage } from './pages/CreatePromptPage';
-import { DiscoverPage } from './pages/DiscoverPage';
 import { HomePage } from './pages/HomePage';
 import { MyPromptsPage } from './pages/MyPromptsPage';
+import { SectionPage } from './pages/SectionPage';
 
 // http(s) 部署用 history 模式；file:// 与扩展页面等环境 history API 受限，自动回退 hash
 const isHistory = window.location.protocol === 'http:' || window.location.protocol === 'https:';
 const Router = isHistory ? BrowserRouter : HashRouter;
-// 支持部署在子目录（如 /prompt-note/），按当前访问目录推断路由基址
+// 路由基址与构建产物的资源前缀保持一致（dev 为 /，前端静态包为 /prompt-note/），
+// 不能按当前访问目录推断，否则 /section/:id 这类多级路径会被误判成基址。
 const basename = isHistory
-  ? new URL('.', window.location.href).pathname.replace(/\/$/, '') || '/'
+  ? import.meta.env.BASE_URL.replace(/\/$/, '') || '/'
   : undefined;
 
 function CreateRoute() {
@@ -56,7 +57,7 @@ export default function App() {
                 <div className="flex-1">
                   <Routes>
                     <Route path="/" element={<HomePage />} />
-                    <Route path="/discover" element={<DiscoverPage />} />
+                    <Route path="/section/:sectionId" element={<SectionPage />} />
                     <Route path="/myprompts" element={<MyPromptsPage />} />
                     <Route path="/myprompts/favorites" element={<MyPromptsPage />} />
                     <Route path="/myprompts/created" element={<MyPromptsPage />} />
