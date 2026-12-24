@@ -2,8 +2,9 @@ import React, { useMemo } from 'react';
 import { ArrowUpRight } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import { HomeSection, PromptCard } from '../../types/prompt';
+import { useCategories } from '../../context/CategoryContext';
 import { isExtensionPage } from '../../utils/runtime';
-import { matchesSection, sectionTags } from '../../utils/categories';
+import { matchesSection, sectionTags, sortTagsByCategoryOrder } from '../../utils/categories';
 import { SectionCard } from './SectionCard';
 
 interface HomeSectionBlockProps {
@@ -25,7 +26,12 @@ export function HomeSectionBlock({
   onCopy,
   onToggleFavorite,
 }: HomeSectionBlockProps) {
-  const tags = useMemo(() => sectionTags(section), [section]);
+  const { categories } = useCategories();
+  // 按后台「分类标签管理」的排序渲染，而不是栏目配置时的勾选顺序
+  const tags = useMemo(
+    () => sortTagsByCategoryOrder(sectionTags(section), categories),
+    [section, categories]
+  );
 
   const cards = useMemo(() => {
     return discoverPrompts

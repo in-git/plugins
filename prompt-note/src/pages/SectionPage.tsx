@@ -5,12 +5,18 @@ import { Link, useParams, useSearchParams } from 'react-router-dom';
 import { CategoryFilterBar } from '../components/filters/CategoryFilterBar';
 import { getDefaultColumnCount, MasonryGrid } from '../components/masonry/MasonryGrid';
 import { PromptDetailModal } from '../components/modal/PromptDetailModal';
+import { useCategories } from '../context/CategoryContext';
 import { useHomeSections } from '../context/HomeSectionContext';
 import { usePromptStore } from '../context/PromptContext';
 import { useCopyToClipboard } from '../hooks/useCopyToClipboard';
 import { useIncrementalPagination } from '../hooks/useIncrementalPagination';
 import { PromptCard } from '../types/prompt';
-import { countCategories, matchesSection, sectionTags } from '../utils/categories';
+import {
+  countCategories,
+  matchesSection,
+  sectionTags,
+  sortTagsByCategoryOrder,
+} from '../utils/categories';
 
 /**
  * 专题页：从首页的专题进入，顶部是专题名，下面是该专题下的分类，
@@ -19,6 +25,7 @@ import { countCategories, matchesSection, sectionTags } from '../utils/categorie
 export function SectionPage() {
   const { sectionId } = useParams<{ sectionId: string }>();
   const { sections } = useHomeSections();
+  const { categories } = useCategories();
   const { discoverPrompts, isFavorite, toggleFavorite, deleteCustomPrompt } = usePromptStore();
   const { copiedId, copyText } = useCopyToClipboard();
   const [searchParams, setSearchParams] = useSearchParams();
@@ -31,10 +38,10 @@ export function SectionPage() {
     [sections, sectionId]
   );
 
-  // 专题下的分类（即该专题绑定的标签）
+  // 专题下的分类（即该专题绑定的标签），按后台分类标签顺序渲染
   const topicCategories = useMemo(
-    () => (activeSection ? sectionTags(activeSection) : []),
-    [activeSection]
+    () => (activeSection ? sortTagsByCategoryOrder(sectionTags(activeSection), categories) : []),
+    [activeSection, categories]
   );
 
   // 分类选中状态直接来自 URL 参数，非法参数（不属于当前专题）自动忽略

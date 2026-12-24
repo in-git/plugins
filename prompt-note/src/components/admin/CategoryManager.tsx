@@ -2,12 +2,17 @@ import { useCallback, useEffect, useState } from 'react';
 import { motion } from 'motion/react';
 import { Check, GripVertical, Pencil, Plus, Trash2, X } from 'lucide-react';
 import { toast } from 'sonner';
+import { useHomeSections } from '../../context/HomeSectionContext';
 
 export interface CategoryItem {
   id: string;
   name: string;
   sortOrder: number;
   usageCount: number;
+  /** 该标签归属的首页栏目 id；为空表示未绑定任何栏目 */
+  sectionId?: string | null;
+  /** 该标签归属的首页栏目名称 */
+  sectionName?: string | null;
 }
 
 interface CategoryManagerProps {
@@ -17,9 +22,11 @@ interface CategoryManagerProps {
 }
 
 export function CategoryManager({ token, onClose, onChanged }: CategoryManagerProps) {
+  const { sections, refreshSections, notifySectionsChanged } = useHomeSections();
   const [categories, setCategories] = useState<CategoryItem[]>([]);
   const [loading, setLoading] = useState(true);
   const [newName, setNewName] = useState('');
+  const [newSectionId, setNewSectionId] = useState('');
   const [saving, setSaving] = useState(false);
   const [renamingId, setRenamingId] = useState<string | null>(null);
   const [renameValue, setRenameValue] = useState('');
@@ -41,7 +48,9 @@ export function CategoryManager({ token, onClose, onChanged }: CategoryManagerPr
 
   useEffect(() => {
     load();
-  }, [load]);
+    // 打开弹窗时刷新一次栏目列表，确保下拉里的专栏是最新的
+    void refreshSections();
+  }, [load, refreshSections]);
 
   const authHeaders = { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` };
 
@@ -56,13 +65,18 @@ export function CategoryManager({ token, onClose, onChanged }: CategoryManagerPr
       const res = await fetch('/api/categories', {
         method: 'POST',
         headers: authHeaders,
-        body: JSON.stringify({ name }),
+        body: JSON.stringify({ name, sectionId: newSectionId || undefined }),
       });
-      const data = (await res.json().catch(() => null)) as { error?: string } | null;
+      const data = (await res.json().catch(() => null)) as
+        | { error?: string; sectionName?: string | null }
+        | null;
       if (!res.ok) throw new Error(data?.error || '添加失败');
-      toast.success('分类已添加');
+      toast.success(data?.sectionName ? `分类已添加，已归入「${data.sectionName}」` : '分类已添加');
       setNewName('');
+      setNewSectionId('');
       load();
+      // 新增时可能改动了栏目归属，通知前台刷新
+      void notifySectionsChanged();
       onChanged?.();
     } catch (error) {
       toast.error(error instanceof Error ? error.message : '添加失败');
@@ -173,29 +187,48 @@ export function CategoryManager({ token, onClose, onChanged }: CategoryManagerPr
         </div>
 
         <p className="mb-4 text-[12px] text-[#86868B] leading-[1.6]">
-          拖动左侧手柄调整标签顺序，前台筛选标签会按此顺序显示。
+          拖动左侧手柄调整标签顺序，前台筛选标签会按此顺序显示。新增标签时可直接选择归属的专栏，
+          一个标签只归属一个专栏；需要新增专栏请在「首页栏目配置」里操作。
         </p>
 
         {/* 新增分类标签 */}
-        <div className="flex items-center gap-2 mb-5">
-          <input
-            type="text"
-            value={newName}
-            onChange={(e) => setNewName(e.target.value)}
-            onKeyDown={(e) => e.key === 'Enter' && handleAdd()}
-            placeholder="分类名称"
-            maxLength={20}
-            className="flex-1 h-10 px-3.5 rounded-xl bg-[#F5F5F7] text-[13px] focus:outline-none focus:ring-2 focus:ring-[#0071E3]/20"
-          />
-          <button
-            type="button"
-            onClick={handleAdd}
-            disabled={saving}
-            className="inline-flex items-center gap-1.5 px-4 h-10 rounded-full bg-[#0071E3] hover:bg-[#0077ED] text-white text-[13px] font-medium disabled:opacity-60 cursor-pointer"
-          >
-            <Plus className="w-4 h-4" strokeWidth={2.3} />
-            添加
-          </button>
+        <div className="mb-5 space-y-2">
+          <div className="flex items-center gap-2">
+            <input
+              type="text"
+              value={newName}
+              onChange={(e) => setNewName(e.target.value)}
+              onKeyDown={(e) => e.key === 'Enter' && handleAdd()}
+              placeholder="分类名称"
+              maxLength={20}
+              className="flex-1 h-10 px-3.5 rounded-xl bg-[#F5F5F7] text-[13px] focus:outline-none focus:ring-2 focus:ring-[#0071E3]/20"
+            />
+            <button
+              type="button"
+              onClick={handleAdd}
+              disabled={saving}
+              className="inline-flex items-center gap-1.5 px-4 h-10 rounded-full bg-[#0071E3] hover:bg-[#0077ED] text-white text-[13px] font-medium disabled:opacity-60 cursor-pointer"
+            >
+              <Plus className="w-4 h-4" strokeWidth={2.3} />
+              添加
+            </button>
+          </div>
+          <div className="flex items-center gap-2">
+            <span className="text-[12px] text-[#86868B] shrink-0">归属专栏</span>
+            <select
+              value={newSectionId}
+              onChange={(e) => setNewSectionId(e.target.value)}
+              aria-label="新增标签归属的专栏"
+              className="flex-1 h-9 px-3 rounded-xl bg-[#F5F5F7] text-[12px] text-[#1D1D1F] focus:outline-none focus:ring-2 focus:ring-[#0071E3]/20 cursor-pointer"
+            >
+              <option value="">暂不归属任何专栏</option>
+              {sections.map((section) => (
+                <option key={section.id} value={section.id}>
+                  {section.name}
+                </option>
+              ))}
+            </select>
+          </div>
         </div>
 
         {/* 分类标签列表 */}
@@ -271,6 +304,21 @@ export function CategoryManager({ token, onClose, onChanged }: CategoryManagerPr
                 ) : (
                   <>
                     <span className="flex-1 text-[13px] font-medium text-[#1D1D1F]">{cat.name}</span>
+                    {cat.sectionName ? (
+                      <span
+                        className="shrink-0 rounded-full bg-[#E8F3FF] px-2 py-0.5 text-[11px] font-medium text-[#0071E3]"
+                        title={`归属专栏：${cat.sectionName}`}
+                      >
+                        {cat.sectionName}
+                      </span>
+                    ) : (
+                      <span
+                        className="shrink-0 rounded-full bg-black/[0.04] px-2 py-0.5 text-[11px] text-[#AEAEB2]"
+                        title="未归属任何专栏"
+                      >
+                        未归属专栏
+                      </span>
+                    )}
                     <span className="text-[12px] text-[#AEAEB2] tabular-nums">
                       {cat.usageCount} 张卡片
                     </span>
