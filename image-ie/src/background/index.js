@@ -57,6 +57,9 @@ async function probeImage(url) {
 }
 
 async function handle(message) {
+  if (message.type === 'video:download') {
+    return { data: await chrome.downloads.download({ url: message.url }) };
+  }
   if (message.type === 'image:probe') {
     return { data: await probeImage(message.url) };
   }
@@ -88,7 +91,7 @@ async function handle(message) {
 }
 
 chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
-  if (!message || !['image:probe', 'image:fetch', 'local:tree', 'local:createFolder', 'local:upload'].includes(message.type)) return false;
+  if (!message || !['video:download', 'image:probe', 'image:fetch', 'local:tree', 'local:createFolder', 'local:upload'].includes(message.type)) return false;
   handle(message)
     .then((result) => sendResponse(result))
     .catch((err) => sendResponse({ error: err?.message || String(err) }));

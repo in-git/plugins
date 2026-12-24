@@ -225,6 +225,57 @@ export function collectOriginalCandidates(img, doc = document) {
   return [...new Set([...groups[0], ...groups[1], ...groups[2], ...groups[3], ...groups[4]])];
 }
 
+const VIDEO_EXT = /\.(mp4|webm|m4v|mov|mkv|ogv|ogg|avi)(?:\?|#|$)/i;
+
+function isVideoUrl(url, base) {
+  if (!url) return false;
+  const abs = toAbsoluteUrl(url, base);
+  return /^https?:/i.test(abs) && VIDEO_EXT.test(abs);
+}
+
+function videoFromElement(el, base) {
+  const candidates = [
+    el.currentSrc,
+    el.getAttribute?.('src'),
+    ...Array.from(el.querySelectorAll?.('source[src]') || []).map((s) => s.getAttribute('src'))
+  ];
+  const found = candidates.find((url) => isVideoUrl(url, base));
+  return found ? toAbsoluteUrl(found, base) : '';
+}
+
+// 识别拖拽的封面是否对应可下载视频
+export function findVideoUrl(img, doc = document, dt = null) {
+  const base = doc.baseURI || location.href;
+  try {
+    if (Array.from(dt?.types || []).some((type) => /^video\//i.test(type))) {
+      const html = dt.getData?.('text/html') || '';
+      const match = /<video[^>]+src=["']([^"']+)["']/i.exec(html)
+        || /["'](https?:\/\/[^"']+\.(?:mp4|webm|m4v|mov|mkv|ogv|ogg|avi))[^"']*["']/i.exec(html);
+      if (match) return toAbsoluteUrl(match[1], base);
+      const uri = (dt.getData?.('text/uri-list') || dt.getData?.('text/plain') || '').trim();
+      if (isVideoUrl(uri, base)) return toAbsoluteUrl(uri, base);
+    }
+  } catch (err) { /* 忽略 */ }
+
+  let node = img;
+  for (let depth = 0; node && depth < 6; depth++, node = node.parentElement) {
+    for (const attr of ['data-video-url', 'data-video-src', 'data-video', 'data-media-url', 'data-url', 'data-href', 'href']) {
+      const value = node.getAttribute?.(attr);
+      if (value && isVideoUrl(value.trim(), base)) return toAbsoluteUrl(value.trim(), base);
+    }
+    if (node.tagName === 'VIDEO') {
+      const url = videoFromElement(node, base);
+      if (url) return url;
+    }
+    const video = node.querySelector?.('video');
+    if (video) {
+      const url = videoFromElement(video, base);
+      if (url) return url;
+    }
+  }
+  return '';
+}
+
 // 同步读取 DataTransfer，避免事件结束后数据失效
 export function collectDroppedImages(dt, extraUrls = []) {
   if (!dt) return Promise.resolve([]);

@@ -1,11 +1,14 @@
 import { createRoot } from 'react-dom/client';
 import Panel from '../panel/Panel';
-import { collectDroppedImages, collectOriginalCandidates, extractImageUrls, isDraggableImage, isImageFile } from '../panel/drag';
+import {
+  collectDroppedImages, collectOriginalCandidates, extractImageUrls,
+  findVideoUrl, isDraggableImage, isImageFile
+} from '../panel/drag';
 import {
   addHistory, getBrowserTarget, getHistoryTree, getStoredMode, getStoredTarget,
   HISTORY_TREE_KEY, saveBrowserTarget, saveTarget
 } from '../lib/chrome';
-import { fetchLocalTree, fetchRemoteImage, probeImageUrl, uploadLocalFiles } from '../shared/localApi';
+import { downloadVideo, fetchLocalTree, fetchRemoteImage, probeImageUrl, uploadLocalFiles } from '../shared/localApi';
 import { buildFolderTree, findFolder, getFolderAncestors } from '../panel/folderTree';
 
 const WIDTH = 560;
@@ -40,6 +43,7 @@ function mount() {
     position: { x: MARGIN, y: MARGIN },
     dragImageUrl: '',
     dragImageCandidates: [],
+    dragVideoUrl: '',
     mode: 'browser',
     trees: { local: null, browser: null },
     treeLoading: false,
@@ -136,7 +140,7 @@ function mount() {
   }
 
   function hide() {
-    state = { ...state, open: false, over: false, hoverPanel: false, dragImageUrl: '', dragImageCandidates: [] };
+    state = { ...state, open: false, over: false, hoverPanel: false, dragImageUrl: '', dragImageCandidates: [], dragVideoUrl: '' };
     render();
   }
 
@@ -246,13 +250,19 @@ function mount() {
     }
     e.preventDefault();
     e.stopPropagation();
-    const dt = e.dataTransfer;
+    const videoUrl = state.dragVideoUrl;
     const mode = state.mode;
     const inDropZone = isOverDropZone(e) || state.over;
-    const category = mode === 'local' && inDropZone ? 'uncategorized' : '';
-    const parentId = category ? '' : state.selected[mode];
+    const parentId = state.selected[mode];
     const extraUrls = state.dragImageUrl ? [state.dragImageUrl] : [];
     const candidates = state.dragImageCandidates || [];
+    const dt = e.dataTransfer;
+    hide();
+    if (videoUrl) {
+      Promise.resolve(downloadVideo(videoUrl)).catch(() => {});
+      return;
+    }
+    const category = mode === 'local' && inDropZone ? 'uncategorized' : '';
     const readData = (type) => {
       try { return dt.getData(type); } catch (err) { return ''; }
     };
@@ -268,7 +278,6 @@ function mount() {
             : type === 'text/plain' ? plain : ''
       )
     };
-    hide();
     Promise.resolve(resolveOriginalUrl(candidates)).then((resolvedUrl) => {
       if (mode === 'local') {
         uploadDroppedImages(snapshot, parentId, extraUrls, resolvedUrl, category);
@@ -287,7 +296,8 @@ function mount() {
     state = {
       ...state,
       dragImageUrl: img?.currentSrc || img?.src || '',
-      dragImageCandidates: collectOriginalCandidates(img, document)
+      dragImageCandidates: collectOriginalCandidates(img, document),
+      dragVideoUrl: findVideoUrl(img, document, e.dataTransfer)
     };
     show(e.clientX, e.clientY);
   }, true);
