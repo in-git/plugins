@@ -34,8 +34,8 @@ export async function createLocalFolder(name, parentId) {
   return res.data;
 }
 
-export async function downloadVideo(url) {
-  const res = await call({ type: 'video:download', url });
+export async function fetchRemoteVideo(url) {
+  const res = await call({ type: 'video:fetch', url });
   if (res.error) throw new Error(res.error);
   return res.data;
 }

@@ -45,6 +45,20 @@ async function fetchImage(url) {
   return { name, type, base64: toBase64(await blob.arrayBuffer()) };
 }
 
+async function fetchVideo(url) {
+  const res = await fetch(url);
+  if (!res.ok) throw new Error(`HTTP ${res.status}`);
+  const blob = await res.blob();
+  let name = '';
+  try { name = decodeURIComponent(new URL(url).pathname.split('/').pop() || ''); } catch (err) { /* 忽略 */ }
+  const isVideo = /^video\//i.test(blob.type || '') || /\.(mp4|webm|m4v|mov|mkv|ogv|ogg|avi)(?:\?|#|$)/i.test(name);
+  if (!isVideo) throw new Error('不是视频');
+  const type = blob.type || 'video/mp4';
+  const ext = (type.split('/')[1] || 'mp4').replace('quicktime', 'mov').replace('x-matroska', 'mkv');
+  if (!name || !/\.[a-z0-9]{2,5}$/i.test(name)) name = `${name || 'video'}.${ext}`;
+  return { name, type, base64: toBase64(await blob.arrayBuffer()) };
+}
+
 async function probeImage(url) {
   let res = await fetch(url, { method: 'HEAD' });
   let type = res.headers.get('content-type') || '';
@@ -57,8 +71,8 @@ async function probeImage(url) {
 }
 
 async function handle(message) {
-  if (message.type === 'video:download') {
-    return { data: await chrome.downloads.download({ url: message.url }) };
+  if (message.type === 'video:fetch') {
+    return { data: await fetchVideo(message.url) };
   }
   if (message.type === 'image:probe') {
     return { data: await probeImage(message.url) };
@@ -91,7 +105,7 @@ async function handle(message) {
 }
 
 chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
-  if (!message || !['video:download', 'image:probe', 'image:fetch', 'local:tree', 'local:createFolder', 'local:upload'].includes(message.type)) return false;
+  if (!message || !['video:fetch', 'image:probe', 'image:fetch', 'local:tree', 'local:createFolder', 'local:upload'].includes(message.type)) return false;
   handle(message)
     .then((result) => sendResponse(result))
     .catch((err) => sendResponse({ error: err?.message || String(err) }));

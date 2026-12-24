@@ -57,7 +57,7 @@ export default function Panel({
           </div>
           <div className="mt-[10px] flex max-w-[90%] items-center gap-[5px] rounded-full bg-surface px-[10px] py-[4px] text-[11px] text-secondary shadow-sm">
             <FolderIcon className="h-[12px] w-[12px] shrink-0" />
-            <span className="truncate">{dragVideoUrl ? '下载视频' : '未分类'}</span>
+            <span className="truncate">{dragVideoUrl ? '含视频' : '未分类'}</span>
           </div>
         </div>
         {over && (

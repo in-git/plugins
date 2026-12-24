@@ -216,16 +216,11 @@ export function collectOriginalCandidates(img, doc = document) {
     if (href && /\.(?:png|jpe?g|gif|webp|avif|bmp)(?:\?|#|$)/i.test(href)) add(3, href);
   }
 
-  for (const selector of ['meta[property="og:image"]', 'meta[name="twitter:image"]', 'link[rel="image_src"]']) {
-    const el = doc.querySelector?.(selector);
-    const url = el?.getAttribute?.('content') || el?.getAttribute?.('href');
-    if (url) add(4, url);
-  }
-
-  return [...new Set([...groups[0], ...groups[1], ...groups[2], ...groups[3], ...groups[4]])];
+  return [...new Set([...groups[0], ...groups[1], ...groups[2], ...groups[3]])];
 }
 
 const VIDEO_EXT = /\.(mp4|webm|m4v|mov|mkv|ogv|ogg|avi)(?:\?|#|$)/i;
+const VIDEO_ATTRS = ['data-video-url', 'data-video-src', 'data-video', 'data-media-url'];
 
 function isVideoUrl(url, base) {
   if (!url) return false;
@@ -234,52 +229,59 @@ function isVideoUrl(url, base) {
 }
 
 function videoFromElement(el, base) {
-  const candidates = [
-    el.currentSrc,
-    el.getAttribute?.('src'),
-    ...Array.from(el.querySelectorAll?.('source[src]') || []).map((s) => s.getAttribute('src'))
-  ];
+  const sources = Array.from(el.querySelectorAll?.('source[src]') || [])
+    .sort((a, b) => Number(b.getAttribute('res') || 0) - Number(a.getAttribute('res') || 0))
+    .map((s) => s.getAttribute('src'));
+  const candidates = [el.currentSrc, el.getAttribute?.('src'), ...sources];
   const found = candidates.find((url) => isVideoUrl(url, base));
   return found ? toAbsoluteUrl(found, base) : '';
 }
 
-// 识别拖拽的封面是否对应可下载视频
-export function findVideoUrl(img, doc = document, dt = null) {
-  const base = doc.baseURI || location.href;
-  try {
-    if (Array.from(dt?.types || []).some((type) => /^video\//i.test(type))) {
-      const html = dt.getData?.('text/html') || '';
-      const match = /<video[^>]+src=["']([^"']+)["']/i.exec(html)
-        || /["'](https?:\/\/[^"']+\.(?:mp4|webm|m4v|mov|mkv|ogv|ogg|avi))[^"']*["']/i.exec(html);
-      if (match) return toAbsoluteUrl(match[1], base);
-      const uri = (dt.getData?.('text/uri-list') || dt.getData?.('text/plain') || '').trim();
-      if (isVideoUrl(uri, base)) return toAbsoluteUrl(uri, base);
+function findRelatedVideo(img, doc) {
+  let best = null;
+  let bestDepth = Infinity;
+  for (const video of Array.from(doc.querySelectorAll?.('video') || [])) {
+    let depth = 0;
+    let node = img.parentElement;
+    while (node && depth <= 4 && !node.contains(video)) {
+      node = node.parentElement;
+      depth++;
     }
-  } catch (err) { /* 忽略 */ }
+    if (node && node.contains(video) && depth < bestDepth) {
+      best = video;
+      bestDepth = depth;
+    }
+  }
+  return best;
+}
 
-  let node = img;
-  for (let depth = 0; node && depth < 6; depth++, node = node.parentElement) {
-    for (const attr of ['data-video-url', 'data-video-src', 'data-video', 'data-media-url', 'data-url', 'data-href', 'href']) {
+// 只取与拖拽封面直接关联的视频，避免误取页面中其他视频
+export function findVideoUrl(img, doc = document) {
+  if (!img) return '';
+  const base = doc.baseURI || location.href;
+  for (const attr of VIDEO_ATTRS) {
+    const value = img.getAttribute?.(attr);
+    if (value && isVideoUrl(value.trim(), base)) return toAbsoluteUrl(value.trim(), base);
+  }
+  let node = img.parentElement;
+  for (let depth = 0; node && depth < 4; depth++, node = node.parentElement) {
+    for (const attr of VIDEO_ATTRS) {
       const value = node.getAttribute?.(attr);
       if (value && isVideoUrl(value.trim(), base)) return toAbsoluteUrl(value.trim(), base);
     }
-    if (node.tagName === 'VIDEO') {
-      const url = videoFromElement(node, base);
-      if (url) return url;
-    }
-    const video = node.querySelector?.('video');
-    if (video) {
-      const url = videoFromElement(video, base);
-      if (url) return url;
+    if (depth <= 1) {
+      const href = node.getAttribute?.('href');
+      if (href && isVideoUrl(href.trim(), base)) return toAbsoluteUrl(href.trim(), base);
     }
   }
-  return '';
+  const video = findRelatedVideo(img, doc);
+  return video ? videoFromElement(video, base) : '';
 }
 
 // 同步读取 DataTransfer，避免事件结束后数据失效
-export function collectDroppedImages(dt, extraUrls = []) {
+export function collectDroppedImages(dt, extraUrls = [], onlyExtra = false) {
   if (!dt) return Promise.resolve([]);
-  const urls = [...new Set([...extraUrls, ...extractImageUrls(dt)])]
+  const urls = [...new Set([...extraUrls, ...(onlyExtra ? [] : extractImageUrls(dt))])]
     .map((url) => {
       try {
         return new URL(url, location.href).href;

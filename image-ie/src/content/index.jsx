@@ -8,7 +8,7 @@ import {
   addHistory, getBrowserTarget, getHistoryTree, getStoredMode, getStoredTarget,
   HISTORY_TREE_KEY, saveBrowserTarget, saveTarget
 } from '../lib/chrome';
-import { downloadVideo, fetchLocalTree, fetchRemoteImage, probeImageUrl, uploadLocalFiles } from '../shared/localApi';
+import { fetchLocalTree, fetchRemoteImage, fetchRemoteVideo, probeImageUrl, uploadLocalFiles } from '../shared/localApi';
 import { buildFolderTree, findFolder, getFolderAncestors } from '../panel/folderTree';
 
 const WIDTH = 560;
@@ -17,6 +17,29 @@ const TREE_WIDTH = 200;
 const MARGIN = 12;
 const OFFSET_RATIO = 0.1;
 const OFFSET_Y = -40;
+const PREVIEW_MAX = 180;
+
+function setDragPreview(dt, img) {
+  if (!dt?.setDragImage || !img) return;
+  const nw = img.naturalWidth;
+  const nh = img.naturalHeight;
+  if (!nw || !nh) return;
+  const scale = Math.min(1, PREVIEW_MAX / nw, PREVIEW_MAX / nh);
+  const w = Math.max(1, Math.round(nw * scale));
+  const h = Math.max(1, Math.round(nh * scale));
+  try {
+    const canvas = document.createElement('canvas');
+    canvas.width = w;
+    canvas.height = h;
+    canvas.style.cssText = `position:fixed;left:-9999px;top:-9999px;width:${w}px;height:${h}px;pointer-events:none;`;
+    const ctx = canvas.getContext('2d');
+    if (!ctx) return;
+    ctx.drawImage(img, 0, 0, w, h);
+    (document.body || document.documentElement).appendChild(canvas);
+    dt.setDragImage(canvas, w / 2, h / 2);
+    setTimeout(() => canvas.remove(), 0);
+  } catch (err) { /* 失败时沿用浏览器默认拖拽预览 */ }
+}
 
 if (!window.__IMAGE_IE_PANEL_LOADED__) {
   window.__IMAGE_IE_PANEL_LOADED__ = true;
@@ -214,25 +237,37 @@ function mount() {
       .filter(({ probe }) => probe?.ok);
     if (!valid.length) return null;
     valid.sort((a, b) => (b.probe.size - a.probe.size) || (a.index - b.index));
-    return urls[valid[0].index];
+    const maxSize = valid[0].probe.size;
+    const chosen = [...valid].sort((a, b) => a.index - b.index)
+      .find(({ probe }) => probe.size >= maxSize * 0.8) || valid[0];
+    return urls[chosen.index];
   }
 
-  function uploadDroppedImages(dt, parentId, extraUrls = [], resolvedUrl = null, category = '') {
+  async function videoToUploadItem(url) {
+    let absolute;
+    try { absolute = new URL(url, location.href).href; } catch (err) { return null; }
+    if (!/^https?:/i.test(absolute)) return null;
+    return Promise.resolve(fetchRemoteVideo(absolute)).catch(() => null);
+  }
+
+  function uploadDroppedImages(dt, parentId, extraUrls = [], resolvedUrl = null, category = '', videoUrl = '') {
     let files = Array.from(dt.files || []).filter(isImageFile);
     if (!files.length) {
       const untyped = Array.from(dt.files || []).filter((f) => !f.type && !/\./.test(f.name || ''));
       if (untyped.length) files = untyped;
     }
-    const urls = [...new Set([
-      ...(resolvedUrl ? [resolvedUrl] : []),
-      ...extraUrls,
-      ...extractImageUrls(dt)
-    ])];
+    const urls = resolvedUrl
+      ? [resolvedUrl]
+      : [...new Set([...extractImageUrls(dt), ...extraUrls])];
     Promise.resolve().then(async () => {
       let payload = files;
       if (!payload.length && urls.length) {
         const converted = await Promise.all(urls.map((url) => urlToUploadItem(url)));
         payload = converted.filter(Boolean);
+      }
+      if (videoUrl) {
+        const videoItem = await videoToUploadItem(videoUrl);
+        if (videoItem) payload = [...payload, videoItem];
       }
       if (!payload.length) return;
       await uploadLocalFiles(parentId, payload, location.href, category);
@@ -257,12 +292,8 @@ function mount() {
     const extraUrls = state.dragImageUrl ? [state.dragImageUrl] : [];
     const candidates = state.dragImageCandidates || [];
     const dt = e.dataTransfer;
-    hide();
-    if (videoUrl) {
-      Promise.resolve(downloadVideo(videoUrl)).catch(() => {});
-      return;
-    }
     const category = mode === 'local' && inDropZone ? 'uncategorized' : '';
+    hide();
     const readData = (type) => {
       try { return dt.getData(type); } catch (err) { return ''; }
     };
@@ -280,10 +311,10 @@ function mount() {
     };
     Promise.resolve(resolveOriginalUrl(candidates)).then((resolvedUrl) => {
       if (mode === 'local') {
-        uploadDroppedImages(snapshot, parentId, extraUrls, resolvedUrl, category);
+        uploadDroppedImages(snapshot, parentId, extraUrls, resolvedUrl, category, videoUrl);
         return null;
       }
-      return Promise.resolve(collectDroppedImages(snapshot, resolvedUrl ? [resolvedUrl] : []))
+      return Promise.resolve(collectDroppedImages(snapshot, resolvedUrl ? [resolvedUrl] : [], !!resolvedUrl))
         .then((added) => {
           if (added.length) return addHistory(added);
         });
@@ -293,11 +324,12 @@ function mount() {
   document.addEventListener('dragstart', (e) => {
     if (!isDraggableImage(e.target)) return;
     const img = e.target.tagName === 'IMG' ? e.target : e.target.querySelector?.('img');
+    setDragPreview(e.dataTransfer, img);
     state = {
       ...state,
       dragImageUrl: img?.currentSrc || img?.src || '',
       dragImageCandidates: collectOriginalCandidates(img, document),
-      dragVideoUrl: findVideoUrl(img, document, e.dataTransfer)
+      dragVideoUrl: findVideoUrl(img, document)
     };
     show(e.clientX, e.clientY);
   }, true);
