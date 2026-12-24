@@ -68,52 +68,109 @@ export default function Panel({
   );
 }
 
+const STATUS_THEME = {
+  preparing: { color: '#007AFF', soft: 'rgba(0,122,255,0.12)', track: 'rgba(0,122,255,0.16)', dash: '26 87.1', spin: 'ii-spin-a' },
+  uploading: { color: '#007AFF', soft: 'rgba(0,122,255,0.12)', track: 'rgba(0,122,255,0.16)', dash: '56 57.1', spin: 'ii-spin-b' },
+  success: { color: '#34C759', soft: 'rgba(52,199,89,0.14)', track: 'rgba(52,199,89,0.16)', dash: '113.1 0', spin: '' },
+  error: { color: '#FF3B30', soft: 'rgba(255,59,48,0.14)', track: 'rgba(255,59,48,0.16)', dash: '113.1 0', spin: '' }
+};
+
+const STATUS_CSS = `
+.ii-ring{position:absolute;inset:0;transform:rotate(-90deg)}
+@keyframes ii-ring-rot{from{transform:rotate(-90deg)}to{transform:rotate(270deg)}}
+@keyframes ii-pill-in{from{opacity:0;transform:translateY(6px) scale(.96)}to{opacity:1;transform:none}}
+@media (prefers-reduced-motion: no-preference){
+  .ii-pill{animation:ii-pill-in .18s ease-out}
+  .ii-spin-a{animation:ii-ring-rot 1.5s linear infinite}
+  .ii-spin-b{animation:ii-ring-rot 1.05s linear infinite}
+}`;
+
+function StatusGlyph({ phase }) {
+  const svg = { viewBox: '0 0 16 16', width: 16, height: 16, 'aria-hidden': true };
+  const stroke = { fill: 'none', stroke: 'currentColor', strokeWidth: 2, strokeLinecap: 'round', strokeLinejoin: 'round' };
+  if (phase === 'preparing') {
+    return (
+      <svg {...svg}>
+        <circle cx="4.2" cy="8" r="1.25" fill="currentColor" />
+        <circle cx="8" cy="8" r="1.25" fill="currentColor" />
+        <circle cx="11.8" cy="8" r="1.25" fill="currentColor" />
+      </svg>
+    );
+  }
+  if (phase === 'uploading') {
+    return (
+      <svg {...svg} {...stroke}>
+        <path d="M8 12.5V3.5M4.2 7.3 8 3.5l3.8 3.8" />
+      </svg>
+    );
+  }
+  if (phase === 'success') {
+    return (
+      <svg {...svg} {...stroke}>
+        <path d="M3.2 8.4 6.4 11.6 12.8 4.8" />
+      </svg>
+    );
+  }
+  return (
+    <svg {...svg} {...stroke}>
+      <path d="M8 3.6v5.2" />
+      <circle cx="8" cy="11.9" r="0.95" fill="currentColor" stroke="none" />
+    </svg>
+  );
+}
+
 export function UploadStatus({ status }) {
   if (!status) return null;
-  const busy = status.phase === 'preparing' || status.phase === 'uploading';
-  const ok = status.phase === 'success';
-  const color = busy ? '#007AFF' : ok ? '#10B981' : '#EF4444';
+  const theme = STATUS_THEME[status.phase] || STATUS_THEME.uploading;
+  const count = status.count > 1 ? status.count : 0;
   return (
     <>
-      <style>{'@keyframes ii-status-spin{to{transform:rotate(360deg)}}@keyframes ii-status-bar{0%{transform:translateX(-100%)}100%{transform:translateX(350%)}}'}</style>
+      <style>{STATUS_CSS}</style>
       <div
         data-image-ie-status={status.phase}
+        className="ii-pill"
         style={{
-          position: 'relative',
-          overflow: 'hidden',
-          pointerEvents: 'none',
+          boxSizing: 'border-box',
+          width: 208,
+          maxWidth: 'calc(100vw - 40px)',
           display: 'flex',
           alignItems: 'center',
-          gap: 8,
-          maxWidth: 'min(420px, 90vw)',
-          padding: '10px 16px',
-          borderRadius: 10,
-          border: busy ? '1px solid rgba(0,122,255,0.28)' : ok ? '1px solid rgba(16,185,129,0.35)' : '1px solid rgba(239,68,68,0.35)',
-          background: '#ffffff',
+          gap: 12,
+          padding: '8px 16px 8px 8px',
+          borderRadius: 999,
+          border: '1px solid rgba(0,0,0,0.07)',
+          background: 'rgba(255,255,255,0.72)',
+          WebkitBackdropFilter: 'blur(28px) saturate(190%)',
+          backdropFilter: 'blur(28px) saturate(190%)',
+          boxShadow: '0 18px 44px rgba(0,0,0,0.16), 0 4px 12px rgba(0,0,0,0.06), inset 0 1px 0 rgba(255,255,255,0.9)',
           color: '#1d1d1f',
-          boxShadow: '0 10px 30px rgba(0,0,0,0.18)',
-          font: '13px/1.4 -apple-system, BlinkMacSystemFont, "PingFang SC", "Microsoft YaHei UI", sans-serif'
+          font: '600 14px/20px -apple-system, BlinkMacSystemFont, "PingFang SC", "Microsoft YaHei UI", sans-serif',
+          letterSpacing: '-0.01em',
+          pointerEvents: 'none'
         }}
       >
-        {busy ? (
+        <span style={{ position: 'relative', width: 40, height: 40, flexShrink: 0, display: 'inline-flex', alignItems: 'center', justifyContent: 'center' }}>
+          <svg className={theme.spin ? `ii-ring ${theme.spin}` : 'ii-ring'} viewBox="0 0 40 40" width="40" height="40" aria-hidden="true">
+            <circle cx="20" cy="20" r="18" fill="none" stroke={theme.track} strokeWidth="3" />
+            <circle cx="20" cy="20" r="18" fill="none" stroke={theme.color} strokeWidth="3" strokeLinecap="round" strokeDasharray={theme.dash} />
+          </svg>
+          <span style={{ width: 28, height: 28, borderRadius: 999, background: theme.soft, color: theme.color, display: 'inline-flex', alignItems: 'center', justifyContent: 'center' }}>
+            <StatusGlyph phase={status.phase} />
+          </span>
+        </span>
+        <span style={{ minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{status.text}</span>
+        {count ? (
           <span style={{
-            width: 14,
-            height: 14,
-            borderRadius: '50%',
-            border: '2px solid rgba(0,122,255,0.2)',
-            borderTopColor: '#007AFF',
-            animation: 'ii-status-spin 0.7s linear infinite',
-            flexShrink: 0
-          }} />
-        ) : (
-          <span style={{ width: 8, height: 8, borderRadius: '50%', background: color, flexShrink: 0 }} />
-        )}
-        <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{status.text}</span>
-        {busy && (
-          <div style={{ position: 'absolute', left: 0, right: 0, bottom: 0, height: 2, background: 'rgba(0,122,255,0.12)' }}>
-            <div style={{ height: '100%', width: '35%', background: '#007AFF', animation: 'ii-status-bar 1.1s ease-in-out infinite' }} />
-          </div>
-        )}
+            marginLeft: 'auto',
+            flexShrink: 0,
+            padding: '4px 8px',
+            borderRadius: 999,
+            background: theme.soft,
+            color: theme.color,
+            font: '600 12px/18px -apple-system, BlinkMacSystemFont, "PingFang SC", "Microsoft YaHei UI", sans-serif',
+            fontVariantNumeric: 'tabular-nums'
+          }}>{count}</span>
+        ) : null}
       </div>
     </>
   );

@@ -89,7 +89,7 @@ function mount() {
     };
   }
 
-  function showStatus(phase, mode = 'local') {
+  function showStatus(phase, mode = 'local', count = 0) {
     clearTimeout(statusTimer);
     const verb = mode === 'local' ? '上传' : '保存';
     const texts = {
@@ -102,7 +102,7 @@ function mount() {
       if (host.isConnected) document.documentElement.appendChild(host);
       if (statusHost.isConnected) document.documentElement.appendChild(statusHost);
     }
-    statusRoot.render(<UploadStatus status={phase ? { phase, text: texts[phase] } : null} />);
+    statusRoot.render(<UploadStatus status={phase ? { phase, text: texts[phase], count } : null} />);
     if (phase) {
       statusTimer = setTimeout(
         () => statusRoot.render(<UploadStatus status={null} />),
@@ -292,6 +292,7 @@ function mount() {
     const urls = resolvedUrl
       ? [resolvedUrl]
       : [...new Set([...extractImageUrls(dt), ...extraUrls])];
+    let count = 0;
     Promise.resolve().then(async () => {
       let payload = files;
       if (!payload.length && urls.length) {
@@ -307,12 +308,13 @@ function mount() {
         showStatus('error', 'local');
         return;
       }
-      showStatus('uploading', 'local');
+      count = payload.length;
+      showStatus('uploading', 'local', count);
       await uploadLocalFiles(parentId, payload, location.href, category);
-      showStatus('success', 'local');
+      showStatus('success', 'local', count);
     }).catch((err) => {
       console.error('[image-ie] 上传失败', err);
-      showStatus('error', 'local');
+      showStatus('error', 'local', count);
     });
   }
 
@@ -364,8 +366,8 @@ function mount() {
             showStatus('error', 'browser');
             return null;
           }
-          showStatus('uploading', 'browser');
-          return addHistory(added).then(() => showStatus('success', 'browser'));
+          showStatus('uploading', 'browser', added.length);
+          return addHistory(added).then(() => showStatus('success', 'browser', added.length));
         });
     }).catch((err) => {
       console.error('[image-ie] 保存失败', err);
