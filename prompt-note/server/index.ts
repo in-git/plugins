@@ -108,6 +108,7 @@ db.exec(`
     id          TEXT PRIMARY KEY,
     name        TEXT NOT NULL,
     category    TEXT NOT NULL,
+    categories  TEXT NOT NULL DEFAULT '[]',
     sort_order  INTEGER NOT NULL DEFAULT 0,
     created_at  INTEGER NOT NULL
   );
@@ -186,6 +187,59 @@ if (overlongTitles.length) {
   console.log(`[migrate] 已将 ${overlongTitles.length} 个超长标题截断到 ${TITLE_MAX_LENGTH} 字`);
 }
 
+// 首页栏目：一个栏目可绑定多个标签（categories 为标签名 JSON 数组）
+// category 字段保留为数组首元素，供尚未升级的旧版前端继续读取
+const SECTION_CATEGORY_MAPPING: { id: string; name: string; tags: string[] }[] = [
+  { id: 'section-design', name: '设计素材', tags: ['字体', '图标', '背景图'] },
+  { id: 'section-dev', name: '电商海报', tags: ['海报/电商', '照片转换'] },
+  { id: 'section-life', name: '人物IP', tags: ['人物/IP'] },
+  { id: 'section-dev-tools', name: '开发工具', tags: ['编程开发'] },
+  { id: 'section-visual', name: '视觉创作', tags: ['设计/AIGC', '视觉绘画'] },
+  { id: 'section-life-guide', name: '生活百科', tags: ['生活科普', '医疔健康', '娱乐/其它'] },
+];
+
+// 解析栏目标签数组：兼容 JSON 字符串、字符串数组与单标签字符串
+function parseSectionCategories(raw: unknown): string[] {
+  if (Array.isArray(raw)) {
+    return Array.from(
+      new Set(
+        raw
+          .filter((item): item is string => typeof item === 'string')
+          .map((item) => item.trim())
+          .filter(Boolean)
+      )
+    );
+  }
+  if (typeof raw === 'string' && raw.trim()) {
+    try {
+      const parsed: unknown = JSON.parse(raw);
+      if (Array.isArray(parsed)) return parseSectionCategories(parsed);
+    } catch {
+      // 非 JSON 内容按单个标签名处理
+    }
+    return [raw.trim()];
+  }
+  return [];
+}
+
+const sectionColumns = db.prepare('PRAGMA table_info(home_sections)').all() as unknown as {
+  name: string;
+}[];
+const isFirstSectionMigration = !sectionColumns.some((column) => column.name === 'categories');
+if (isFirstSectionMigration) {
+  db.exec("ALTER TABLE home_sections ADD COLUMN categories TEXT NOT NULL DEFAULT '[]'");
+  // 旧数据只有单个 category，转成单元素数组
+  const legacySections = db
+    .prepare('SELECT id, category FROM home_sections')
+    .all() as unknown as { id: string; category: string }[];
+  const updateLegacy = db.prepare('UPDATE home_sections SET categories = ? WHERE id = ?');
+  for (const row of legacySections) {
+    const legacyTag = row.category?.trim();
+    updateLegacy.run(JSON.stringify(legacyTag ? [legacyTag] : []), row.id);
+  }
+  console.log(`[migrate] 已为首页栏目增加多标签字段，转换 ${legacySections.length} 个旧栏目`);
+}
+
 // 默认分类（与前端内置列表一致），首次启动时写入
 const DEFAULT_CATEGORIES = [
   '写作创作',
@@ -210,23 +264,111 @@ if (categoryCount.count === 0) {
   console.log(`[seed] 已写入 ${DEFAULT_CATEGORIES.length} 个默认分类`);
 }
 
-// 首页三板块默认配置（设计 / 开发 / 生活娱乐），首次启动时写入
+// 一次性补全栏目与标签的归属关系（仅首次迁移时执行，之后完全由后台配置）
+if (isFirstSectionMigration) {
+  const knownTags = new Set(
+    (db.prepare('SELECT name FROM categories').all() as unknown as { name: string }[]).map(
+      (row) => row.name
+    )
+  );
+  const existingSections = db
+    .prepare(
+      'SELECT id, name, categories, sort_order, created_at FROM home_sections ORDER BY sort_order, created_at'
+    )
+    .all() as unknown as {
+    id: string;
+    name: string;
+    categories: string;
+    sort_order: number;
+    created_at: number;
+  }[];
+  const byId = new Map(existingSections.map((row) => [row.id, row]));
+  const byName = new Map(existingSections.map((row) => [row.name, row]));
+  const assigned = new Set<string>();
+  for (const row of existingSections) {
+    parseSectionCategories(row.categories).forEach((tag) => assigned.add(tag));
+  }
+
+  const updateSection = db.prepare(
+    'UPDATE home_sections SET name = ?, category = ?, categories = ? WHERE id = ?'
+  );
+  const insertSection = db.prepare(
+    'INSERT INTO home_sections (id, name, category, categories, sort_order, created_at) VALUES (?, ?, ?, ?, ?, ?)'
+  );
+  let maxOrder = existingSections.reduce((max, row) => Math.max(max, row.sort_order), -1);
+  let created = 0;
+  let updated = 0;
+
+  for (const mapping of SECTION_CATEGORY_MAPPING) {
+    const tags = mapping.tags.filter((tag) => knownTags.has(tag));
+    if (!tags.length) continue;
+    const existing = byId.get(mapping.id) ?? byName.get(mapping.name);
+    if (existing) {
+      const current = parseSectionCategories(existing.categories);
+      const merged = Array.from(new Set([...current, ...tags]));
+      // 已有栏目已覆盖全部标签时不做改动
+      if (merged.length === current.length) continue;
+      updateSection.run(existing.name, merged[0], JSON.stringify(merged), existing.id);
+      merged.forEach((tag) => assigned.add(tag));
+      updated += 1;
+    } else {
+      maxOrder += 1;
+      insertSection.run(mapping.id, mapping.name, tags[0], JSON.stringify(tags), maxOrder, Date.now());
+      tags.forEach((tag) => assigned.add(tag));
+      created += 1;
+    }
+  }
+  console.log(
+    `[migrate] 栏目标签补全完成：共 ${existingSections.length + created} 个栏目（新建 ${created} / 扩充 ${updated}）/ ${assigned.size} 个标签`
+  );
+}
+
+// 首页栏目默认配置：全新数据库时按内置分类生成初始栏目
 const DEFAULT_HOME_SECTIONS = [
-  { id: 'section-design', name: '设计分区', category: '海报/电商' },
-  { id: 'section-dev', name: '开发分区', category: '编程开发' },
-  { id: 'section-life', name: '生活娱乐', category: '娱乐/其它' },
+  { id: 'section-writing', name: '写作办公', categories: ['写作创作', '效率办公'] },
+  { id: 'section-dev', name: '编程开发', categories: ['编程开发'] },
+  { id: 'section-product', name: '产品设计', categories: ['产品设计', '视觉绘画'] },
+  { id: 'section-study', name: '学习研究', categories: ['学习研究'] },
 ];
 const homeSectionCount = db.prepare('SELECT COUNT(*) AS count FROM home_sections').get() as {
   count: number;
 };
 if (homeSectionCount.count === 0) {
-  const insertSection = db.prepare(
-    'INSERT INTO home_sections (id, name, category, sort_order, created_at) VALUES (?, ?, ?, ?, ?)'
+  const existingTagNames = new Set(
+    (db.prepare('SELECT name FROM categories').all() as unknown as { name: string }[]).map(
+      (row) => row.name
+    )
   );
-  DEFAULT_HOME_SECTIONS.forEach((section, index) => {
-    insertSection.run(section.id, section.name, section.category, index, Date.now());
+  const insertSection = db.prepare(
+    'INSERT INTO home_sections (id, name, category, categories, sort_order, created_at) VALUES (?, ?, ?, ?, ?, ?)'
+  );
+  let seeded = 0;
+  DEFAULT_HOME_SECTIONS.forEach((section) => {
+    const tags = section.categories.filter((tag) => existingTagNames.has(tag));
+    if (!tags.length) return;
+    insertSection.run(
+      section.id,
+      section.name,
+      tags[0],
+      JSON.stringify(tags),
+      seeded,
+      Date.now()
+    );
+    seeded += 1;
   });
-  console.log(`[seed] 已写入 ${DEFAULT_HOME_SECTIONS.length} 个默认首页板块`);
+  console.log(`[seed] 已写入 ${seeded} 个默认首页栏目`);
+}
+
+// 始终把兼容字段 category 同步为标签数组的首元素
+const syncLegacySectionRows = db
+  .prepare('SELECT id, category, categories FROM home_sections')
+  .all() as unknown as { id: string; category: string; categories: string }[];
+for (const row of syncLegacySectionRows) {
+  const tags = parseSectionCategories(row.categories);
+  const legacy = tags[0] ?? '';
+  if (legacy !== row.category) {
+    db.prepare('UPDATE home_sections SET category = ? WHERE id = ?').run(legacy, row.id);
+  }
 }
 
 // 规范化卡片分类：去除空白与重复；存在真实分类时剔除「未分类」，无任何真实分类时保留一个「未分类」
@@ -278,6 +420,26 @@ function removeCategoryFromCards(oldName: string, ownerId?: string): number {
     if (!cats.includes(oldName)) continue;
     const next = normalizeCardCategories(cats.filter((c) => c !== oldName));
     update.run(JSON.stringify(next), row.id);
+    affected += 1;
+  }
+  return affected;
+}
+
+// 同步首页栏目的标签绑定：分类改名 / 删除时，栏目里的标签也要跟着变
+// transform 接收当前标签数组，返回新的标签数组；无变化则不写库
+function updateSectionCategoryBinding(transform: (tags: string[]) => string[]): number {
+  const rows = db
+    .prepare('SELECT id, categories FROM home_sections')
+    .all() as { id: string; categories: string }[];
+  const update = db.prepare(
+    'UPDATE home_sections SET category = ?, categories = ? WHERE id = ?'
+  );
+  let affected = 0;
+  for (const row of rows) {
+    const current = parseSectionCategories(row.categories);
+    const next = Array.from(new Set(transform(current)));
+    if (next.length === current.length && next.every((tag, index) => tag === current[index])) continue;
+    update.run(next[0] ?? '', JSON.stringify(next), row.id);
     affected += 1;
   }
   return affected;
@@ -1113,6 +1275,8 @@ app.put('/api/categories/:id', requireAdmin, (req, res) => {
   }
   db.prepare('UPDATE categories SET name = ? WHERE id = ?').run(name, row.id);
   const affected = replaceCategoryInCards(row.name, name);
+  // 首页栏目里绑定的标签同步改名
+  updateSectionCategoryBinding((tags) => tags.map((tag) => (tag === row.name ? name : tag)));
   res.json({ ...row, name, usageCount: affected });
 });
 
@@ -1127,6 +1291,8 @@ app.delete('/api/categories/:id', requireAdmin, (req, res) => {
   }
   db.prepare('DELETE FROM categories WHERE id = ?').run(row.id);
   const affected = removeCategoryFromCards(row.name);
+  // 首页栏目里绑定的标签同步移除
+  updateSectionCategoryBinding((tags) => tags.filter((tag) => tag !== row.name));
   res.json({ ok: true, affectedCards: affected });
 });
 
@@ -1692,21 +1858,25 @@ interface HomeSectionRow {
   id: string;
   name: string;
   category: string;
+  categories: string;
   sort_order: number;
   created_at: number;
 }
 
 function rowToHomeSection(row: HomeSectionRow) {
+  const categories = parseSectionCategories(row.categories);
   return {
     id: row.id,
     name: row.name,
-    category: row.category,
+    // 兼容字段：始终等于标签数组首元素，供旧版前端读取
+    category: categories[0] ?? row.category ?? '',
+    categories,
     sortOrder: row.sort_order,
     createdAt: row.created_at,
   };
 }
 
-// 首页板块：公开读
+// 首页栏目：公开读
 app.get('/api/home-sections', (_req, res) => {
   const rows = db
     .prepare('SELECT * FROM home_sections ORDER BY sort_order, created_at')
@@ -1714,59 +1884,94 @@ app.get('/api/home-sections', (_req, res) => {
   res.json(rows.map(rowToHomeSection));
 });
 
-// 首页板块：管理员写入完整列表（改名 / 改绑定分类 / 排序 / 增删）
+// 首页栏目：管理员写入完整列表（改名 / 改绑定标签 / 排序 / 增删）
 app.put('/api/home-sections', requireAdmin, (req, res) => {
   const { sections } = req.body as { sections?: unknown };
   if (!Array.isArray(sections) || sections.length > 12) {
     res.status(400).json({ error: 'sections 必须为不超过 12 项的数组' });
     return;
   }
-  const cleaned: HomeSectionRow[] = [];
+  const cleaned: (HomeSectionRow & { tags: string[] })[] = [];
   const seenIds = new Set<string>();
   const seenNames = new Set<string>();
+  // 一个标签只能归属一个栏目
+  const tagOwner = new Map<string, string>();
   for (let i = 0; i < sections.length; i++) {
     const item = sections[i] as Record<string, unknown> | null;
     if (!item || typeof item !== 'object') {
-      res.status(400).json({ error: `第 ${i + 1} 个板块格式不正确` });
+      res.status(400).json({ error: `第 ${i + 1} 个栏目格式不正确` });
       return;
     }
     const id = typeof item.id === 'string' && item.id.trim() ? item.id.trim() : `section-${Date.now()}-${i}`;
     const name = typeof item.name === 'string' ? item.name.trim() : '';
-    const category = typeof item.category === 'string' ? item.category.trim() : '';
+    // 兼容旧载荷：只传 category 字符串时按单元素标签数组处理
+    const rawTags = Array.isArray(item.categories)
+      ? item.categories
+      : typeof item.category === 'string' && item.category.trim()
+        ? [item.category]
+        : [];
+    const tags = parseSectionCategories(rawTags);
     if (!name || name.length > 20) {
-      res.status(400).json({ error: `第 ${i + 1} 个板块名称不能为空且不能超过 20 字` });
+      res.status(400).json({ error: `第 ${i + 1} 个栏目名称不能为空且不能超过 20 字` });
       return;
     }
-    if (!category || category.length > 20 || category === UNCATEGORIZED) {
-      res.status(400).json({ error: `第 ${i + 1} 个板块绑定的分类无效` });
+    if (!tags.length) {
+      res.status(400).json({ error: `第 ${i + 1} 个栏目需绑定至少一个标签` });
       return;
+    }
+    for (const tag of tags) {
+      if (tag.length > 20 || tag === UNCATEGORIZED) {
+        res.status(400).json({ error: `第 ${i + 1} 个栏目绑定的标签无效：${tag}` });
+        return;
+      }
+      const owner = tagOwner.get(tag);
+      if (owner) {
+        res.status(400).json({ error: `标签「${tag}」已属于栏目「${owner}」，一个标签只能归属一个栏目` });
+        return;
+      }
     }
     if (seenIds.has(id)) {
-      res.status(400).json({ error: `板块 ID 重复：${id}` });
+      res.status(400).json({ error: `栏目 ID 重复：${id}` });
       return;
     }
     if (seenNames.has(name)) {
-      res.status(400).json({ error: `板块名称重复：${name}` });
+      res.status(400).json({ error: `栏目名称重复：${name}` });
       return;
     }
     seenIds.add(id);
     seenNames.add(name);
+    tags.forEach((tag) => tagOwner.set(tag, name));
     const createdAt = typeof item.createdAt === 'number' ? item.createdAt : Date.now();
-    cleaned.push({ id, name, category, sort_order: i, created_at: createdAt });
+    cleaned.push({
+      id,
+      name,
+      category: tags[0],
+      categories: JSON.stringify(tags),
+      tags,
+      sort_order: i,
+      created_at: createdAt,
+    });
   }
   db.exec('BEGIN');
   try {
     db.exec('DELETE FROM home_sections');
     const insert = db.prepare(
-      'INSERT INTO home_sections (id, name, category, sort_order, created_at) VALUES (?, ?, ?, ?, ?)'
+      'INSERT INTO home_sections (id, name, category, categories, sort_order, created_at) VALUES (?, ?, ?, ?, ?, ?)'
     );
     for (const section of cleaned) {
-      insert.run(section.id, section.name, section.category, section.sort_order, section.created_at);
+      insert.run(
+        section.id,
+        section.name,
+        section.category,
+        section.categories,
+        section.sort_order,
+        section.created_at
+      );
     }
     db.exec('COMMIT');
   } catch (error) {
     db.exec('ROLLBACK');
-    res.status(500).json({ error: error instanceof Error ? error.message : '保存板块失败' });
+    res.status(500).json({ error: error instanceof Error ? error.message : '保存栏目失败' });
     return;
   }
   res.json({ ok: true, sections: cleaned.map(rowToHomeSection) });
@@ -1976,14 +2181,25 @@ app.post('/api/admin/backup/import', requireAdmin, (req, res) => {
     : [];
   const homeSections = Array.isArray(b.homeSections)
     ? (b.homeSections as Record<string, unknown>[])
-        .filter((s) => s && typeof s.name === 'string' && typeof s.category === 'string')
-        .map((s, i) => ({
-          id: typeof s.id === 'string' && s.id.trim() ? s.id.trim() : `section-${Date.now()}-${i}`,
-          name: (s.name as string).trim(),
-          category: (s.category as string).trim(),
-          sortOrder: typeof s.sortOrder === 'number' ? s.sortOrder : i,
-          createdAt: typeof s.createdAt === 'number' ? s.createdAt : Date.now(),
-        }))
+        .filter((s) => s && typeof s.name === 'string')
+        .map((s, i) => {
+          // 兼容旧备份：只有 category 字符串时按单元素标签数组处理
+          const rawTags = Array.isArray(s.categories)
+            ? s.categories
+            : typeof s.category === 'string' && s.category.trim()
+              ? [s.category]
+              : [];
+          const tags = parseSectionCategories(rawTags);
+          return {
+            id: typeof s.id === 'string' && s.id.trim() ? s.id.trim() : `section-${Date.now()}-${i}`,
+            name: (s.name as string).trim(),
+            category: tags[0] ?? '',
+            categories: tags,
+            sortOrder: typeof s.sortOrder === 'number' ? s.sortOrder : i,
+            createdAt: typeof s.createdAt === 'number' ? s.createdAt : Date.now(),
+          };
+        })
+        .filter((s) => s.name && s.categories.length)
     : [];
 
   const result = {
@@ -2008,10 +2224,17 @@ app.post('/api/admin/backup/import', requireAdmin, (req, res) => {
       if (homeSections.length > 0) {
         db.exec('DELETE FROM home_sections');
         const insertSection = db.prepare(
-          'INSERT INTO home_sections (id, name, category, sort_order, created_at) VALUES (?, ?, ?, ?, ?)'
+          'INSERT INTO home_sections (id, name, category, categories, sort_order, created_at) VALUES (?, ?, ?, ?, ?, ?)'
         );
         homeSections.forEach((s, i) =>
-          insertSection.run(s.id, s.name, s.category, i, s.createdAt)
+          insertSection.run(
+            s.id,
+            s.name,
+            s.category,
+            JSON.stringify(s.categories),
+            i,
+            s.createdAt
+          )
         );
       }
       for (const fav of favoriteIds) {

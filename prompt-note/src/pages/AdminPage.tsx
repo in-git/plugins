@@ -434,7 +434,7 @@ export function AdminPage({ token }: AdminPageProps) {
             onClick={() => setShowHomeSections(true)}
             className="inline-flex items-center gap-1.5 px-5 py-2.5 rounded-full border border-black/[0.1] text-[#1D1D1F] text-[13px] font-medium hover:bg-[#F5F5F7] transition-colors cursor-pointer"
           >
-            首页分区配置
+            首页栏目配置
           </button>
           <button
             type="button"
@@ -713,7 +713,7 @@ export function AdminPage({ token }: AdminPageProps) {
         />
       )}
 
-      {/* 首页分区配置 */}
+      {/* 首页栏目配置 */}
       {showHomeSections && (
         <HomeSectionManager
           token={token}

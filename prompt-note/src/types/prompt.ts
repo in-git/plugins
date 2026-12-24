@@ -61,11 +61,14 @@ export interface PromptCard {
   isRecommended: boolean;
 }
 
-/** 首页板块配置：绑定一个分类，展示该分类下的代表卡片 */
+/** 首页栏目配置：绑定一组标签（专题），展示这些标签下的代表卡片 */
 export interface HomeSection {
   id: string;
   name: string;
+  /** 兼容字段，等于 categories 的首元素，供旧版接口读取 */
   category: PromptCategory;
+  /** 栏目包含的标签名列表；一个标签只能归属一个栏目 */
+  categories: PromptCategory[];
   sortOrder: number;
   createdAt?: number;
 }

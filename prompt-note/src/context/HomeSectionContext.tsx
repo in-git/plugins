@@ -5,9 +5,9 @@ const SECTION_CHANNEL = 'promptnote:home-sections';
 const SECTION_VERSION_KEY = 'promptnote:home-sections:version';
 
 const DEFAULT_SECTIONS: HomeSection[] = [
-  { id: 'section-design', name: '设计分区', category: '海报/电商', sortOrder: 0 },
-  { id: 'section-dev', name: '开发分区', category: '编程开发', sortOrder: 1 },
-  { id: 'section-life', name: '生活娱乐', category: '娱乐/其它', sortOrder: 2 },
+  { id: 'section-design', name: '设计素材', category: '字体', categories: ['字体', '图标', '背景图'], sortOrder: 0 },
+  { id: 'section-dev', name: '电商海报', category: '海报/电商', categories: ['海报/电商', '照片转换'], sortOrder: 1 },
+  { id: 'section-life', name: '人物IP', category: '人物/IP', categories: ['人物/IP'], sortOrder: 2 },
 ];
 
 interface HomeSectionContextValue {
@@ -18,18 +18,35 @@ interface HomeSectionContextValue {
 
 const HomeSectionContext = createContext<HomeSectionContextValue | null>(null);
 
+/** 解析栏目标签数组：优先读 categories，缺失时回退到单个 category（兼容旧接口） */
+function parseSectionCategories(raw: unknown, legacy?: unknown): string[] {
+  const list = Array.isArray(raw) ? raw : typeof legacy === 'string' ? [legacy] : [];
+  return Array.from(
+    new Set(
+      list
+        .filter((item): item is string => typeof item === 'string')
+        .map((item) => item.trim())
+        .filter(Boolean)
+    )
+  );
+}
+
 function normalizeSections(input: unknown): HomeSection[] {
   if (!Array.isArray(input)) return DEFAULT_SECTIONS;
   const cleaned = input
     .filter((item): item is Record<string, unknown> => Boolean(item) && typeof item === 'object')
-    .map((item, index) => ({
-      id: typeof item.id === 'string' && item.id.trim() ? item.id.trim() : `section-${index}`,
-      name: typeof item.name === 'string' ? item.name.trim() : '',
-      category: typeof item.category === 'string' ? item.category.trim() : '',
-      sortOrder: typeof item.sortOrder === 'number' ? item.sortOrder : index,
-      createdAt: typeof item.createdAt === 'number' ? item.createdAt : undefined,
-    }))
-    .filter((item) => item.name && item.category);
+    .map((item, index) => {
+      const categories = parseSectionCategories(item.categories, item.category);
+      return {
+        id: typeof item.id === 'string' && item.id.trim() ? item.id.trim() : `section-${index}`,
+        name: typeof item.name === 'string' ? item.name.trim() : '',
+        category: categories[0] ?? '',
+        categories,
+        sortOrder: typeof item.sortOrder === 'number' ? item.sortOrder : index,
+        createdAt: typeof item.createdAt === 'number' ? item.createdAt : undefined,
+      };
+    })
+    .filter((item) => item.name);
   return cleaned.length ? cleaned : DEFAULT_SECTIONS;
 }
 

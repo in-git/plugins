@@ -11,7 +11,7 @@
 用户可以自己制作一张提示词便签卡片：选视觉风格、填金句与完整提示词，右侧实时预览发布后的效果，发布后卡片出现在首页瀑布流的最前面。
 
 - **路由**：`/create`
-- **入口**：顶部导航栏右侧蓝色「新建卡片」按钮（`Navbar`）；创作页面包屑「返回发现广场」可回到首页
+- **入口**：顶部导航栏右侧蓝色「新建卡片」按钮（`Navbar`）；创作页面面包屑「返回」可回到首页
 - **布局**：`max-w-[1200px]`，`lg:grid-cols-12` 两栏 —— 左侧表单占 7 列，右侧预览占 5 列并 `sticky top-24`
 - **页面标题**：「创作新提示词卡片」，副标题说明「自定义便签视觉风格与高亮关键词，右侧可实时预览首页瀑布流展示效果」
 
@@ -165,7 +165,7 @@ interface CreatePromptPayload {
 - 快捷按钮已移至白底信息区右下角，统一使用白底浅色样式，不再随封面深浅切换
 - 高亮色是互补色，需确认与正文色有足够区分度；必要时降低饱和度
 - 随机配色建议把主色/种子记入 `seedColor`，方便二次编辑时还原
-- 「返回发现广场」取消创建的行为保持不变，未提交内容不保存
+- 「返回」取消创建的行为保持不变，未提交内容不保存
 
 ---
 
@@ -211,7 +211,7 @@ interface CreatePromptPayload {
 
 - `CreatePromptPayload` 在原有字段基础上新增：`styleConfig?`（完整色值对象）、`variableDefaults?`（变量名→默认值）、`isVisible?`（后台新建默认显示与否）。
 - 调用 `addPrompt(payload, { remote: embedded })`：前台 `remote=false`，卡片生成 `local-` 前缀 id 后写入浏览器 localStorage（`promptnote:local_cards`），**不请求后端**；后台内嵌模式 `remote=true` 仍走 `POST /api/prompts`。前台发布后跳首页，后台回调刷新列表。
-- **数据可见范围**：`PromptContext` 暴露两个列表——`prompts`（本地卡片 + 后端卡片）供「我的提示词」使用，`discoverPrompts`（仅后端 `isVisible !== false` 的卡片）供「发现广场」使用。前台本地卡片不进入发现广场，只留在「我的提示词 > 我的创建」。本地卡片的收藏写 localStorage（`promptnote:local_favorites`），不调用后端收藏接口（后端会校验卡片必须存在于数据库）。
+- **数据可见范围**：`PromptContext` 暴露两个列表——`prompts`（本地卡片 + 后端卡片）供「我的提示词」使用，`discoverPrompts`（仅后端 `isVisible !== false` 的卡片）供前台首页与专题页展示。前台本地卡片不进入前台展示，只留在「我的提示词 > 我的创建」。本地卡片的收藏写 localStorage（`promptnote:local_favorites`），不调用后端收藏接口（后端会校验卡片必须存在于数据库）。
 - 服务端 `prompts` 表新增 `style_config TEXT`、`variable_defaults TEXT` 两列并自动迁移；`rowToCard` 解析为对象返回，旧卡片为 `undefined` 不影响展示。
 
 ### 9.5 自选主色与随机配色（第 8 节方案已落地）

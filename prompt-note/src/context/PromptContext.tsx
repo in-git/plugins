@@ -8,7 +8,7 @@ import { CreatePromptPayload, PromptCard } from '../types/prompt';
 interface PromptContextValue {
   /** 我的创建 + 我收藏的卡片 */
   prompts: PromptCard[];
-  /** 发现广场：管理员创建的卡片 */
+  /** 前台展示的卡片：管理员创建且公开可见 */
   discoverPrompts: PromptCard[];
   /** 当前用户创建的卡片 */
   myPrompts: PromptCard[];
@@ -18,7 +18,7 @@ interface PromptContextValue {
   toggleFavorite: (id: string) => void;
   /** 前台创建：写入后端并绑定到当前用户 */
   addPrompt: (payload: CreatePromptPayload) => Promise<PromptCard>;
-  /** 后台发布：写入后端并进入发现广场，必须携带管理员 token */
+  /** 后台发布：写入后端并在前台展示，必须携带管理员 token */
   publishPrompt: (payload: CreatePromptPayload, token: string) => Promise<PromptCard>;
   /** 删除当前用户创建的卡片 */
   deleteCustomPrompt: (id: string) => Promise<void>;
@@ -157,7 +157,7 @@ export function PromptProvider({ children }: { children: React.ReactNode }) {
       }
       const card = (await res.json()) as PromptCard;
       setDiscoverCards((prev) => [card, ...prev]);
-      toast.success('新提示词卡片已发布到发现广场');
+      toast.success('新提示词卡片已发布');
       return card;
     },
     []

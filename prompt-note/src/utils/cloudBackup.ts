@@ -72,14 +72,32 @@ export function parseCloudBackup(text: string): CloudCardsBackup {
   const homeSections: HomeSection[] | undefined = Array.isArray(value.homeSections)
     ? (value.homeSections as unknown[])
         .filter(isRecord)
-        .filter((s) => typeof s.name === 'string' && typeof s.category === 'string')
-        .map((s, i) => ({
-          id: typeof s.id === 'string' ? s.id : `section-${i}`,
-          name: s.name as string,
-          category: s.category as string,
-          sortOrder: typeof s.sortOrder === 'number' ? s.sortOrder : i,
-          createdAt: typeof s.createdAt === 'number' ? s.createdAt : Date.now(),
-        }))
+        .filter((s) => typeof s.name === 'string')
+        .map((s, i) => {
+          // 兼容旧备份：只有 category 字符串时按单元素标签数组处理
+          const rawTags = Array.isArray(s.categories)
+            ? s.categories
+            : typeof s.category === 'string' && s.category.trim()
+              ? [s.category]
+              : [];
+          const categories = Array.from(
+            new Set(
+              rawTags
+                .filter((tag): tag is string => typeof tag === 'string')
+                .map((tag) => tag.trim())
+                .filter(Boolean)
+            )
+          );
+          return {
+            id: typeof s.id === 'string' ? s.id : `section-${i}`,
+            name: s.name as string,
+            category: categories[0] ?? '',
+            categories,
+            sortOrder: typeof s.sortOrder === 'number' ? s.sortOrder : i,
+            createdAt: typeof s.createdAt === 'number' ? s.createdAt : Date.now(),
+          };
+        })
+        .filter((s) => s.name && s.categories.length)
     : undefined;
 
   return {
