@@ -42,7 +42,7 @@ export function SplashTransition({ loading }: { loading: boolean }) {
           transition={{ duration: reduceMotion ? 0 : SPLASH_FADE_DURATION }}
           className="pointer-events-none fixed inset-0 z-[200] overflow-hidden bg-[#08080A] text-white"
         >
-          <div className="relative mx-auto flex h-full w-full max-w-[1440px] items-center justify-center gap-[120px] px-8 sm:px-14 lg:px-24">
+          <div className="relative mx-auto flex h-full w-full max-w-[1440px] scale-[0.8] items-center justify-center gap-[120px] px-8 sm:px-14 lg:px-24">
             {/* 左侧主张（1.5×） */}
             <motion.div
               className="relative z-10 shrink-0 max-w-[630px]"

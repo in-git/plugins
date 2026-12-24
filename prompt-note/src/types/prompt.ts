@@ -57,6 +57,17 @@ export interface PromptCard {
   coverImage?: string;
   /** 封面明暗：light 用深字，dark 用浅字；旧卡片缺省时渲染端取样 */
   coverTone?: 'light' | 'dark';
+  /** 卡片级首页推荐开关：与 isVisible 独立，仅影响首页板块内优先展示 */
+  isRecommended: boolean;
+}
+
+/** 首页板块配置：绑定一个分类，展示该分类下的代表卡片 */
+export interface HomeSection {
+  id: string;
+  name: string;
+  category: PromptCategory;
+  sortOrder: number;
+  createdAt?: number;
 }
 
 export interface CreatePromptPayload {
@@ -75,4 +86,5 @@ export interface CreatePromptPayload {
   /** 图片明暗，自动决定标题文字颜色 */
   coverTone?: 'light' | 'dark';
   isVisible?: boolean;
+  isRecommended?: boolean;
 }

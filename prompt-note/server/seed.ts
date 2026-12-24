@@ -1,6 +1,6 @@
 import type { PromptCard } from '../src/types/prompt';
 
-export const INITIAL_PROMPTS: Omit<PromptCard, 'updatedAt' | 'isVisible'>[] = [
+export const INITIAL_PROMPTS: Omit<PromptCard, 'updatedAt' | 'isVisible' | 'isRecommended'>[] = [
   {
     id: 'prompt-1',
     title: '爆款小红书情绪共鸣文案改写器',

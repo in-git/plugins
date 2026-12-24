@@ -5,6 +5,7 @@ import { Toaster } from 'sonner';
 import { AuthModal } from './components/auth/AuthModal';
 import { StatsDashboard } from './components/admin/StatsDashboard';
 import { AuthProvider } from './context/AuthContext';
+import { HomeSectionProvider } from './context/HomeSectionContext';
 import { PromptProvider } from './context/PromptContext';
 import { AdminPage } from './pages/AdminPage';
 
@@ -205,7 +206,8 @@ export default function AdminApp() {
   return (
     <MotionConfig reducedMotion="user">
       <AuthProvider>
-        <PromptProvider>
+        <HomeSectionProvider>
+          <PromptProvider>
         <div className="min-h-screen bg-[#F5F5F7]">
           <header className="sticky top-0 z-40 w-full backdrop-blur-2xl bg-[#F5F5F7]/85 border-b border-black/[0.06]">
             <div className="page-container w-full h-16 flex items-center justify-between">
@@ -277,7 +279,8 @@ export default function AdminApp() {
           )}
           <AuthModal />
         </div>
-        </PromptProvider>
+          </PromptProvider>
+        </HomeSectionProvider>
       </AuthProvider>
 
       <Toaster

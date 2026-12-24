@@ -109,6 +109,7 @@ function normalizeBackupCard(value: unknown, index: number): PromptCard {
         ? value.coverImage
         : undefined,
     coverTone: value.coverTone === 'light' || value.coverTone === 'dark' ? value.coverTone : undefined,
+    isRecommended: value.isRecommended === true,
   };
 }
 
