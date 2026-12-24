@@ -32,6 +32,45 @@ function toBase64(buffer) {
   return btoa(binary);
 }
 
+const REFERER_RULE_ID = 1;
+let refererRuleKey = '';
+
+function getReferer(message, sender) {
+  const from = message.referer || sender?.tab?.url || sender?.url || '';
+  try {
+    const u = new URL(from);
+    if (/^https?:/i.test(u.protocol)) return u.origin + '/';
+  } catch (err) { /* 忽略 */ }
+  return '';
+}
+
+async function ensureRefererRule(referer, url) {
+  if (!referer || !chrome?.declarativeNetRequest?.updateDynamicRules) return;
+  let host = '';
+  try { host = new URL(url).hostname; } catch (err) { return; }
+  if (!host) return;
+  const key = `${referer}|${host}`;
+  if (refererRuleKey === key) return;
+  try {
+    await chrome.declarativeNetRequest.updateDynamicRules({
+      removeRuleIds: [REFERER_RULE_ID],
+      addRules: [{
+        id: REFERER_RULE_ID,
+        priority: 1,
+        action: {
+          type: 'modifyHeaders',
+          requestHeaders: [{ header: 'Referer', operation: 'set', value: referer }]
+        },
+        condition: {
+          requestDomains: [host],
+          resourceTypes: ['xmlhttprequest', 'image', 'media', 'other']
+        }
+      }]
+    });
+    refererRuleKey = key;
+  } catch (err) { /* 规则不可用时仍尝试直接请求 */ }
+}
+
 async function fetchImage(url) {
   const res = await fetch(url);
   if (!res.ok) throw new Error(`HTTP ${res.status}`);
@@ -70,14 +109,12 @@ async function probeImage(url) {
   return { ok: res.ok && /^image\//i.test(type), type, size, url: res.url || url };
 }
 
-async function handle(message) {
-  if (message.type === 'video:fetch') {
-    return { data: await fetchVideo(message.url) };
-  }
-  if (message.type === 'image:probe') {
-    return { data: await probeImage(message.url) };
-  }
-  if (message.type === 'image:fetch') {
+async function handle(message, sender) {
+  const referer = getReferer(message, sender);
+  if (message.type === 'video:fetch' || message.type === 'image:probe' || message.type === 'image:fetch') {
+    await ensureRefererRule(referer, message.url);
+    if (message.type === 'video:fetch') return { data: await fetchVideo(message.url) };
+    if (message.type === 'image:probe') return { data: await probeImage(message.url) };
     return { data: await fetchImage(message.url) };
   }
   if (message.type === 'local:tree') {
@@ -106,7 +143,7 @@ async function handle(message) {
 
 chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
   if (!message || !['video:fetch', 'image:probe', 'image:fetch', 'local:tree', 'local:createFolder', 'local:upload'].includes(message.type)) return false;
-  handle(message)
+  handle(message, sender)
     .then((result) => sendResponse(result))
     .catch((err) => sendResponse({ error: err?.message || String(err) }));
   return true;

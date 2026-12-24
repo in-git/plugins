@@ -68,6 +68,57 @@ export default function Panel({
   );
 }
 
+export function UploadStatus({ status }) {
+  if (!status) return null;
+  const busy = status.phase === 'preparing' || status.phase === 'uploading';
+  const ok = status.phase === 'success';
+  const color = busy ? '#007AFF' : ok ? '#10B981' : '#EF4444';
+  return (
+    <>
+      <style>{'@keyframes ii-status-spin{to{transform:rotate(360deg)}}@keyframes ii-status-bar{0%{transform:translateX(-100%)}100%{transform:translateX(350%)}}'}</style>
+      <div
+        data-image-ie-status={status.phase}
+        style={{
+          position: 'relative',
+          overflow: 'hidden',
+          pointerEvents: 'none',
+          display: 'flex',
+          alignItems: 'center',
+          gap: 8,
+          maxWidth: 'min(420px, 90vw)',
+          padding: '10px 16px',
+          borderRadius: 10,
+          border: busy ? '1px solid rgba(0,122,255,0.28)' : ok ? '1px solid rgba(16,185,129,0.35)' : '1px solid rgba(239,68,68,0.35)',
+          background: '#ffffff',
+          color: '#1d1d1f',
+          boxShadow: '0 10px 30px rgba(0,0,0,0.18)',
+          font: '13px/1.4 -apple-system, BlinkMacSystemFont, "PingFang SC", "Microsoft YaHei UI", sans-serif'
+        }}
+      >
+        {busy ? (
+          <span style={{
+            width: 14,
+            height: 14,
+            borderRadius: '50%',
+            border: '2px solid rgba(0,122,255,0.2)',
+            borderTopColor: '#007AFF',
+            animation: 'ii-status-spin 0.7s linear infinite',
+            flexShrink: 0
+          }} />
+        ) : (
+          <span style={{ width: 8, height: 8, borderRadius: '50%', background: color, flexShrink: 0 }} />
+        )}
+        <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{status.text}</span>
+        {busy && (
+          <div style={{ position: 'absolute', left: 0, right: 0, bottom: 0, height: 2, background: 'rgba(0,122,255,0.12)' }}>
+            <div style={{ height: '100%', width: '35%', background: '#007AFF', animation: 'ii-status-bar 1.1s ease-in-out infinite' }} />
+          </div>
+        )}
+      </div>
+    </>
+  );
+}
+
 // 彩色文件夹上传动画，SMIL 驱动，随 key 重挂载重播，无外部资源依赖
 function DropAnimation() {
   return (

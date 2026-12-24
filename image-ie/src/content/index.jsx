@@ -1,5 +1,5 @@
 import { createRoot } from 'react-dom/client';
-import Panel from '../panel/Panel';
+import Panel, { UploadStatus } from '../panel/Panel';
 import {
   collectDroppedImages, collectOriginalCandidates, extractImageUrls,
   findVideoUrl, isDraggableImage, isImageFile
@@ -59,6 +59,12 @@ function mount() {
 
   const reactRoot = createRoot(shadow);
 
+  const statusHost = document.createElement('div');
+  statusHost.setAttribute('data-image-ie-status-host', '');
+  statusHost.style.cssText = 'all:initial;position:fixed;right:20px;bottom:20px;z-index:2147483647;pointer-events:none;';
+  document.documentElement.appendChild(statusHost);
+  const statusRoot = createRoot(statusHost);
+
   let state = {
     open: false,
     over: false,
@@ -74,12 +80,35 @@ function mount() {
     selected: { local: 'root', browser: 'root' },
     expanded: { local: new Set(['root']), browser: new Set(['root']) }
   };
+  let statusTimer = null;
 
   function size() {
     return {
       w: Math.min(WIDTH, window.innerWidth - MARGIN * 2),
       h: Math.min(HEIGHT, window.innerHeight - MARGIN * 2)
     };
+  }
+
+  function showStatus(phase, mode = 'local') {
+    clearTimeout(statusTimer);
+    const verb = mode === 'local' ? '上传' : '保存';
+    const texts = {
+      preparing: mode === 'local' ? '获取文件中…' : '读取图片中…',
+      uploading: `${verb}中…`,
+      success: `${verb}成功`,
+      error: `${verb}失败`
+    };
+    if (phase) {
+      if (host.isConnected) document.documentElement.appendChild(host);
+      if (statusHost.isConnected) document.documentElement.appendChild(statusHost);
+    }
+    statusRoot.render(<UploadStatus status={phase ? { phase, text: texts[phase] } : null} />);
+    if (phase) {
+      statusTimer = setTimeout(
+        () => statusRoot.render(<UploadStatus status={null} />),
+        phase === 'success' || phase === 'error' ? 2500 : 60000
+      );
+    }
   }
 
   function render() {
@@ -223,6 +252,7 @@ function mount() {
     try {
       return await fetchRemoteImage(absolute);
     } catch (err) {
+      console.error('[image-ie] 图片获取失败', absolute, err);
       return null;
     }
   }
@@ -247,7 +277,10 @@ function mount() {
     let absolute;
     try { absolute = new URL(url, location.href).href; } catch (err) { return null; }
     if (!/^https?:/i.test(absolute)) return null;
-    return Promise.resolve(fetchRemoteVideo(absolute)).catch(() => null);
+    return Promise.resolve(fetchRemoteVideo(absolute)).catch((err) => {
+      console.error('[image-ie] 视频获取失败', absolute, err);
+      return null;
+    });
   }
 
   function uploadDroppedImages(dt, parentId, extraUrls = [], resolvedUrl = null, category = '', videoUrl = '') {
@@ -269,9 +302,18 @@ function mount() {
         const videoItem = await videoToUploadItem(videoUrl);
         if (videoItem) payload = [...payload, videoItem];
       }
-      if (!payload.length) return;
+      if (!payload.length) {
+        console.error('[image-ie] 上传失败：未获取到可上传的文件', { parentId, category, urls, videoUrl });
+        showStatus('error', 'local');
+        return;
+      }
+      showStatus('uploading', 'local');
       await uploadLocalFiles(parentId, payload, location.href, category);
-    }).catch(() => {});
+      showStatus('success', 'local');
+    }).catch((err) => {
+      console.error('[image-ie] 上传失败', err);
+      showStatus('error', 'local');
+    });
   }
 
   // [禁止修改] 放入图片后立即关闭拖拽面板；上传或保存继续在后台执行，不再保留或重开面板
@@ -294,6 +336,7 @@ function mount() {
     const dt = e.dataTransfer;
     const category = mode === 'local' && inDropZone ? 'uncategorized' : '';
     hide();
+    showStatus('preparing', mode);
     const readData = (type) => {
       try { return dt.getData(type); } catch (err) { return ''; }
     };
@@ -316,9 +359,18 @@ function mount() {
       }
       return Promise.resolve(collectDroppedImages(snapshot, resolvedUrl ? [resolvedUrl] : [], !!resolvedUrl))
         .then((added) => {
-          if (added.length) return addHistory(added);
+          if (!added.length) {
+            console.error('[image-ie] 保存失败：未获取到可保存的图片');
+            showStatus('error', 'browser');
+            return null;
+          }
+          showStatus('uploading', 'browser');
+          return addHistory(added).then(() => showStatus('success', 'browser'));
         });
-    }).catch(() => {});
+    }).catch((err) => {
+      console.error('[image-ie] 保存失败', err);
+      showStatus('error', 'browser');
+    });
   }
 
   document.addEventListener('dragstart', (e) => {

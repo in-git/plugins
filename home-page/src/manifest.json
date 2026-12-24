@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "文龙办公主页",
-  "version": "1.0.82",
+  "version": "1.0.83",
   "description": "简洁高效的 Edge 新标签页，支持桌面文件夹、收藏夹与壁纸管理。",
   "key": "MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEAvWOdSng4knTTb1/GcOrjNFeELaoHKkp2KQnCMcRqYW1sF17aS/aG8ZC3bskcCeuE2NEARZasX4IZqsErgqdanhCFJU+RJFhJuV0prQTAv+F87wYVEod1VW1DpLy4ZcgaQBJ6Y401bKNsXfaDBSzGupjdlc/mTBrGt169+hsKrn6DVCrQ1Lw1e1L9hg5TgMtAri/w2uzuFDZ5OKrN/sAdkOhWWiBZ1ZdaID8lLID1AaFMI/Z7gx5npAcLuEpqjt26ZrrL0gYN8Ur4UHbA+qgx/T/D1TXxFXn3wYsv9XDqtOUHAoLhNDgmGr9WFICe518gw2CDPjcpYeQi+1NyPIjgPQIDAQAB",
   "icons": {
