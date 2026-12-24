@@ -1,6 +1,6 @@
 import React from 'react';
 import { ExternalLink } from 'lucide-react';
-import brandIcon from '../../../../assets/home.svg';
+import brandIcon from '../../../../logo.webp';
 
 export const AboutTab: React.FC = () => (
   <div className="space-y-5">

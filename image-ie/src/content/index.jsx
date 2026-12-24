@@ -6,7 +6,7 @@ import {
   HISTORY_TREE_KEY, saveBrowserTarget, saveTarget
 } from '../lib/chrome';
 import { fetchLocalTree, fetchRemoteImage, probeImageUrl, uploadLocalFiles } from '../shared/localApi';
-import { buildFolderTree, findFolder, findFolderPath, getFolderAncestors } from '../panel/folderTree';
+import { buildFolderTree, findFolder, getFolderAncestors } from '../panel/folderTree';
 
 const WIDTH = 560;
 const HEIGHT = 300;
@@ -64,7 +64,6 @@ function mount() {
         tree={state.trees[mode]}
         selectedId={state.selected[mode]}
         expanded={state.expanded[mode]}
-        selectedPath={findFolderPath(state.trees[mode], state.selected[mode])}
         onExpandedChange={(next) => {
           state = { ...state, expanded: { ...state.expanded, [mode]: next } };
           render();
@@ -219,7 +218,7 @@ function mount() {
     return urls[valid[0].index];
   }
 
-  function uploadDroppedImages(dt, parentId, extraUrls = [], resolvedUrl = null) {
+  function uploadDroppedImages(dt, parentId, extraUrls = [], resolvedUrl = null, category = '') {
     let files = Array.from(dt.files || []).filter(isImageFile);
     if (!files.length) {
       const untyped = Array.from(dt.files || []).filter((f) => !f.type && !/\./.test(f.name || ''));
@@ -242,7 +241,7 @@ function mount() {
         payload = converted.filter(Boolean);
       }
       if (!payload.length) throw new Error('未获取到可上传的图片');
-      const created = await uploadLocalFiles(parentId, payload, location.href);
+      const created = await uploadLocalFiles(parentId, payload, location.href, category);
       console.log(LOG, 'local upload created', created?.length || 0);
     }).catch((err) => {
       console.log(LOG, 'local upload error', err);
@@ -276,7 +275,9 @@ function mount() {
     e.stopPropagation();
     const dt = e.dataTransfer;
     const mode = state.mode;
-    const parentId = state.selected[mode];
+    const inDropZone = isOverDropZone(e) || state.over;
+    const category = mode === 'local' && inDropZone ? 'uncategorized' : '';
+    const parentId = category ? '' : state.selected[mode];
     const extraUrls = state.dragImageUrl ? [state.dragImageUrl] : [];
     const candidates = state.dragImageCandidates || [];
     const readData = (type) => {
@@ -298,7 +299,7 @@ function mount() {
     Promise.resolve(resolveOriginalUrl(candidates)).then((resolvedUrl) => {
       console.log(LOG, 'resolved original', resolvedUrl);
       if (mode === 'local') {
-        uploadDroppedImages(snapshot, parentId, extraUrls, resolvedUrl);
+        uploadDroppedImages(snapshot, parentId, extraUrls, resolvedUrl, category);
         return null;
       }
       return Promise.resolve(collectDroppedImages(snapshot, resolvedUrl ? [resolvedUrl] : []))

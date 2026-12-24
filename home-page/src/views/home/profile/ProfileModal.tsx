@@ -6,11 +6,13 @@ import { showToast } from '../../../components/Toast';
 import { Button } from '../../../components/ui/button';
 import { Input } from '../../../components/ui/input';
 import { translateAuthError } from '../../../services/authApi';
+import type { HomeSyncController } from '../useHomePageController';
 import type { AuthSessionController } from './useAuthSession';
 
 interface ProfileModalProps {
   isOpen: boolean;
   auth: AuthSessionController;
+  sync: HomeSyncController;
   onClose: () => void;
 }
 
@@ -47,7 +49,7 @@ function GitHubIcon() {
   );
 }
 
-export const ProfileModal: React.FC<ProfileModalProps> = ({ isOpen, auth, onClose }) => {
+export const ProfileModal: React.FC<ProfileModalProps> = ({ isOpen, auth, sync, onClose }) => {
   const {
     user,
     loading,
@@ -152,6 +154,46 @@ export const ProfileModal: React.FC<ProfileModalProps> = ({ isOpen, auth, onClos
                 </div>
               </div>
             </div>
+
+            {sync.status === 'conflict' && (
+              <div className="flex items-center gap-2">
+                <Button
+                  type="button"
+                  variant="outline"
+                  className="flex-1"
+                  onClick={() => void sync.resolveConflict('remote')}
+                >
+                  使用云端
+                </Button>
+                <Button
+                  type="button"
+                  className="flex-1"
+                  onClick={() => void sync.resolveConflict('local')}
+                >
+                  使用本地
+                </Button>
+              </div>
+            )}
+
+            {sync.status === 'error' && (
+              <div className="flex items-center justify-between gap-2 text-xs text-red-600 dark:text-red-400">
+                <span>{sync.error || '同步失败'}</span>
+                <Button
+                  type="button"
+                  variant="outline"
+                  disabled={submitting}
+                  onClick={() => void sync.retry()}
+                >
+                  重试
+                </Button>
+              </div>
+            )}
+
+            {(sync.status === 'syncing' || sync.status === 'synced') && (
+              <div className="text-xs text-slate-500 dark:text-[var(--app-dark-muted)]">
+                {sync.status === 'syncing' ? '同步中...' : '已同步'}
+              </div>
+            )}
 
             <form onSubmit={handleProfileSubmit} className="space-y-3">
               <label className="block space-y-1.5">

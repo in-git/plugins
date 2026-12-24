@@ -34,6 +34,7 @@ export const ModalHost: React.FC<ModalHostProps> = ({ controller }) => {
     settingsState,
     siteModalState,
     auth,
+    sync,
     allFolderOptions,
     isLightSurface,
   } = controller;
@@ -91,6 +92,7 @@ export const ModalHost: React.FC<ModalHostProps> = ({ controller }) => {
           key="profile-modal"
           isOpen
           auth={auth}
+          sync={sync}
           onClose={actions.closeProfile}
         />
       )}

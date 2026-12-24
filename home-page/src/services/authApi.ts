@@ -20,7 +20,22 @@ const STRAPI_ORIGIN = (
 
 const apiUrl = (path: string) => new URL(path, STRAPI_ORIGIN).toString();
 
-async function apiRequest<T>(path: string, init: RequestInit = {}, token?: string): Promise<T> {
+export class ApiError extends Error {
+  status: number;
+  data: unknown;
+
+  constructor(message: string, status: number, data: unknown) {
+    super(message);
+    this.status = status;
+    this.data = data;
+  }
+}
+
+export async function apiRequest<T>(
+  path: string,
+  init: RequestInit = {},
+  token?: string
+): Promise<T> {
   const response = await fetch(apiUrl(path), {
     ...init,
     credentials: 'include',
@@ -34,13 +49,15 @@ async function apiRequest<T>(path: string, init: RequestInit = {}, token?: strin
 
   if (!response.ok) {
     let message = '请求失败';
+    let data: unknown = null;
     try {
-      const data = (await response.json()) as { error?: { message?: string } };
-      if (data?.error?.message) message = data.error.message;
+      data = await response.json();
+      const apiMessage = (data as { error?: { message?: string } })?.error?.message;
+      if (apiMessage) message = apiMessage;
     } catch {
       // keep fallback message
     }
-    throw new Error(message);
+    throw new ApiError(message, response.status, data);
   }
 
   return (await response.json()) as T;

@@ -5,7 +5,7 @@ import { FolderIcon, ImagePlaceholderIcon } from '../shared/icons';
 // [禁止修改] 拖拽面板固定为左右结构：左侧目录树、右侧拖放区，不得改为上下结构
 export default function Panel({
   open, over, hoverPanel, position, mode, tree, treeLoading, treeError,
-  selectedId, selectedPath, expanded, onExpandedChange,
+  selectedId, expanded, onExpandedChange,
   onSelectFolder, onRefreshTree
 }) {
   const [hoverSide, setHoverSide] = useState(null);
@@ -52,12 +52,10 @@ export default function Panel({
           over ? 'border-blue/60 bg-blue/[0.07] text-blue' : 'border-separator/[0.14] text-secondary/55'
         }`}>
           <ImagePlaceholderIcon className="h-[64px] w-[64px]" />
-          {selectedPath && (
-            <div className="mt-[10px] flex max-w-[90%] items-center gap-[5px] rounded-full bg-surface px-[10px] py-[4px] text-[11px] text-secondary shadow-sm">
-              <FolderIcon className="h-[12px] w-[12px] shrink-0" />
-              <span className="truncate">{selectedPath}</span>
-            </div>
-          )}
+          <div className="mt-[10px] flex max-w-[90%] items-center gap-[5px] rounded-full bg-surface px-[10px] py-[4px] text-[11px] text-secondary shadow-sm">
+            <FolderIcon className="h-[12px] w-[12px] shrink-0" />
+            <span className="truncate">未分类</span>
+          </div>
         </div>
         {over && (
           <div className="pointer-events-none absolute inset-0 rounded-[10px] border-2 border-dashed border-blue/60 bg-blue/[0.06]" />

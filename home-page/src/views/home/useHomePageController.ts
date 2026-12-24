@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { ContextMenuTarget } from './components/ContextMenu';
 import {
   BUILT_IN_WALLPAPERS,
@@ -41,9 +41,26 @@ import {
 } from '../../utils/desktopTree';
 import { createId, getDeterministicColor, normalizeUrl } from '../../utils/url';
 import { showToast } from '../../components/Toast';
+import {
+  fetchHomeConfig,
+  RemoteHomeConfig,
+  saveHomeConfig,
+} from '../../services/homeConfigApi';
 import { useAuthSession } from './profile/useAuthSession';
 
 export type SettingsTab = 'behavior' | 'about' | 'data';
+export type HomeSyncStatus = 'idle' | 'syncing' | 'synced' | 'error' | 'conflict';
+
+export interface HomeSyncController {
+  status: HomeSyncStatus;
+  error: string | null;
+  hasConflict: boolean;
+  retry: () => Promise<void>;
+  resolveConflict: (choice: 'remote' | 'local') => Promise<void>;
+}
+
+const CONFIG_SCHEMA_VERSION = 1;
+const SYNC_DEBOUNCE_MS = 1500;
 
 const STORAGE_KEYS = {
   items: 'wenlong_home_items_v2',
@@ -106,6 +123,9 @@ function loadDesktopItemsWithActions(): DesktopItem[] {
   return withRequiredSystemActions(normalizeItemIds(stored));
 }
 
+const serializeSnapshot = (items: DesktopItem[], currentSettings: AppSettings): string =>
+  JSON.stringify({ desktopItems: items, settings: currentSettings });
+
 export function useHomePageController() {
   const auth = useAuthSession();
   const [desktopItems, setDesktopItems] = useState<DesktopItem[]>(loadDesktopItemsWithActions);
@@ -142,6 +162,218 @@ export function useHomePageController() {
     folderId?: string | null;
   }>({ open: false });
   const [contextMenu, setContextMenu] = useState<ContextMenuTarget | null>(null);
+
+  const [syncStatus, setSyncStatus] = useState<HomeSyncStatus>('idle');
+  const [syncError, setSyncError] = useState<string | null>(null);
+  const [conflictRemote, setConflictRemote] = useState<RemoteHomeConfig | null>(null);
+
+  const latestRef = useRef({
+    desktopItems,
+    settings,
+    jwt: auth.jwt,
+    userId: auth.user?.id ?? null,
+    loading: auth.loading,
+  });
+  latestRef.current = {
+    desktopItems,
+    settings,
+    jwt: auth.jwt,
+    userId: auth.user?.id ?? null,
+    loading: auth.loading,
+  };
+  const conflictRef = useRef(false);
+  conflictRef.current = syncStatus === 'conflict';
+  const lastSyncedSnapshotRef = useRef<string | null>(null);
+  if (lastSyncedSnapshotRef.current === null) {
+    lastSyncedSnapshotRef.current = serializeSnapshot(desktopItems, settings);
+  }
+  const revisionRef = useRef(0);
+  const syncTimerRef = useRef<number | null>(null);
+  const syncInFlightRef = useRef(false);
+  const needsPullRef = useRef(false);
+  const scheduleUploadRef = useRef<() => void>(() => {});
+
+  const applyRemoteConfig = useCallback((remote: RemoteHomeConfig) => {
+    const items = withRequiredSystemActions(
+      filterRemovedActions(normalizeItemIds(remote.desktopItems ?? []))
+    );
+    const nextSettings: AppSettings = { ...DEFAULT_SETTINGS, ...(remote.settings ?? {}) };
+    lastSyncedSnapshotRef.current = serializeSnapshot(items, nextSettings);
+    revisionRef.current = remote.revision ?? 1;
+    needsPullRef.current = false;
+    setConflictRemote(null);
+    setSyncError(null);
+    setSyncStatus('synced');
+    setDesktopItems(items);
+    setSettings(nextSettings);
+  }, []);
+
+  const uploadLocalConfig = useCallback(
+    async (force = false, overrideRevision?: number) => {
+      const { jwt, userId, loading, desktopItems: items, settings: currentSettings } =
+        latestRef.current;
+      if (!jwt || userId === null || loading || syncInFlightRef.current) return;
+      const snapshot = serializeSnapshot(items, currentSettings);
+      if (!force && snapshot === lastSyncedSnapshotRef.current && revisionRef.current > 0) return;
+
+      if (syncTimerRef.current !== null) {
+        window.clearTimeout(syncTimerRef.current);
+        syncTimerRef.current = null;
+      }
+      syncInFlightRef.current = true;
+      setSyncStatus('syncing');
+      setSyncError(null);
+      try {
+        const result = await saveHomeConfig(jwt, {
+          desktopItems: items,
+          settings: currentSettings,
+          schemaVersion: CONFIG_SCHEMA_VERSION,
+          clientUpdatedAt: Date.now(),
+          revision: overrideRevision ?? revisionRef.current,
+        });
+        if (result.status === 'conflict') {
+          setConflictRemote(result.remote);
+          setSyncStatus('conflict');
+          needsPullRef.current = false;
+          return;
+        }
+        lastSyncedSnapshotRef.current = snapshot;
+        revisionRef.current = result.config.revision ?? 1;
+        needsPullRef.current = false;
+        setConflictRemote(null);
+        const latestSnapshot = serializeSnapshot(
+          latestRef.current.desktopItems,
+          latestRef.current.settings
+        );
+        if (latestSnapshot !== snapshot) {
+          setSyncStatus('idle');
+          scheduleUploadRef.current();
+        } else {
+          setSyncStatus('synced');
+        }
+      } catch (cause) {
+        setSyncStatus('error');
+        setSyncError(cause instanceof Error ? cause.message : '同步失败');
+      } finally {
+        syncInFlightRef.current = false;
+      }
+    },
+    []
+  );
+
+  const scheduleUpload = useCallback(() => {
+    if (syncTimerRef.current !== null) window.clearTimeout(syncTimerRef.current);
+    syncTimerRef.current = window.setTimeout(() => {
+      syncTimerRef.current = null;
+      void uploadLocalConfig();
+    }, SYNC_DEBOUNCE_MS);
+  }, [uploadLocalConfig]);
+  scheduleUploadRef.current = scheduleUpload;
+
+  const pullRemoteConfig = useCallback(async () => {
+    const { jwt, userId, loading, desktopItems: items, settings: currentSettings } =
+      latestRef.current;
+    if (!jwt || userId === null || loading || syncInFlightRef.current) return;
+    syncInFlightRef.current = true;
+    setSyncStatus('syncing');
+    setSyncError(null);
+    needsPullRef.current = false;
+    try {
+      const remote = await fetchHomeConfig(jwt);
+      if (latestRef.current.jwt !== jwt || latestRef.current.userId !== userId) return;
+      if (!remote.found) {
+        lastSyncedSnapshotRef.current = null;
+        revisionRef.current = 0;
+        syncInFlightRef.current = false;
+        await uploadLocalConfig(true);
+        return;
+      }
+      const remoteItems = withRequiredSystemActions(
+        filterRemovedActions(normalizeItemIds(remote.desktopItems ?? []))
+      );
+      const remoteSettings: AppSettings = { ...DEFAULT_SETTINGS, ...(remote.settings ?? {}) };
+      const remoteSnapshot = serializeSnapshot(remoteItems, remoteSettings);
+      const localSnapshot = serializeSnapshot(items, currentSettings);
+      if (
+        lastSyncedSnapshotRef.current !== localSnapshot &&
+        localSnapshot !== remoteSnapshot
+      ) {
+        setConflictRemote(remote);
+        setSyncStatus('conflict');
+        return;
+      }
+      applyRemoteConfig(remote);
+    } catch (cause) {
+      needsPullRef.current = true;
+      setSyncStatus('error');
+      setSyncError(cause instanceof Error ? cause.message : '同步失败');
+    } finally {
+      syncInFlightRef.current = false;
+    }
+  }, [applyRemoteConfig, uploadLocalConfig]);
+
+  useEffect(() => {
+    if (auth.loading) return;
+    if (!auth.user || !auth.jwt) {
+      if (syncTimerRef.current !== null) {
+        window.clearTimeout(syncTimerRef.current);
+        syncTimerRef.current = null;
+      }
+      revisionRef.current = 0;
+      lastSyncedSnapshotRef.current = serializeSnapshot(
+        latestRef.current.desktopItems,
+        latestRef.current.settings
+      );
+      setConflictRemote(null);
+      setSyncError(null);
+      setSyncStatus('idle');
+      return;
+    }
+    void pullRemoteConfig();
+  }, [auth.user?.id, auth.jwt, auth.loading, pullRemoteConfig]);
+
+  useEffect(() => {
+    const snapshot = serializeSnapshot(desktopItems, settings);
+    const { userId, loading } = latestRef.current;
+    if (userId === null || loading || conflictRef.current) return;
+    if (snapshot === lastSyncedSnapshotRef.current) return;
+    scheduleUpload();
+  }, [desktopItems, settings, scheduleUpload]);
+
+  useEffect(() => {
+    const handleVisibilityChange = () => {
+      if (document.visibilityState !== 'hidden') return;
+      if (syncTimerRef.current !== null) {
+        window.clearTimeout(syncTimerRef.current);
+        syncTimerRef.current = null;
+      }
+      void uploadLocalConfig();
+    };
+    document.addEventListener('visibilitychange', handleVisibilityChange);
+    return () => document.removeEventListener('visibilitychange', handleVisibilityChange);
+  }, [uploadLocalConfig]);
+
+  const retrySync = useCallback(async () => {
+    if (needsPullRef.current) await pullRemoteConfig();
+    else await uploadLocalConfig(true);
+  }, [pullRemoteConfig, uploadLocalConfig]);
+
+  const resolveSyncConflict = useCallback(
+    async (choice: 'remote' | 'local') => {
+      if (!conflictRemote) return;
+      if (choice === 'remote') applyRemoteConfig(conflictRemote);
+      else await uploadLocalConfig(true, conflictRemote.revision);
+    },
+    [conflictRemote, applyRemoteConfig, uploadLocalConfig]
+  );
+
+  const sync: HomeSyncController = {
+    status: syncStatus,
+    error: syncError,
+    hasConflict: conflictRemote !== null,
+    retry: retrySync,
+    resolveConflict: resolveSyncConflict,
+  };
 
   useEffect(() => {
     try {
@@ -761,6 +993,7 @@ export function useHomePageController() {
     settingsState,
     siteModalState,
     auth,
+    sync,
     actions: {
       closeContextMenu,
       showDesktopContextMenu,

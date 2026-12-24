@@ -51,6 +51,7 @@ function saveStoredJwt(jwt: string | null) {
 
 export interface AuthSessionController {
   user: AuthUser | null;
+  jwt: string | null;
   loading: boolean;
   submitting: boolean;
   providers: OAuthProviders;
@@ -244,6 +245,7 @@ export function useAuthSession(): AuthSessionController {
 
   return {
     user,
+    jwt,
     loading,
     submitting,
     providers,

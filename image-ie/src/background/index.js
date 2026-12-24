@@ -75,7 +75,8 @@ async function handle(message) {
   }
   if (message.type === 'local:upload') {
     const fd = new FormData();
-    fd.append('parentId', message.parentId || 'root');
+    if (message.category) fd.append('category', message.category);
+    if (message.parentId && message.category !== 'uncategorized') fd.append('parentId', message.parentId);
     if (message.sourceUrl) fd.append('sourceUrl', message.sourceUrl);
     for (const item of message.files || []) {
       const blob = new Blob([fromBase64(item.base64)], { type: item.type || 'application/octet-stream' });

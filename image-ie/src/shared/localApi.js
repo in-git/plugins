@@ -46,7 +46,7 @@ export async function fetchRemoteImage(url) {
   return res.data;
 }
 
-export async function uploadLocalFiles(parentId, files, sourceUrl) {
+export async function uploadLocalFiles(parentId, files, sourceUrl, category) {
   const payload = await Promise.all(files.map(async (file) => ({
     name: file.name || 'image.png',
     type: file.type || 'application/octet-stream',
@@ -54,7 +54,7 @@ export async function uploadLocalFiles(parentId, files, sourceUrl) {
       ? file.base64
       : toBase64(await file.arrayBuffer())
   })));
-  const res = await call({ type: 'local:upload', parentId, sourceUrl, files: payload });
+  const res = await call({ type: 'local:upload', parentId, sourceUrl, category, files: payload });
   if (res.error) throw new Error(res.error);
   return res.data;
 }
