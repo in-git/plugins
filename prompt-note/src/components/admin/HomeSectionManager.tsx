@@ -12,6 +12,9 @@ interface HomeSectionManagerProps {
   onChanged?: () => void;
 }
 
+/** 「未分类」卡片可绑定到任意栏目 */
+const UNCATEGORIZED_LABEL = '未分类';
+
 /** 首页栏目配置：每个栏目可绑定多个标签，一个标签只能归属一个栏目 */
 export function HomeSectionManager({
   token,
@@ -28,7 +31,8 @@ export function HomeSectionManager({
   }, [sections]);
 
   const selectableCategories = useMemo(
-    () => categories.filter((c) => c && c !== '未分类'),
+    // 「未分类」不是后台分类表里的分类，但它可以绑定到栏目，用来收纳无归属卡片
+    () => [...categories.filter((c) => Boolean(c) && c !== UNCATEGORIZED_LABEL), UNCATEGORIZED_LABEL],
     [categories]
   );
 

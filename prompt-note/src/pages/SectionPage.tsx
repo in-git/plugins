@@ -5,14 +5,12 @@ import { Link, useParams, useSearchParams } from 'react-router-dom';
 import { CategoryFilterBar } from '../components/filters/CategoryFilterBar';
 import { getDefaultColumnCount, MasonryGrid } from '../components/masonry/MasonryGrid';
 import { PromptDetailModal } from '../components/modal/PromptDetailModal';
-import { useCategories } from '../context/CategoryContext';
 import { useHomeSections } from '../context/HomeSectionContext';
 import { usePromptStore } from '../context/PromptContext';
 import { useCopyToClipboard } from '../hooks/useCopyToClipboard';
 import { useIncrementalPagination } from '../hooks/useIncrementalPagination';
 import { PromptCard } from '../types/prompt';
 import { countCategories, matchesSection, sectionTags } from '../utils/categories';
-import { buildTopicSections } from '../utils/sections';
 
 /**
  * 专题页：从首页的专题进入，顶部是专题名，下面是该专题下的分类，
@@ -21,7 +19,6 @@ import { buildTopicSections } from '../utils/sections';
 export function SectionPage() {
   const { sectionId } = useParams<{ sectionId: string }>();
   const { sections } = useHomeSections();
-  const { categories } = useCategories();
   const { discoverPrompts, isFavorite, toggleFavorite, deleteCustomPrompt } = usePromptStore();
   const { copiedId, copyText } = useCopyToClipboard();
   const [searchParams, setSearchParams] = useSearchParams();
@@ -29,14 +26,9 @@ export function SectionPage() {
   const [activePrompt, setActivePrompt] = useState<PromptCard | null>(null);
   const [columnCount, setColumnCount] = useState<number>(getDefaultColumnCount);
 
-  const allSections = useMemo(
-    () => buildTopicSections(sections, categories, discoverPrompts),
-    [sections, categories, discoverPrompts]
-  );
-
   const activeSection = useMemo(
-    () => allSections.find((section) => section.id === sectionId) ?? null,
-    [allSections, sectionId]
+    () => sections.find((section) => section.id === sectionId) ?? null,
+    [sections, sectionId]
   );
 
   // 专题下的分类（即该专题绑定的标签）

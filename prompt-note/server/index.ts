@@ -1920,7 +1920,8 @@ app.put('/api/home-sections', requireAdmin, (req, res) => {
       return;
     }
     for (const tag of tags) {
-      if (tag.length > 20 || tag === UNCATEGORIZED) {
+      // 「未分类」允许绑定到栏目，便于把无归属卡片收进指定专题
+      if (tag.length > 20) {
         res.status(400).json({ error: `第 ${i + 1} 个栏目绑定的标签无效：${tag}` });
         return;
       }

@@ -1,26 +1,17 @@
-import React, { useMemo, useState } from 'react';
+import React, { useState } from 'react';
 import { motion } from 'motion/react';
 import { HomeSectionBlock } from '../components/sections/HomeSectionBlock';
 import { PromptDetailModal } from '../components/modal/PromptDetailModal';
-import { useCategories } from '../context/CategoryContext';
 import { useHomeSections } from '../context/HomeSectionContext';
 import { usePromptStore } from '../context/PromptContext';
 import { useCopyToClipboard } from '../hooks/useCopyToClipboard';
 import { PromptCard } from '../types/prompt';
-import { buildTopicSections } from '../utils/sections';
 
 export function HomePage() {
   const { sections } = useHomeSections();
-  const { categories } = useCategories();
   const { discoverPrompts, isFavorite, toggleFavorite, deleteCustomPrompt } = usePromptStore();
   const { copiedId, copyText } = useCopyToClipboard();
   const [activePrompt, setActivePrompt] = useState<PromptCard | null>(null);
-
-  // 后台配置的专题 + 「其它」虚拟专题（收纳未归属任何专题的卡片）
-  const allSections = useMemo(
-    () => buildTopicSections(sections, categories, discoverPrompts),
-    [sections, categories, discoverPrompts]
-  );
 
   const handleQuickCopy = (prompt: PromptCard, e: React.MouseEvent) => {
     e.stopPropagation();
@@ -45,7 +36,7 @@ export function HomePage() {
         </h1>
       </div>
 
-      {allSections.map((section) => (
+      {sections.map((section) => (
         <HomeSectionBlock
           key={section.id}
           section={section}
