@@ -1,7 +1,7 @@
 import type { AppSettings, BackgroundType, WallpaperOption } from '../types';
 
 export type AppFontFamily = 'default' | 'geometric' | 'serif' | 'mono';
-export type SurfaceMode = 'light' | 'dark' | 'gray';
+export type SurfaceMode = 'light' | 'dark';
 
 export interface ThemePreset {
   id: string;

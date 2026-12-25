@@ -45,7 +45,7 @@ export const DEFAULT_SETTINGS: AppSettings = {
   searchSurface: 'rgba(15, 23, 42, 0.55)',
   screenBarSurface: 'rgba(2, 6, 23, 0.40)',
   surfaceMode: 'dark',
-  surfaceTextColor: '#f8fafc',
+  surfaceTextColor: '#ffffff',
   backgroundType: 'image',
   wallpaperUrl: '',
   videoCoverUrl: '',

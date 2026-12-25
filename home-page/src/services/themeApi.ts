@@ -83,15 +83,8 @@ const normalizeBackgroundType = (value: unknown): BackgroundType =>
 const normalizeFontFamily = (value: unknown): AppFontFamily =>
   value === 'geometric' || value === 'serif' || value === 'mono' ? value : 'default';
 
-const isLightSurface = (value: string): boolean => {
-  const match = value.match(/rgba?\(\s*(\d+)\s*,\s*(\d+)\s*,\s*(\d+)/);
-  if (!match) return false;
-  const [r, g, b] = [Number(match[1]), Number(match[2]), Number(match[3])];
-  return r * 0.299 + g * 0.587 + b * 0.114 > 160;
-};
-
-const normalizeSurfaceMode = (mode: string | null | undefined, searchSurface: string): SurfaceMode =>
-  mode === 'light' || mode === 'dark' || mode === 'gray' ? mode : isLightSurface(searchSurface) ? 'light' : 'dark';
+const normalizeSurfaceMode = (mode: string | null | undefined): SurfaceMode =>
+  mode === 'light' ? 'light' : 'dark';
 
 export function normalizeThemePreset(raw: unknown): ThemePreset | null {
   if (!raw || typeof raw !== 'object') return null;
@@ -104,7 +97,8 @@ export function normalizeThemePreset(raw: unknown): ThemePreset | null {
   const name = cleanText(item.name);
   if (!id || !name) return null;
   const searchSurface = cleanText(item.searchSurface) || 'rgba(15, 23, 42, 0.55)';
-  const surfaceMode = normalizeSurfaceMode(item.surfaceMode, searchSurface);
+  const surfaceMode = normalizeSurfaceMode(item.surfaceMode);
+  const surfaceTextColor = surfaceMode === 'light' ? '#000000' : '#ffffff';
 
   return {
     id,
@@ -124,7 +118,7 @@ export function normalizeThemePreset(raw: unknown): ThemePreset | null {
     searchSurface,
     screenBarSurface: cleanText(item.screenBarSurface) || 'rgba(2, 6, 23, 0.40)',
     surfaceMode,
-    surfaceTextColor: cleanText(item.surfaceTextColor),
+    surfaceTextColor,
     orderNum: Number(item.orderNum) || 0,
   };
 }

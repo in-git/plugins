@@ -77,13 +77,6 @@ export interface HomeSyncController {
 const CONFIG_SCHEMA_VERSION = 1;
 const SYNC_DEBOUNCE_MS = 1500;
 
-const isDarkTextColor = (value: string): boolean => {
-  const match = value.trim().match(/^#([0-9a-f]{6})$/i);
-  if (!match) return false;
-  const [r, g, b] = [0, 2, 4].map((i) => parseInt(match[1].slice(i, i + 2), 16));
-  return r * 0.299 + g * 0.587 + b * 0.114 < 160;
-};
-
 const STORAGE_KEYS = {
   items: 'wenlong_home_items_v2',
   screens: 'wenlong_home_screens_v1',
@@ -798,12 +791,12 @@ export function useHomePageController() {
     };
   }, [themePresets, settings.wallpaperId, settings.wallpaperUrl, settings.backgroundType]);
 
-  const isLightSurface =
-    settings.surfaceMode === 'light' || isDarkTextColor(settings.surfaceTextColor);
+  const isLightSurface = settings.surfaceMode === 'light';
+  const surfaceTextColor = isLightSurface ? '#000000' : '#ffffff';
 
   useEffect(() => {
-    document.documentElement.classList.add('dark');
-  }, []);
+    document.documentElement.classList.toggle('dark', !isLightSurface);
+  }, [isLightSurface]);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -844,13 +837,13 @@ export function useHomePageController() {
     root.style.setProperty('--app-secondary', settings.secondaryColor);
     root.style.setProperty('--app-search-surface', settings.searchSurface);
     root.style.setProperty('--app-screen-bar-surface', settings.screenBarSurface);
-    root.style.setProperty('--app-surface-text', settings.surfaceTextColor);
+    root.style.setProperty('--app-surface-text', surfaceTextColor);
   }, [
     settings.accentColor,
     settings.secondaryColor,
     settings.searchSurface,
     settings.screenBarSurface,
-    settings.surfaceTextColor,
+    surfaceTextColor,
   ]);
 
   useEffect(() => {

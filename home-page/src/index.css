@@ -25,7 +25,7 @@
     --app-secondary: #38bdf8;
     --app-search-surface: rgba(15, 23, 42, 0.55);
     --app-screen-bar-surface: rgba(2, 6, 23, 0.40);
-    --app-surface-text: #f8fafc;
+    --app-surface-text: #ffffff;
     font-family: var(--app-font);
     -webkit-font-smoothing: antialiased;
     -moz-osx-font-smoothing: grayscale;
@@ -33,12 +33,12 @@
 
   .dark {
     color-scheme: dark;
-    --app-dark-surface-strong: rgba(15, 23, 42, 0.95);
+    --app-dark-surface-strong: rgba(0, 0, 0, 0.95);
     --app-dark-surface-soft: rgba(255, 255, 255, 0.1);
     --app-dark-border: rgba(255, 255, 255, 0.15);
     --app-dark-border-strong: rgba(255, 255, 255, 0.35);
-    --app-dark-text: #f1f5f9;
-    --app-dark-muted: #94a3b8;
+    --app-dark-text: #ffffff;
+    --app-dark-muted: rgba(255, 255, 255, 0.65);
   }
 
   html,

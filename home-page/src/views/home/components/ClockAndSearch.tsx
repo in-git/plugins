@@ -318,16 +318,21 @@ export const ClockAndSearch: React.FC<ClockAndSearchProps> = ({
                   inputRef.current?.focus();
                 }}
                 style={{
-                  backgroundColor: 'var(--app-search-surface)',
-                  color: searchTextColor,
-                  borderColor: searchLight ? 'rgba(255, 255, 255, 0.6)' : 'rgba(255, 255, 255, 0.25)',
+                  backgroundColor: `color-mix(in srgb, ${searchSurface} 45%, transparent)`,
+                  color: searchLight ? '#000000' : '#ffffff',
+                  borderColor: searchLight ? 'rgba(0, 0, 0, 0.15)' : 'rgba(255, 255, 255, 0.25)',
                 }}
               >
                 {(Object.keys(SEARCH_ENGINES) as SearchEngineId[]).map((engineId) => (
                   <SelectItem
                     key={engineId}
                     value={engineId}
-                    style={{ color: searchTextColor }}
+                    style={{ color: searchLight ? '#000000' : '#ffffff' }}
+                    className={
+                      searchLight
+                        ? 'focus:bg-black/10 focus:text-black dark:focus:bg-black/10 dark:focus:text-black'
+                        : 'focus:bg-white/15 focus:text-white dark:focus:bg-white/15 dark:focus:text-white'
+                    }
                   >
                     {SEARCH_ENGINES[engineId].name}
                   </SelectItem>
