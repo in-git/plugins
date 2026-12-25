@@ -4,6 +4,7 @@ import { FavoritesModal } from './components/FavoritesModal';
 import { FolderCreateModal } from './components/FolderCreateModal';
 import { FolderModal } from './components/FolderModal';
 import { ProfileModal } from './profile/ProfileModal';
+import { ScreenModal } from './components/ScreenModal';
 import { SettingsModal } from './components/SettingsModal';
 import { SiteEditModal } from './components/SiteEditModal';
 import { ToolboxModal } from './components/ToolboxModal';
@@ -33,6 +34,8 @@ export const ModalHost: React.FC<ModalHostProps> = ({ controller }) => {
     folderCreateOpen,
     settingsState,
     siteModalState,
+    screenModalState,
+    screens,
     auth,
     sync,
     allFolderOptions,
@@ -136,6 +139,21 @@ export const ModalHost: React.FC<ModalHostProps> = ({ controller }) => {
           onClose={actions.closeSiteEditor}
         />
       )}
+
+      <ScreenModal
+        key={`screen-modal-${screenModalState.screenId ?? 'new'}`}
+        isOpen={screenModalState.open}
+        isLightSurface={isLightSurface}
+        canDelete={screens.length > 1}
+        screen={
+          screenModalState.screenId
+            ? screens.find((screen) => screen.id === screenModalState.screenId) ?? null
+            : null
+        }
+        onSave={actions.saveScreen}
+        onDelete={actions.deleteScreen}
+        onClose={actions.closeScreenModal}
+      />
     </AnimatePresence>
   );
 };

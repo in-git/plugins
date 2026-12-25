@@ -27,6 +27,15 @@ export interface SystemActionItem {
 
 export type DesktopItem = WebSiteItem | FolderItem | SystemActionItem;
 
+export interface VirtualScreen {
+  id: string;
+  title: string;
+  icon: string;
+  tint?: string;
+  items: DesktopItem[];
+  createdAt: number;
+}
+
 export interface BookmarkEntry {
   id: string;
   title: string;

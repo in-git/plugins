@@ -1,9 +1,11 @@
-import type { AppSettings, DesktopItem } from '../types';
+import type { AppSettings, DesktopItem, VirtualScreen } from '../types';
 import { ApiError, apiRequest } from './authApi';
 
 export interface RemoteHomeConfig {
   found: boolean;
   desktopItems?: DesktopItem[];
+  screens?: VirtualScreen[];
+  activeScreenId?: string;
   settings?: Partial<AppSettings>;
   schemaVersion?: number;
   clientUpdatedAt?: number;
@@ -13,6 +15,8 @@ export interface RemoteHomeConfig {
 
 export interface HomeConfigPayload {
   desktopItems: DesktopItem[];
+  screens?: VirtualScreen[];
+  activeScreenId?: string;
   settings: AppSettings;
   schemaVersion: number;
   clientUpdatedAt: number;

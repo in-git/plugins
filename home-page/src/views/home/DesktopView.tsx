@@ -2,6 +2,7 @@ import React from 'react';
 import { ClockAndSearch } from './components/ClockAndSearch';
 import { ContextMenu } from './components/ContextMenu';
 import { DesktopGrid } from './components/DesktopGrid';
+import { ScreenBar } from './components/ScreenBar';
 import { HomePageController } from './useHomePageController';
 import { ModalHost } from './ModalHost';
 
@@ -51,13 +52,15 @@ export const DesktopView: React.FC<DesktopViewProps> = ({ controller }) => {
         )}
 
         <div
-          className="absolute inset-0 transition-colors duration-200 pointer-events-none"
-          style={{ backgroundColor: `rgba(2, 6, 23, ${settings.wallpaperDim / 100})` }}
+          className="absolute inset-0 pointer-events-none"
+          style={{
+            background: `linear-gradient(to bottom, rgba(2, 6, 23, 0.28) 0%, rgba(2, 6, 23, 0) 45%), rgba(2, 6, 23, ${Math.max(settings.wallpaperDim, 55) / 100})`,
+          }}
         />
       </div>
 
       <main className="relative flex-1 flex flex-col items-center justify-start pt-[4vh] min-h-0 px-6 pb-10 overflow-y-auto desk-scroll">
-        <div className="w-full max-w-5xl flex flex-col items-center gap-8">
+        <div className="w-full max-w-5xl flex flex-col items-center gap-6">
           <ClockAndSearch
             showClock={settings.showClock}
             showSearchBar={settings.showSearchBar}
@@ -71,6 +74,15 @@ export const DesktopView: React.FC<DesktopViewProps> = ({ controller }) => {
             }
             onOpenFolder={actions.openFolder}
             onAddBookmarkToDesktop={actions.handleAddBookmarkToDesktop}
+          />
+
+          <ScreenBar
+            screens={controller.screens}
+            activeScreenId={controller.activeScreenId}
+            isLightSurface={isLightSurface}
+            onSelectScreen={actions.selectScreen}
+            onCreateScreen={() => actions.openScreenModal(null)}
+            onEditScreen={actions.openScreenModal}
           />
 
           <DesktopGrid

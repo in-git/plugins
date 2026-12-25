@@ -27,6 +27,7 @@ import {
   DesktopItem,
   FolderItem,
   SystemActionKind,
+  VirtualScreen,
   WebSiteItem,
 } from '../../types';
 import {
@@ -48,6 +49,11 @@ import {
   saveHomeConfig,
 } from '../../services/homeConfigApi';
 import { useAuthSession } from './profile/useAuthSession';
+import {
+  DEFAULT_SCREEN_ICON,
+  DEFAULT_SCREEN_TINT,
+  normalizeScreenIcon,
+} from './components/screenPresets';
 
 export type SettingsTab = 'behavior' | 'about' | 'data';
 export type HomeSyncStatus = 'idle' | 'syncing' | 'synced' | 'error' | 'conflict';
@@ -67,8 +73,16 @@ const SYNC_DEBOUNCE_MS = 1500;
 
 const STORAGE_KEYS = {
   items: 'wenlong_home_items_v2',
+  screens: 'wenlong_home_screens_v1',
   settings: 'wenlong_home_settings_v1',
+  syncedSnapshot: 'wenlong_home_synced_snapshot_v1',
+  conflict: 'wenlong_home_conflict_v1',
 };
+
+const DEFAULT_SCREEN_ID = 'screen-default';
+const DEFAULT_SCREEN_TITLE = '桌面 1';
+const DEFAULT_SCREEN_CREATED_AT = 0;
+const MAX_SCREEN_ICON_LENGTH = 64 * 1024;
 
 const LEGACY_STORAGE_KEYS = ['wenlong_home_items_v1', 'wenlong_home_bookmarks_v1'];
 
@@ -109,6 +123,28 @@ function loadStored<T>(key: string, fallback: T): T {
   }
 }
 
+function saveStored(key: string, value: unknown): boolean {
+  try {
+    window.localStorage.setItem(key, JSON.stringify(value));
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+function clearStored(key: string) {
+  try {
+    window.localStorage.removeItem(key);
+  } catch {
+    // Ignore storage errors
+  }
+}
+
+function sanitizeScreenIcon(icon: string): string {
+  const normalized = normalizeScreenIcon(icon);
+  return normalized.length <= MAX_SCREEN_ICON_LENGTH ? normalized : DEFAULT_SCREEN_ICON;
+}
+
 function withRequiredSystemActions(items: DesktopItem[]): DesktopItem[] {
   const existingActions = new Set(
     items
@@ -126,12 +162,125 @@ function loadDesktopItemsWithActions(): DesktopItem[] {
   return withRequiredSystemActions(normalizeItemIds(stored));
 }
 
-const serializeSnapshot = (items: DesktopItem[], currentSettings: AppSettings): string =>
-  JSON.stringify({ desktopItems: items, settings: currentSettings });
+function normalizeScreenItems(items: DesktopItem[]): DesktopItem[] {
+  return withRequiredSystemActions(filterRemovedActions(normalizeItemIds(items)));
+}
+
+function normalizeScreens(raw: unknown): VirtualScreen[] {
+  if (!Array.isArray(raw) || raw.length === 0) return [];
+  const used = new Set<string>();
+  return raw.map((entry, index) => {
+    const candidate = entry as Partial<VirtualScreen> | null;
+    const sourceId = typeof candidate?.id === 'string' ? candidate.id.trim() : '';
+    const id = sourceId && !used.has(sourceId) ? sourceId : createId('screen');
+    used.add(id);
+    const title =
+      typeof candidate?.title === 'string' && candidate.title.trim()
+        ? candidate.title.trim().slice(0, 24)
+        : `桌面 ${index + 1}`;
+    const icon = sanitizeScreenIcon(
+      typeof candidate?.icon === 'string' ? candidate.icon : DEFAULT_SCREEN_ICON
+    );
+    const tint =
+      typeof candidate?.tint === 'string' && candidate.tint ? candidate.tint : DEFAULT_SCREEN_TINT;
+    const items = normalizeScreenItems(
+      Array.isArray(candidate?.items) ? (candidate.items as DesktopItem[]) : []
+    );
+    const createdAt =
+      typeof candidate?.createdAt === 'number' && Number.isFinite(candidate.createdAt)
+        ? candidate.createdAt
+        : DEFAULT_SCREEN_CREATED_AT;
+    return { id, title, icon, tint, items, createdAt };
+  });
+}
+
+function createDefaultScreen(items: DesktopItem[]): VirtualScreen {
+  return {
+    id: DEFAULT_SCREEN_ID,
+    title: DEFAULT_SCREEN_TITLE,
+    icon: DEFAULT_SCREEN_ICON,
+    tint: DEFAULT_SCREEN_TINT,
+    items: normalizeScreenItems(items),
+    createdAt: DEFAULT_SCREEN_CREATED_AT,
+  };
+}
+
+function loadLocalScreens(): { screens: VirtualScreen[]; activeScreenId: string } {
+  const stored = loadStored<{ screens?: VirtualScreen[]; activeScreenId?: string } | null>(
+    STORAGE_KEYS.screens,
+    null
+  );
+  const normalized = normalizeScreens(stored?.screens);
+  const screens =
+    normalized.length > 0 ? normalized : [createDefaultScreen(loadDesktopItemsWithActions())];
+  const activeScreenId = screens.some((screen) => screen.id === stored?.activeScreenId)
+    ? (stored?.activeScreenId as string)
+    : screens[0].id;
+  return { screens, activeScreenId };
+}
+
+function resolveRemoteScreens(
+  remote: RemoteHomeConfig,
+  fallbackScreens: VirtualScreen[],
+  fallbackActiveScreenId: string
+): { screens: VirtualScreen[]; activeScreenId: string } {
+  const normalized = normalizeScreens(remote.screens);
+  const fallbackActiveId = fallbackScreens.some((screen) => screen.id === fallbackActiveScreenId)
+    ? fallbackActiveScreenId
+    : fallbackScreens[0]?.id;
+  const screens =
+    normalized.length > 0
+      ? normalized
+      : fallbackScreens.length > 0
+        ? fallbackScreens.map((screen) =>
+            screen.id === fallbackActiveId && Array.isArray(remote.desktopItems)
+              ? { ...screen, items: normalizeScreenItems(remote.desktopItems as DesktopItem[]) }
+              : screen
+          )
+        : [createDefaultScreen(remote.desktopItems ?? [])];
+  const preferredActiveScreenId =
+    normalized.length > 0 ? remote.activeScreenId : fallbackActiveScreenId;
+  const activeScreenId = screens.some((screen) => screen.id === preferredActiveScreenId)
+    ? (preferredActiveScreenId as string)
+    : screens[0].id;
+  return { screens, activeScreenId };
+}
+
+const serializeSnapshot = (
+  screens: VirtualScreen[],
+  activeScreenId: string,
+  currentSettings: AppSettings
+): string => JSON.stringify({ screens, activeScreenId, settings: currentSettings });
 
 export function useHomePageController() {
   const auth = useAuthSession();
-  const [desktopItems, setDesktopItems] = useState<DesktopItem[]>(loadDesktopItemsWithActions);
+  const [initialLocal] = useState(loadLocalScreens);
+  const [screens, setScreens] = useState<VirtualScreen[]>(initialLocal.screens);
+  const [activeScreenId, setActiveScreenId] = useState<string>(initialLocal.activeScreenId);
+  const activeScreenIdRef = useRef(activeScreenId);
+  activeScreenIdRef.current = activeScreenId;
+  const desktopItems = useMemo(
+    () => screens.find((screen) => screen.id === activeScreenId)?.items ?? [],
+    [screens, activeScreenId]
+  );
+  const setDesktopItems = useCallback((value: React.SetStateAction<DesktopItem[]>) => {
+    const targetId = activeScreenIdRef.current;
+    setScreens((prev) =>
+      prev.some((screen) => screen.id === targetId)
+        ? prev.map((screen) =>
+            screen.id === targetId
+              ? {
+                  ...screen,
+                  items:
+                    typeof value === 'function'
+                      ? (value as (items: DesktopItem[]) => DesktopItem[])(screen.items)
+                      : value,
+                }
+              : screen
+          )
+        : prev
+    );
+  }, []);
   const [settings, setSettings] = useState<AppSettings>(() => ({
     ...DEFAULT_SETTINGS,
     ...loadStored<Partial<AppSettings>>(STORAGE_KEYS.settings, {}),
@@ -164,21 +313,31 @@ export function useHomePageController() {
     site?: WebSiteItem;
     folderId?: string | null;
   }>({ open: false });
+  const [screenModalState, setScreenModalState] = useState<{
+    open: boolean;
+    screenId: string | null;
+  }>({ open: false, screenId: null });
   const [contextMenu, setContextMenu] = useState<ContextMenuTarget | null>(null);
 
-  const [syncStatus, setSyncStatus] = useState<HomeSyncStatus>('idle');
+  const [conflictRemote, setConflictRemote] = useState<RemoteHomeConfig | null>(() =>
+    loadStored<RemoteHomeConfig | null>(STORAGE_KEYS.conflict, null)
+  );
+  const [syncStatus, setSyncStatus] = useState<HomeSyncStatus>(() =>
+    loadStored<RemoteHomeConfig | null>(STORAGE_KEYS.conflict, null) ? 'conflict' : 'idle'
+  );
   const [syncError, setSyncError] = useState<string | null>(null);
-  const [conflictRemote, setConflictRemote] = useState<RemoteHomeConfig | null>(null);
 
   const latestRef = useRef({
-    desktopItems,
+    screens,
+    activeScreenId,
     settings,
     jwt: auth.jwt,
     userId: auth.user?.id ?? null,
     loading: auth.loading,
   });
   latestRef.current = {
-    desktopItems,
+    screens,
+    activeScreenId,
     settings,
     jwt: auth.jwt,
     userId: auth.user?.id ?? null,
@@ -186,37 +345,79 @@ export function useHomePageController() {
   };
   const conflictRef = useRef(false);
   conflictRef.current = syncStatus === 'conflict';
-  const lastSyncedSnapshotRef = useRef<string | null>(null);
-  if (lastSyncedSnapshotRef.current === null) {
-    lastSyncedSnapshotRef.current = serializeSnapshot(desktopItems, settings);
-  }
+  const lastSyncedSnapshotRef = useRef<string | null>(
+    loadStored<string | null>(STORAGE_KEYS.syncedSnapshot, null)
+  );
   const revisionRef = useRef(0);
   const syncTimerRef = useRef<number | null>(null);
   const syncInFlightRef = useRef(false);
   const needsPullRef = useRef(false);
   const scheduleUploadRef = useRef<() => void>(() => {});
 
-  const applyRemoteConfig = useCallback((remote: RemoteHomeConfig) => {
-    const items = withRequiredSystemActions(
-      filterRemovedActions(normalizeItemIds(remote.desktopItems ?? []))
-    );
-    const nextSettings: AppSettings = { ...DEFAULT_SETTINGS, ...(remote.settings ?? {}) };
-    lastSyncedSnapshotRef.current = serializeSnapshot(items, nextSettings);
-    revisionRef.current = remote.revision ?? 1;
-    needsPullRef.current = false;
-    setConflictRemote(null);
-    setSyncError(null);
-    setSyncStatus('synced');
-    setDesktopItems(items);
-    setSettings(nextSettings);
+  const markSynced = useCallback((snapshot: string | null) => {
+    lastSyncedSnapshotRef.current = snapshot;
+    if (snapshot === null) clearStored(STORAGE_KEYS.syncedSnapshot);
+    else saveStored(STORAGE_KEYS.syncedSnapshot, snapshot);
   }, []);
+
+  const persistScreens = useCallback(
+    (nextScreens: VirtualScreen[], nextActiveScreenId: string): boolean => {
+      const okScreens = saveStored(STORAGE_KEYS.screens, {
+        screens: nextScreens,
+        activeScreenId: nextActiveScreenId,
+      });
+      const activeItems = nextScreens.find((screen) => screen.id === nextActiveScreenId)?.items ?? [];
+      const okItems = saveStored(STORAGE_KEYS.items, activeItems);
+      if (!okScreens || !okItems) showToast('本地存储空间不足，分屏未保存');
+      return okScreens && okItems;
+    },
+    [showToast]
+  );
+
+  const flushLocalScreens = useCallback(() => {
+    const { screens: currentScreens, activeScreenId: currentActiveScreenId } = latestRef.current;
+    persistScreens(currentScreens, currentActiveScreenId);
+  }, [persistScreens]);
+
+  const applyRemoteConfig = useCallback(
+    (remote: RemoteHomeConfig) => {
+      const { screens: localScreens, activeScreenId: localActiveScreenId } = latestRef.current;
+      const { screens: nextScreens, activeScreenId: nextActiveScreenId } = resolveRemoteScreens(
+        remote,
+        localScreens,
+        localActiveScreenId
+      );
+      const nextSettings: AppSettings = { ...DEFAULT_SETTINGS, ...(remote.settings ?? {}) };
+      markSynced(serializeSnapshot(nextScreens, nextActiveScreenId, nextSettings));
+      revisionRef.current = remote.revision ?? 1;
+      needsPullRef.current = false;
+      setConflictRemote(null);
+      setSyncError(null);
+      setSyncStatus('synced');
+      setScreens(nextScreens);
+      setActiveScreenId(nextActiveScreenId);
+      setOpenFolderId(null);
+      setSettings(nextSettings);
+    },
+    [markSynced]
+  );
 
   const uploadLocalConfig = useCallback(
     async (force = false, overrideRevision?: number) => {
-      const { jwt, userId, loading, desktopItems: items, settings: currentSettings } =
-        latestRef.current;
-      if (!jwt || userId === null || loading || syncInFlightRef.current) return;
-      const snapshot = serializeSnapshot(items, currentSettings);
+      const {
+        jwt,
+        userId,
+        loading,
+        screens: currentScreens,
+        activeScreenId: currentActiveScreenId,
+        settings: currentSettings,
+      } = latestRef.current;
+      if (!jwt || userId === null || loading) return;
+      if (syncInFlightRef.current) {
+        scheduleUploadRef.current();
+        return;
+      }
+      const snapshot = serializeSnapshot(currentScreens, currentActiveScreenId, currentSettings);
       if (!force && snapshot === lastSyncedSnapshotRef.current && revisionRef.current > 0) return;
 
       if (syncTimerRef.current !== null) {
@@ -227,8 +428,12 @@ export function useHomePageController() {
       setSyncStatus('syncing');
       setSyncError(null);
       try {
+        const activeItems =
+          currentScreens.find((screen) => screen.id === currentActiveScreenId)?.items ?? [];
         const result = await saveHomeConfig(jwt, {
-          desktopItems: items,
+          desktopItems: activeItems,
+          screens: currentScreens,
+          activeScreenId: currentActiveScreenId,
           settings: currentSettings,
           schemaVersion: CONFIG_SCHEMA_VERSION,
           clientUpdatedAt: Date.now(),
@@ -240,12 +445,13 @@ export function useHomePageController() {
           needsPullRef.current = false;
           return;
         }
-        lastSyncedSnapshotRef.current = snapshot;
+        markSynced(snapshot);
         revisionRef.current = result.config.revision ?? 1;
         needsPullRef.current = false;
         setConflictRemote(null);
         const latestSnapshot = serializeSnapshot(
-          latestRef.current.desktopItems,
+          latestRef.current.screens,
+          latestRef.current.activeScreenId,
           latestRef.current.settings
         );
         if (latestSnapshot !== snapshot) {
@@ -261,7 +467,7 @@ export function useHomePageController() {
         syncInFlightRef.current = false;
       }
     },
-    []
+    [markSynced]
   );
 
   const scheduleUpload = useCallback(() => {
@@ -274,10 +480,10 @@ export function useHomePageController() {
   scheduleUploadRef.current = scheduleUpload;
 
   const pullRemoteConfig = useCallback(async () => {
-    const { jwt, userId, loading, desktopItems: items, settings: currentSettings } =
-      latestRef.current;
+    const { jwt, userId, loading } = latestRef.current;
     if (!jwt || userId === null || loading || syncInFlightRef.current) return;
     syncInFlightRef.current = true;
+    let uploadStarted = false;
     setSyncStatus('syncing');
     setSyncError(null);
     needsPullRef.current = false;
@@ -285,22 +491,26 @@ export function useHomePageController() {
       const remote = await fetchHomeConfig(jwt);
       if (latestRef.current.jwt !== jwt || latestRef.current.userId !== userId) return;
       if (!remote.found) {
-        lastSyncedSnapshotRef.current = null;
+        markSynced(null);
         revisionRef.current = 0;
         syncInFlightRef.current = false;
+        uploadStarted = true;
         await uploadLocalConfig(true);
         return;
       }
-      const remoteItems = withRequiredSystemActions(
-        filterRemovedActions(normalizeItemIds(remote.desktopItems ?? []))
+      const { screens: remoteScreens, activeScreenId: remoteActiveScreenId } = resolveRemoteScreens(
+        remote,
+        latestRef.current.screens,
+        latestRef.current.activeScreenId
       );
       const remoteSettings: AppSettings = { ...DEFAULT_SETTINGS, ...(remote.settings ?? {}) };
-      const remoteSnapshot = serializeSnapshot(remoteItems, remoteSettings);
-      const localSnapshot = serializeSnapshot(items, currentSettings);
-      if (
-        lastSyncedSnapshotRef.current !== localSnapshot &&
-        localSnapshot !== remoteSnapshot
-      ) {
+      const remoteSnapshot = serializeSnapshot(remoteScreens, remoteActiveScreenId, remoteSettings);
+      const localSnapshot = serializeSnapshot(
+        latestRef.current.screens,
+        latestRef.current.activeScreenId,
+        latestRef.current.settings
+      );
+      if (lastSyncedSnapshotRef.current !== localSnapshot && localSnapshot !== remoteSnapshot) {
         setConflictRemote(remote);
         setSyncStatus('conflict');
         return;
@@ -311,9 +521,9 @@ export function useHomePageController() {
       setSyncStatus('error');
       setSyncError(cause instanceof Error ? cause.message : '同步失败');
     } finally {
-      syncInFlightRef.current = false;
+      if (!uploadStarted) syncInFlightRef.current = false;
     }
-  }, [applyRemoteConfig, uploadLocalConfig]);
+  }, [applyRemoteConfig, markSynced, uploadLocalConfig]);
 
   useEffect(() => {
     if (auth.loading) return;
@@ -323,38 +533,41 @@ export function useHomePageController() {
         syncTimerRef.current = null;
       }
       revisionRef.current = 0;
-      lastSyncedSnapshotRef.current = serializeSnapshot(
-        latestRef.current.desktopItems,
-        latestRef.current.settings
-      );
+      markSynced(null);
       setConflictRemote(null);
       setSyncError(null);
       setSyncStatus('idle');
       return;
     }
     void pullRemoteConfig();
-  }, [auth.user?.id, auth.jwt, auth.loading, pullRemoteConfig]);
+  }, [auth.user?.id, auth.jwt, auth.loading, pullRemoteConfig, markSynced]);
 
   useEffect(() => {
-    const snapshot = serializeSnapshot(desktopItems, settings);
+    const snapshot = serializeSnapshot(screens, activeScreenId, settings);
     const { userId, loading } = latestRef.current;
     if (userId === null || loading || conflictRef.current) return;
     if (snapshot === lastSyncedSnapshotRef.current) return;
     scheduleUpload();
-  }, [desktopItems, settings, scheduleUpload]);
+  }, [screens, activeScreenId, settings, scheduleUpload]);
 
   useEffect(() => {
     const handleVisibilityChange = () => {
       if (document.visibilityState !== 'hidden') return;
+      flushLocalScreens();
       if (syncTimerRef.current !== null) {
         window.clearTimeout(syncTimerRef.current);
         syncTimerRef.current = null;
       }
       void uploadLocalConfig();
     };
+    const handlePageHide = () => flushLocalScreens();
     document.addEventListener('visibilitychange', handleVisibilityChange);
-    return () => document.removeEventListener('visibilitychange', handleVisibilityChange);
-  }, [uploadLocalConfig]);
+    window.addEventListener('pagehide', handlePageHide);
+    return () => {
+      document.removeEventListener('visibilitychange', handleVisibilityChange);
+      window.removeEventListener('pagehide', handlePageHide);
+    };
+  }, [flushLocalScreens, uploadLocalConfig]);
 
   const retrySync = useCallback(async () => {
     if (needsPullRef.current) await pullRemoteConfig();
@@ -371,9 +584,15 @@ export function useHomePageController() {
   );
 
   const forceUploadConfig = useCallback(async (): Promise<boolean> => {
-    const { jwt, userId, loading, desktopItems: items, settings: currentSettings } =
-      latestRef.current;
-    if (!jwt || userId === null || loading) return false;
+    const {
+      jwt,
+      userId,
+      loading,
+      screens: currentScreens,
+      activeScreenId: currentActiveScreenId,
+      settings: currentSettings,
+    } = latestRef.current;
+    if (!jwt || userId === null || loading || syncInFlightRef.current) return false;
     if (syncTimerRef.current !== null) {
       window.clearTimeout(syncTimerRef.current);
       syncTimerRef.current = null;
@@ -383,8 +602,12 @@ export function useHomePageController() {
     setSyncError(null);
     try {
       const remote = await fetchHomeConfig(jwt);
+      const activeItems =
+        currentScreens.find((screen) => screen.id === currentActiveScreenId)?.items ?? [];
       const payload: HomeConfigPayload = {
-        desktopItems: items,
+        desktopItems: activeItems,
+        screens: currentScreens,
+        activeScreenId: currentActiveScreenId,
         settings: currentSettings,
         schemaVersion: CONFIG_SCHEMA_VERSION,
         clientUpdatedAt: Date.now(),
@@ -398,10 +621,21 @@ export function useHomePageController() {
         });
       }
       if (result.status === 'conflict') throw new Error('云端配置已更新，请重试');
-      lastSyncedSnapshotRef.current = serializeSnapshot(items, currentSettings);
+      const uploadedSnapshot = serializeSnapshot(
+        currentScreens,
+        currentActiveScreenId,
+        currentSettings
+      );
+      const latestSnapshot = serializeSnapshot(
+        latestRef.current.screens,
+        latestRef.current.activeScreenId,
+        latestRef.current.settings
+      );
+      markSynced(latestSnapshot === uploadedSnapshot ? latestSnapshot : null);
       revisionRef.current = result.config.revision ?? 1;
       setConflictRemote(null);
       setSyncStatus('synced');
+      if (latestSnapshot !== uploadedSnapshot) scheduleUploadRef.current();
       return true;
     } catch (cause) {
       setSyncStatus('error');
@@ -410,11 +644,11 @@ export function useHomePageController() {
     } finally {
       syncInFlightRef.current = false;
     }
-  }, []);
+  }, [markSynced]);
 
   const forceDownloadConfig = useCallback(async (): Promise<boolean> => {
     const { jwt, userId, loading } = latestRef.current;
-    if (!jwt || userId === null || loading) return false;
+    if (!jwt || userId === null || loading || syncInFlightRef.current) return false;
     if (syncTimerRef.current !== null) {
       window.clearTimeout(syncTimerRef.current);
       syncTimerRef.current = null;
@@ -451,27 +685,39 @@ export function useHomePageController() {
   };
 
   useEffect(() => {
-    try {
-      window.localStorage.setItem(STORAGE_KEYS.items, JSON.stringify(desktopItems));
-    } catch {
-      // Ignore quota errors
-    }
-  }, [desktopItems]);
+    flushLocalScreens();
+  }, [screens, activeScreenId, desktopItems, flushLocalScreens]);
 
   useEffect(() => {
-    try {
-      window.localStorage.setItem(STORAGE_KEYS.settings, JSON.stringify(settings));
-    } catch {
-      // Ignore quota errors
-    }
+    saveStored(STORAGE_KEYS.settings, settings);
   }, [settings]);
 
   useEffect(() => {
-    try {
-      LEGACY_STORAGE_KEYS.forEach((key) => window.localStorage.removeItem(key));
-    } catch {
-      // Ignore storage errors
-    }
+    if (conflictRemote) saveStored(STORAGE_KEYS.conflict, conflictRemote);
+    else clearStored(STORAGE_KEYS.conflict);
+  }, [conflictRemote]);
+
+  useEffect(() => {
+    const handleStorage = (event: StorageEvent) => {
+      if (event.storageArea !== window.localStorage) return;
+      if (event.key === STORAGE_KEYS.screens) {
+        const { screens: nextScreens, activeScreenId: nextActiveScreenId } = loadLocalScreens();
+        setScreens(nextScreens);
+        setActiveScreenId(nextActiveScreenId);
+        setOpenFolderId(null);
+      } else if (event.key === STORAGE_KEYS.settings) {
+        setSettings({
+          ...DEFAULT_SETTINGS,
+          ...loadStored<Partial<AppSettings>>(STORAGE_KEYS.settings, {}),
+        });
+      }
+    };
+    window.addEventListener('storage', handleStorage);
+    return () => window.removeEventListener('storage', handleStorage);
+  }, []);
+
+  useEffect(() => {
+    LEGACY_STORAGE_KEYS.forEach((key) => clearStored(key));
   }, []);
 
   const reloadBookmarks = useCallback(async () => {
@@ -930,6 +1176,8 @@ export function useHomePageController() {
       version: 1,
       exportedAt: new Date().toISOString(),
       desktopItems,
+      screens,
+      activeScreenId,
       settings,
       bookmarks,
     };
@@ -941,16 +1189,27 @@ export function useHomePageController() {
     a.click();
     URL.revokeObjectURL(url);
     showToast('已导出桌面配置备份');
-  }, [desktopItems, settings, bookmarks, showToast]);
+  }, [desktopItems, screens, activeScreenId, settings, bookmarks, showToast]);
 
   const handleImportData = useCallback(
     (jsonText: string): boolean => {
       try {
         const parsed = JSON.parse(jsonText);
-        if (!parsed || !Array.isArray(parsed.desktopItems)) return false;
-        setDesktopItems(
-          withRequiredSystemActions(filterRemovedActions(parsed.desktopItems as DesktopItem[]))
-        );
+        const importedScreens = normalizeScreens(parsed?.screens);
+        const nextScreens =
+          importedScreens.length > 0
+            ? importedScreens
+            : Array.isArray(parsed?.desktopItems)
+              ? [createDefaultScreen(parsed.desktopItems as DesktopItem[])]
+              : null;
+        if (!nextScreens) return false;
+        const nextActiveScreenId = nextScreens.some((screen) => screen.id === parsed?.activeScreenId)
+          ? (parsed.activeScreenId as string)
+          : nextScreens[0].id;
+        if (!persistScreens(nextScreens, nextActiveScreenId)) return false;
+        setScreens(nextScreens);
+        setActiveScreenId(nextActiveScreenId);
+        setOpenFolderId(null);
         if (parsed.settings) {
           setSettings((prev) => ({
             ...prev,
@@ -963,15 +1222,18 @@ export function useHomePageController() {
         return false;
       }
     },
-    [showToast]
+    [persistScreens, showToast]
   );
 
   const handleResetAll = useCallback(() => {
-    setDesktopItems(INITIAL_DESKTOP_ITEMS);
+    const nextScreens = [createDefaultScreen(INITIAL_DESKTOP_ITEMS)];
+    if (!persistScreens(nextScreens, DEFAULT_SCREEN_ID)) return;
+    setScreens(nextScreens);
+    setActiveScreenId(DEFAULT_SCREEN_ID);
     setSettings(DEFAULT_SETTINGS);
     setOpenFolderId(null);
     showToast('已恢复默认桌面与设置');
-  }, [showToast]);
+  }, [persistScreens, showToast]);
 
   const openUrlDirect = useCallback(
     (url: string) => {
@@ -1040,8 +1302,101 @@ export function useHomePageController() {
     []
   );
 
+  const selectScreen = useCallback(
+    (id: string) => {
+      const currentScreens = latestRef.current.screens;
+      if (!currentScreens.some((screen) => screen.id === id)) return;
+      if (!persistScreens(currentScreens, id)) return;
+      setActiveScreenId(id);
+      setOpenFolderId(null);
+    },
+    [persistScreens]
+  );
+
+  const openScreenModal = useCallback((screenId: string | null = null) => {
+    setScreenModalState({ open: true, screenId });
+  }, []);
+
+  const closeScreenModal = useCallback(() => {
+    setScreenModalState((prev) => ({ ...prev, open: false }));
+  }, []);
+
+  const saveScreen = useCallback(
+    ({
+      screenId,
+      title,
+      icon,
+      tint,
+    }: {
+      screenId: string | null;
+      title: string;
+      icon: string;
+      tint: string;
+    }) => {
+      const trimmed = title.trim().slice(0, 24);
+      if (!trimmed) return;
+      const safeIcon = sanitizeScreenIcon(icon);
+      const safeTint = typeof tint === 'string' && tint ? tint : DEFAULT_SCREEN_TINT;
+      const currentScreens = latestRef.current.screens;
+      const currentActiveScreenId = activeScreenIdRef.current;
+
+      if (screenId) {
+        const next = currentScreens.map((screen) =>
+          screen.id === screenId
+            ? { ...screen, title: trimmed, icon: safeIcon, tint: safeTint }
+            : screen
+        );
+        if (!persistScreens(next, currentActiveScreenId)) return;
+        setScreens(next);
+        showToast(`已保存「${trimmed}」`);
+        return;
+      }
+
+      const newScreen: VirtualScreen = {
+        id: createId('screen'),
+        title: trimmed,
+        icon: safeIcon,
+        tint: safeTint,
+        items: normalizeScreenItems([]),
+        createdAt: Date.now(),
+      };
+      const next = [...currentScreens, newScreen];
+      if (!persistScreens(next, newScreen.id)) return;
+      setScreens(next);
+      setActiveScreenId(newScreen.id);
+      activeScreenIdRef.current = newScreen.id;
+      setOpenFolderId(null);
+      showToast(`已新建分屏「${trimmed}」`);
+    },
+    [persistScreens, showToast]
+  );
+
+  const deleteScreen = useCallback(
+    (id: string) => {
+      const currentScreens = latestRef.current.screens;
+      const currentActiveScreenId = activeScreenIdRef.current;
+      if (currentScreens.length <= 1) return;
+      const target = currentScreens.find((screen) => screen.id === id);
+      if (!target) return;
+      const next = currentScreens.filter((screen) => screen.id !== id);
+      const nextActiveScreenId = currentActiveScreenId === id ? next[0].id : currentActiveScreenId;
+      if (!persistScreens(next, nextActiveScreenId)) return;
+      setScreens(next);
+      if (nextActiveScreenId !== currentActiveScreenId) {
+        setActiveScreenId(nextActiveScreenId);
+        activeScreenIdRef.current = nextActiveScreenId;
+        setOpenFolderId(null);
+      }
+      showToast(`已删除分屏「${target.title}」`);
+    },
+    [persistScreens, showToast]
+  );
+
   return {
     desktopItems,
+    screens,
+    activeScreenId,
+    activeScreen: screens.find((screen) => screen.id === activeScreenId) ?? screens[0],
     settings,
     bookmarks,
     bookmarkFolders,
@@ -1067,6 +1422,7 @@ export function useHomePageController() {
     folderCreateOpen,
     settingsState,
     siteModalState,
+    screenModalState,
     auth,
     sync,
     actions: {
@@ -1114,6 +1470,11 @@ export function useHomePageController() {
       closeSettings,
       openSiteEditor,
       closeSiteEditor,
+      selectScreen,
+      openScreenModal,
+      closeScreenModal,
+      saveScreen,
+      deleteScreen,
     },
   };
 }
