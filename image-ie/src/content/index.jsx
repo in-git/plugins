@@ -47,9 +47,13 @@ if (!window.__IMAGE_IE_PANEL_LOADED__) {
 }
 
 function mount() {
+  const hostStyle = document.createElement('style');
+  hostStyle.setAttribute('data-image-ie-style', '');
+  hostStyle.textContent = '[data-image-ie="panel"],[data-image-ie-status-host]{all:initial!important;position:fixed!important;z-index:2147483647!important;pointer-events:none!important}[data-image-ie="panel"]{top:0;left:0}[data-image-ie-status-host]{right:20px;bottom:20px}';
+  document.documentElement.appendChild(hostStyle);
+
   const host = document.createElement('div');
   host.setAttribute('data-image-ie', 'panel');
-  host.style.cssText = 'all:initial;position:fixed;top:0;left:0;z-index:2147483647;pointer-events:none;';
   const shadow = host.attachShadow({ mode: 'open' });
 
   const style = document.createElement('style');
@@ -61,7 +65,6 @@ function mount() {
 
   const statusHost = document.createElement('div');
   statusHost.setAttribute('data-image-ie-status-host', '');
-  statusHost.style.cssText = 'all:initial;position:fixed;right:20px;bottom:20px;z-index:2147483647;pointer-events:none;';
   document.documentElement.appendChild(statusHost);
   const statusRoot = createRoot(statusHost);
 
