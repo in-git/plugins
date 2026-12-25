@@ -26,6 +26,8 @@ interface PromptContextValue {
   isLocalCard: (id: string) => boolean;
   /** 更新当前用户创建的卡片 */
   updateLocalPrompt: (id: string, patch: Partial<CreatePromptPayload>) => Promise<PromptCard | undefined>;
+  /** 从服务端重新加载卡片与收藏（导入等操作后刷新） */
+  reload: () => void;
 }
 
 const PromptContext = createContext<PromptContextValue | null>(null);
@@ -42,6 +44,8 @@ export function PromptProvider({ children }: { children: React.ReactNode }) {
   const [myCards, setMyCards] = useState<PromptCard[]>([]);
   const [favoriteIds, setFavoriteIds] = useState<string[]>([]);
   const [loading, setLoading] = useState(true);
+  const [reloadTick, setReloadTick] = useState(0);
+  const reload = useCallback(() => setReloadTick((n) => n + 1), []);
 
   useEffect(() => {
     if (!authReady) return;
@@ -87,7 +91,7 @@ export function PromptProvider({ children }: { children: React.ReactNode }) {
     return () => {
       cancelled = true;
     };
-  }, [user?.id, authReady]);
+  }, [user?.id, authReady, reloadTick]);
 
   const prompts = useMemo(() => {
     const byId = new Map<string, PromptCard>();
@@ -219,6 +223,7 @@ export function PromptProvider({ children }: { children: React.ReactNode }) {
       deleteCustomPrompt,
       isLocalCard,
       updateLocalPrompt,
+      reload,
     }),
     [
       prompts,
@@ -233,6 +238,7 @@ export function PromptProvider({ children }: { children: React.ReactNode }) {
       deleteCustomPrompt,
       isLocalCard,
       updateLocalPrompt,
+      reload,
     ]
   );
 
