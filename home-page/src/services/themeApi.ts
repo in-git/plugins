@@ -1,14 +1,24 @@
-import type { AppFontFamily, ThemePreset } from '../data/themePresets';
-import type { BackgroundType } from '../types';
+import {
+  type AppFontFamily,
+  type SurfaceMode,
+  type ThemePreset,
+} from '../data/themePresets';
+import type { BackgroundType, WallpaperOption } from '../types';
 
-const STRAPI_ORIGIN = 'http://127.0.0.1:1337';
+export const STRAPI_ORIGIN = 'http://127.0.0.1:1337';
 const PUBLIC_THEMES_PATH = '/site-admin/public/themes';
+const PUBLIC_WALLPAPERS_PATH = '/site-admin/public/wallpapers';
+const DEFAULT_WALLPAPER_CATEGORY = '默认';
+const WALLPAPERS_CACHE_KEY = 'wenlong_home_default_wallpapers_v2';
+const WALLPAPERS_CACHE_TTL = 6 * 60 * 60 * 1000;
+export const WALLPAPER_PAGE_SIZE = 15;
 const MINIO_HOST = 'a75a497797d64d90f.app.workbuddy.host';
 const MINIO_SHARE_CODE = '267RZL5VS3';
 
 interface BackendTheme {
   id?: string | number | null;
   documentId?: string | null;
+  themeKey?: string | null;
   name?: string | null;
   wallpaperId?: string | null;
   wallpaperName?: string | null;
@@ -23,6 +33,8 @@ interface BackendTheme {
   fontUrl?: string | null;
   searchSurface?: string | null;
   screenBarSurface?: string | null;
+  surfaceMode?: string | null;
+  surfaceTextColor?: string | null;
   orderNum?: number | null;
 }
 
@@ -30,9 +42,29 @@ interface PublicThemesResponse {
   results?: BackendTheme[];
 }
 
+interface BackendWallpaper {
+  documentId?: string | null;
+  title?: string | null;
+  category?: string | null;
+  imageUrl?: string | null;
+  thumbUrl?: string | null;
+  width?: number | null;
+  height?: number | null;
+}
+
+interface PublicWallpapersResponse {
+  results?: BackendWallpaper[];
+  pagination?: {
+    page?: number;
+    pageSize?: number;
+    total?: number;
+    pageCount?: number;
+  };
+}
+
 const cleanText = (value: unknown): string => (typeof value === 'string' ? value.trim() : '');
 
-const resolveMediaUrl = (value: string): string => {
+export const resolveMediaUrl = (value: string): string => {
   if (!value) return '';
   try {
     const url = new URL(value);
@@ -51,15 +83,32 @@ const normalizeBackgroundType = (value: unknown): BackgroundType =>
 const normalizeFontFamily = (value: unknown): AppFontFamily =>
   value === 'geometric' || value === 'serif' || value === 'mono' ? value : 'default';
 
+const isLightSurface = (value: string): boolean => {
+  const match = value.match(/rgba?\(\s*(\d+)\s*,\s*(\d+)\s*,\s*(\d+)/);
+  if (!match) return false;
+  const [r, g, b] = [Number(match[1]), Number(match[2]), Number(match[3])];
+  return r * 0.299 + g * 0.587 + b * 0.114 > 160;
+};
+
+const normalizeSurfaceMode = (mode: string | null | undefined, searchSurface: string): SurfaceMode =>
+  mode === 'light' || mode === 'dark' || mode === 'gray' ? mode : isLightSurface(searchSurface) ? 'light' : 'dark';
+
 export function normalizeThemePreset(raw: unknown): ThemePreset | null {
   if (!raw || typeof raw !== 'object') return null;
   const item = raw as BackendTheme;
-  const id = cleanText(item.documentId) || cleanText(item.id) || cleanText(item.name);
+  const id =
+    cleanText(item.documentId) ||
+    cleanText(item.themeKey) ||
+    cleanText(item.id) ||
+    cleanText(item.name);
   const name = cleanText(item.name);
   if (!id || !name) return null;
+  const searchSurface = cleanText(item.searchSurface) || 'rgba(15, 23, 42, 0.55)';
+  const surfaceMode = normalizeSurfaceMode(item.surfaceMode, searchSurface);
 
   return {
     id,
+    themeKey: cleanText(item.themeKey) || id,
     name,
     wallpaperId: cleanText(item.wallpaperId) || id,
     wallpaperName: cleanText(item.wallpaperName) || name,
@@ -72,8 +121,10 @@ export function normalizeThemePreset(raw: unknown): ThemePreset | null {
     secondaryColor: cleanText(item.secondaryColor) || '#38bdf8',
     fontFamily: normalizeFontFamily(item.fontFamily),
     fontUrl: resolveMediaUrl(cleanText(item.fontUrl)),
-    searchSurface: cleanText(item.searchSurface) || 'rgba(15, 23, 42, 0.55)',
+    searchSurface,
     screenBarSurface: cleanText(item.screenBarSurface) || 'rgba(2, 6, 23, 0.40)',
+    surfaceMode,
+    surfaceTextColor: cleanText(item.surfaceTextColor),
     orderNum: Number(item.orderNum) || 0,
   };
 }
@@ -97,4 +148,102 @@ export async function fetchRemoteThemes(signal?: AbortSignal): Promise<ThemePres
   return normalizeThemePresets(payload).sort(
     (a, b) => (a.orderNum ?? 0) - (b.orderNum ?? 0) || a.name.localeCompare(b.name, 'zh-CN')
   );
+}
+
+export interface WallpaperPage {
+  items: WallpaperOption[];
+  page: number;
+  pageCount: number;
+  total: number;
+}
+
+export interface DefaultWallpapersCache extends WallpaperPage {
+  updatedAt: number;
+  fresh: boolean;
+}
+
+export function getCachedDefaultWallpapers(): DefaultWallpapersCache | null {
+  try {
+    const raw = window.localStorage.getItem(WALLPAPERS_CACHE_KEY);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw) as {
+      updatedAt?: unknown;
+      items?: unknown;
+      page?: unknown;
+      pageCount?: unknown;
+      total?: unknown;
+    };
+    if (typeof parsed.updatedAt !== 'number' || !Array.isArray(parsed.items)) return null;
+    const items = parsed.items.filter(
+      (item): item is WallpaperOption =>
+        Boolean(item) &&
+        typeof item === 'object' &&
+        typeof (item as WallpaperOption).id === 'string' &&
+        typeof (item as WallpaperOption).src === 'string'
+    );
+    return {
+      items,
+      page: Math.max(1, Number(parsed.page) || 1),
+      pageCount: Math.max(1, Number(parsed.pageCount) || 1),
+      total: Number(parsed.total) || items.length,
+      updatedAt: parsed.updatedAt,
+      fresh: Date.now() - parsed.updatedAt < WALLPAPERS_CACHE_TTL,
+    };
+  } catch {
+    return null;
+  }
+}
+
+function saveCachedDefaultWallpapers(page: WallpaperPage): void {
+  try {
+    window.localStorage.setItem(
+      WALLPAPERS_CACHE_KEY,
+      JSON.stringify({ ...page, updatedAt: Date.now() })
+    );
+  } catch {
+    // 本地存储不可用时仅使用内存中的结果
+  }
+}
+
+export async function fetchRemoteWallpapers(
+  page = 1,
+  signal?: AbortSignal
+): Promise<WallpaperPage> {
+  const params = new URLSearchParams({
+    category: DEFAULT_WALLPAPER_CATEGORY,
+    page: String(page),
+    pageSize: String(WALLPAPER_PAGE_SIZE),
+  });
+  const base = import.meta.env.DEV
+    ? PUBLIC_WALLPAPERS_PATH
+    : `${STRAPI_ORIGIN}${PUBLIC_WALLPAPERS_PATH}`;
+  const response = await fetch(`${base}?${params}`, { signal });
+  if (!response.ok) throw new Error(`壁纸接口请求失败（${response.status}）`);
+  const payload = (await response.json()) as PublicWallpapersResponse;
+  const list = Array.isArray(payload.results) ? payload.results : [];
+  const items = list
+    .map((item): WallpaperOption | null => {
+      const id = cleanText(item.documentId);
+      const src = resolveMediaUrl(cleanText(item.imageUrl));
+      if (!id || !src) return null;
+      const width = Number(item.width) || 0;
+      const height = Number(item.height) || 0;
+      return {
+        id,
+        name: cleanText(item.title) || '未命名壁纸',
+        subtitle: width && height ? `${width}×${height}` : '',
+        kind: 'image',
+        src,
+        thumbSrc: resolveMediaUrl(cleanText(item.thumbUrl)) || undefined,
+      };
+    })
+    .filter((item): item is WallpaperOption => item !== null);
+  const result: WallpaperPage = {
+    items,
+    page,
+    pageCount: Math.max(1, Number(payload.pagination?.pageCount) || 1),
+    total: Number(payload.pagination?.total) || items.length,
+  };
+  if (page === 1 && items.length > 0) saveCachedDefaultWallpapers(result);
+  return result;
 }

@@ -6,17 +6,15 @@ import { VirtualScreen } from '../../../types';
 import { cn } from '@/lib/utils';
 import {
   DEFAULT_SCREEN_ICON,
-  DEFAULT_SCREEN_TINT,
   normalizeScreenIcon,
   SCREEN_ICON_OPTIONS,
-  SCREEN_TINTS,
 } from './screenPresets';
 
 interface ScreenModalProps {
   isOpen: boolean;
   screen: VirtualScreen | null;
   canDelete: boolean;
-  onSave: (payload: { screenId: string | null; title: string; icon: string; tint: string }) => void;
+  onSave: (payload: { screenId: string | null; title: string; icon: string }) => void;
   onDelete: (id: string) => void;
   onClose: () => void;
 }
@@ -31,14 +29,12 @@ export const ScreenModal: React.FC<ScreenModalProps> = ({
 }) => {
   const [title, setTitle] = useState('');
   const [icon, setIcon] = useState(DEFAULT_SCREEN_ICON);
-  const [tint, setTint] = useState(DEFAULT_SCREEN_TINT);
   const [titleError, setTitleError] = useState(false);
 
   useEffect(() => {
     if (!isOpen) return;
     setTitle(screen?.title ?? '');
     setIcon(normalizeScreenIcon(screen?.icon ?? DEFAULT_SCREEN_ICON));
-    setTint(screen?.tint || DEFAULT_SCREEN_TINT);
     setTitleError(false);
   }, [isOpen, screen]);
 
@@ -49,7 +45,7 @@ export const ScreenModal: React.FC<ScreenModalProps> = ({
       setTitleError(true);
       return;
     }
-    onSave({ screenId: screen?.id ?? null, title: trimmed, icon, tint });
+    onSave({ screenId: screen?.id ?? null, title: trimmed, icon });
     onClose();
   };
 
@@ -102,28 +98,6 @@ export const ScreenModal: React.FC<ScreenModalProps> = ({
             placeholder="桌面 2"
           />
           {titleError && <span className="text-xs text-red-500">请输入标题</span>}
-        </div>
-
-        <div className="flex flex-col gap-2">
-          <Label>颜色</Label>
-          <div className="flex items-center gap-2.5">
-            {SCREEN_TINTS.map((color) => {
-              const selected = tint === color;
-              return (
-                <button
-                  key={color}
-                  type="button"
-                  aria-label={`颜色 ${color}`}
-                  onClick={() => setTint(color)}
-                  className="h-[22px] w-[22px] rounded-full transition-transform hover:scale-110 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500"
-                  style={{
-                    backgroundColor: color,
-                    ...(selected ? { outline: `2px solid ${color}`, outlineOffset: '2px' } : {}),
-                  }}
-                />
-              );
-            })}
-          </div>
         </div>
 
         <div className="flex flex-col gap-2">

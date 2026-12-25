@@ -1,6 +1,20 @@
 import React, { useEffect, useState } from 'react';
 import type { FormEvent } from 'react';
-import { AlertTriangle, Download, Loader2, LogOut, Upload, UserRound } from 'lucide-react';
+import {
+  AlertCircle,
+  AlertTriangle,
+  Cloud,
+  Download,
+  Eye,
+  EyeOff,
+  Loader2,
+  Lock,
+  LogOut,
+  Mail,
+  Upload,
+  UserRound,
+} from 'lucide-react';
+import brandIcon from '../../../../logo.webp';
 import { AppModal } from '../../../components';
 import { APP_MODAL_DIALOG_CLASS } from '../../../components/AppModal';
 import { showToast } from '../../../components/Toast';
@@ -19,6 +33,12 @@ interface ProfileModalProps {
 }
 
 type AuthMode = 'login' | 'register';
+
+const FIELD_ICON_CLASS =
+  'pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 w-[15px] h-[15px] text-slate-400 dark:text-[var(--app-dark-muted)] group-focus-within:text-blue-500';
+
+const ERROR_ALERT_CLASS =
+  'flex items-center gap-2 px-3 py-2.5 rounded-xl border border-red-200/80 dark:border-red-500/25 bg-red-50/40 dark:bg-red-500/5 text-xs font-medium text-red-600 dark:text-red-400';
 
 function GoogleIcon() {
   return (
@@ -66,6 +86,7 @@ export const ProfileModal: React.FC<ProfileModalProps> = ({ isOpen, auth, sync, 
     startOAuth,
   } = auth;
   const [mode, setMode] = useState<AuthMode>('login');
+  const [showPwd, setShowPwd] = useState(false);
   const [username, setUsername] = useState('');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
@@ -77,6 +98,7 @@ export const ProfileModal: React.FC<ProfileModalProps> = ({ isOpen, auth, sync, 
   useEffect(() => {
     if (!isOpen) return;
     setMode('login');
+    setShowPwd(false);
     setPassword('');
     setNickname(user?.username ?? '');
   }, [isOpen, user?.username]);
@@ -140,17 +162,35 @@ export const ProfileModal: React.FC<ProfileModalProps> = ({ isOpen, auth, sync, 
         : '注册中...'
     : null;
 
+  const syncPill =
+    sync.status === 'syncing'
+      ? { className: 'bg-blue-500/10 text-blue-600 dark:text-blue-400', label: '同步中' }
+      : sync.status === 'synced'
+        ? { className: 'bg-emerald-500/10 text-emerald-600 dark:text-emerald-400', label: '已同步' }
+        : sync.status === 'conflict'
+          ? { className: 'bg-amber-500/10 text-amber-600 dark:text-amber-400', label: '存在冲突' }
+          : sync.status === 'error'
+            ? { className: 'bg-red-500/10 text-red-600 dark:text-red-400', label: '同步失败' }
+            : null;
+
   return (
     <>
     <AppModal
       isOpen={isOpen}
       onClose={handleClose}
       title="个人中心"
-      icon={<UserRound className="w-4 h-4" />}
+      header={
+        <>
+          <img src={brandIcon} alt="文龙办公主页 Logo" className="w-7 h-7 object-contain shrink-0" />
+          <div className="min-w-0">
+            <h2 className="text-base font-semibold tracking-tight truncate">个人中心</h2>
+          </div>
+        </>
+      }
       size="sm"
-      dialogClassName="w-[min(92vw,560px)] max-h-[min(82vh,380px,60vw)] sm:max-w-none"
+      dialogClassName="w-[min(92vw,420px)]"
       showCloseTrigger={!submitting && !configBusy}
-      contentClassName="p-6 overflow-y-auto desk-scroll"
+      contentClassName="p-6 overflow-y-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
     >
       <div className="relative" aria-busy={submitting}>
         {submitting && (
@@ -166,45 +206,67 @@ export const ProfileModal: React.FC<ProfileModalProps> = ({ isOpen, auth, sync, 
             <Loader2 className="w-5 h-5 animate-spin text-slate-400" />
           </div>
         ) : user ? (
-          <div className="space-y-5">
+          <div className="space-y-4">
             <div className="flex items-center gap-3">
               <div className="w-11 h-11 rounded-full bg-blue-600 text-white flex items-center justify-center text-base font-semibold shrink-0">
                 {user.username.slice(0, 1).toUpperCase()}
               </div>
-              <div className="min-w-0">
+              <div className="flex-1 min-w-0">
                 <div className="text-sm font-semibold truncate">{user.username}</div>
-                <div className="text-xs text-slate-500 dark:text-[var(--app-dark-muted)] truncate">
+                <div className="mt-0.5 text-xs text-slate-500 dark:text-[var(--app-dark-muted)] truncate">
                   {user.email}
                 </div>
               </div>
+              {syncPill && (
+                <span
+                  className={`inline-flex items-center gap-1.5 h-6 px-2.5 rounded-full text-[11px] font-medium shrink-0 ${syncPill.className}`}
+                >
+                  {sync.status === 'syncing' ? (
+                    <Loader2 className="w-2.5 h-2.5 animate-spin" />
+                  ) : (
+                    <span className="w-1.5 h-1.5 rounded-full bg-current" />
+                  )}
+                  {syncPill.label}
+                </span>
+              )}
             </div>
 
             {sync.status === 'conflict' && (
-              <div className="flex items-center gap-2">
-                <Button
-                  type="button"
-                  variant="outline"
-                  className="flex-1"
-                  onClick={() => void sync.resolveConflict('remote')}
-                >
-                  使用云端
-                </Button>
-                <Button
-                  type="button"
-                  className="flex-1"
-                  onClick={() => void sync.resolveConflict('local')}
-                >
-                  使用本地
-                </Button>
+              <div className="rounded-xl border border-amber-200/80 dark:border-amber-500/25 bg-amber-50/50 dark:bg-amber-500/10 p-3 space-y-2.5">
+                <div className="flex items-center gap-1.5 text-xs font-medium text-amber-700 dark:text-amber-400">
+                  <AlertTriangle className="w-3.5 h-3.5 shrink-0" />
+                  <span>云端与本地配置不一致</span>
+                </div>
+                <div className="grid grid-cols-2 gap-2">
+                  <Button
+                    type="button"
+                    variant="outline"
+                    disabled={submitting}
+                    onClick={() => void sync.resolveConflict('remote')}
+                  >
+                    使用云端
+                  </Button>
+                  <Button
+                    type="button"
+                    disabled={submitting}
+                    onClick={() => void sync.resolveConflict('local')}
+                  >
+                    使用本地
+                  </Button>
+                </div>
               </div>
             )}
 
             {sync.status === 'error' && (
-              <div className="flex items-center justify-between gap-2 text-xs text-red-600 dark:text-red-400">
-                <span>{sync.error || '同步失败'}</span>
+              <div className="flex items-center justify-between gap-2 rounded-xl border border-red-200/80 dark:border-red-500/25 bg-red-50/40 dark:bg-red-500/5 px-3 py-2 text-xs text-red-600 dark:text-red-400">
+                <span className="flex items-center gap-1.5 min-w-0">
+                  <AlertCircle className="w-3.5 h-3.5 shrink-0" />
+                  <span className="truncate">{sync.error || '同步失败'}</span>
+                </span>
                 <Button
                   type="button"
                   variant="outline"
+                  size="sm"
                   disabled={submitting}
                   onClick={() => void sync.retry()}
                 >
@@ -213,71 +275,77 @@ export const ProfileModal: React.FC<ProfileModalProps> = ({ isOpen, auth, sync, 
               </div>
             )}
 
-            {(sync.status === 'syncing' || sync.status === 'synced') && (
-              <div className="text-xs text-slate-500 dark:text-[var(--app-dark-muted)]">
-                {sync.status === 'syncing' ? '同步中...' : '已同步'}
-              </div>
-            )}
-
             <form onSubmit={handleProfileSubmit} className="space-y-3">
-              <label className="block space-y-1.5">
-                <span className="text-xs font-medium text-slate-600 dark:text-[var(--app-dark-muted)]">
-                  昵称
-                </span>
-                <Input
-                  type="text"
-                  required
-                  minLength={2}
-                  maxLength={24}
-                  disabled={submitting}
-                  value={nickname}
-                  onChange={(event) => setNickname(event.target.value)}
-                />
-              </label>
+              <div className="flex items-end gap-2">
+                <label className="block flex-1 min-w-0 space-y-1.5">
+                  <span className="text-xs font-medium text-slate-600 dark:text-[var(--app-dark-muted)]">
+                    昵称
+                  </span>
+                  <div className="relative group">
+                    <UserRound className={FIELD_ICON_CLASS} />
+                    <Input
+                      type="text"
+                      required
+                      minLength={2}
+                      maxLength={24}
+                      disabled={submitting}
+                      value={nickname}
+                      onChange={(event) => setNickname(event.target.value)}
+                      className="pl-9 pr-3"
+                    />
+                  </div>
+                </label>
+                <Button
+                  type="submit"
+                  className="h-10 px-4"
+                  disabled={submitting || !nickname.trim() || nickname.trim() === user.username}
+                >
+                  {submitting && <Loader2 className="w-3.5 h-3.5 animate-spin" />}
+                  保存
+                </Button>
+              </div>
 
               {error && (
-                <p role="alert" className="text-xs text-red-600 dark:text-red-400">
-                  {translateAuthError(error)}
-                </p>
+                <div role="alert" className={ERROR_ALERT_CLASS}>
+                  <AlertCircle className="w-3.5 h-3.5 shrink-0" />
+                  <span>{translateAuthError(error)}</span>
+                </div>
               )}
-
-              <Button
-                type="submit"
-                className="w-full"
-                disabled={submitting || !nickname.trim() || nickname.trim() === user.username}
-              >
-                {submitting && <Loader2 className="w-3.5 h-3.5 animate-spin" />}
-                保存
-              </Button>
             </form>
 
-            <div className="grid grid-cols-2 gap-2">
-              <Button
-                type="button"
-                variant="outline"
-                className="w-full"
-                disabled={submitting || configBusy}
-                onClick={() => setConfirmAction('upload')}
-              >
-                <Upload className="w-3.5 h-3.5" />
-                上传
-              </Button>
-              <Button
-                type="button"
-                variant="outline"
-                className="w-full"
-                disabled={submitting || configBusy}
-                onClick={() => setConfirmAction('download')}
-              >
-                <Download className="w-3.5 h-3.5" />
-                下载
-              </Button>
+            <div className="rounded-2xl border border-slate-200 dark:border-[var(--app-dark-border)] bg-slate-50/70 dark:bg-[var(--app-dark-surface-soft)] p-4 space-y-3">
+              <div className="flex items-center gap-1.5 text-sm font-medium">
+                <Cloud className="w-3.5 h-3.5 text-slate-500 dark:text-[var(--app-dark-muted)]" />
+                云端配置
+              </div>
+              <div className="grid grid-cols-2 gap-2">
+                <Button
+                  type="button"
+                  variant="outline"
+                  className="w-full"
+                  disabled={submitting || configBusy}
+                  onClick={() => setConfirmAction('upload')}
+                >
+                  <Upload className="w-3.5 h-3.5" />
+                  上传到云端
+                </Button>
+                <Button
+                  type="button"
+                  variant="outline"
+                  className="w-full"
+                  disabled={submitting || configBusy}
+                  onClick={() => setConfirmAction('download')}
+                >
+                  <Download className="w-3.5 h-3.5" />
+                  从云端下载
+                </Button>
+              </div>
             </div>
 
             <Button
               type="button"
               variant="outline"
-              className="w-full"
+              className="w-full h-10 text-red-600 dark:text-red-400 border-red-200 dark:border-red-500/30 hover:bg-red-500/10 dark:hover:bg-red-500/10"
               disabled={submitting || configBusy}
               onClick={() => void handleLogout()}
             >
@@ -286,20 +354,21 @@ export const ProfileModal: React.FC<ProfileModalProps> = ({ isOpen, auth, sync, 
             </Button>
           </div>
         ) : (
-          <div className="space-y-5">
-            <div className="grid grid-cols-2 gap-1 p-1 rounded-xl bg-slate-100 dark:bg-[var(--app-dark-surface-soft)]">
+          <div className="space-y-4">
+            <div className="flex gap-1 p-1 rounded-xl bg-slate-100 dark:bg-[var(--app-dark-surface-soft)]">
               {(['login', 'register'] as const).map((item) => (
                 <button
                   key={item}
                   type="button"
                   onClick={() => {
                     setMode(item);
+                    setShowPwd(false);
                     clearError();
                   }}
-                  className={`py-2 rounded-lg text-xs font-medium transition-colors ${
+                  className={`flex-1 py-1.5 rounded-lg text-xs font-medium transition-colors ${
                     mode === item
-                      ? 'bg-white dark:bg-[var(--app-dark-surface-strong)] shadow-sm'
-                      : 'text-slate-500 dark:text-[var(--app-dark-muted)]'
+                      ? 'bg-white dark:bg-slate-800 text-slate-900 dark:text-[var(--app-dark-text)] shadow-sm'
+                      : 'text-slate-500 dark:text-[var(--app-dark-muted)] hover:text-slate-900 dark:hover:text-[var(--app-dark-text)]'
                   }`}
                 >
                   {item === 'login' ? '登录' : '注册'}
@@ -313,15 +382,20 @@ export const ProfileModal: React.FC<ProfileModalProps> = ({ isOpen, auth, sync, 
                   <span className="text-xs font-medium text-slate-600 dark:text-[var(--app-dark-muted)]">
                     用户名
                   </span>
-                  <Input
-                    type="text"
-                    autoComplete="username"
-                    required
-                    minLength={3}
-                    disabled={submitting}
-                    value={username}
-                    onChange={(event) => setUsername(event.target.value)}
-                  />
+                  <div className="relative group">
+                    <UserRound className={FIELD_ICON_CLASS} />
+                    <Input
+                      type="text"
+                      autoComplete="username"
+                      required
+                      minLength={3}
+                      placeholder="输入用户名"
+                      disabled={submitting}
+                      value={username}
+                      onChange={(event) => setUsername(event.target.value)}
+                      className="pl-9 pr-3"
+                    />
+                  </div>
                 </label>
               )}
 
@@ -329,29 +403,51 @@ export const ProfileModal: React.FC<ProfileModalProps> = ({ isOpen, auth, sync, 
                 <span className="text-xs font-medium text-slate-600 dark:text-[var(--app-dark-muted)]">
                   邮箱
                 </span>
-                <Input
-                  type="email"
-                  autoComplete="email"
-                  required
-                  disabled={submitting}
-                  value={email}
-                  onChange={(event) => setEmail(event.target.value)}
-                />
+                <div className="relative group">
+                  <Mail className={FIELD_ICON_CLASS} />
+                  <Input
+                    type="email"
+                    autoComplete="email"
+                    required
+                    placeholder="name@example.com"
+                    disabled={submitting}
+                    value={email}
+                    onChange={(event) => setEmail(event.target.value)}
+                    className="pl-9 pr-3"
+                  />
+                </div>
               </label>
 
               <label className="block space-y-1.5">
                 <span className="text-xs font-medium text-slate-600 dark:text-[var(--app-dark-muted)]">
                   密码
                 </span>
-                <Input
-                  type="password"
-                  autoComplete={mode === 'login' ? 'current-password' : 'new-password'}
-                  required
-                  minLength={6}
-                  disabled={submitting}
-                  value={password}
-                  onChange={(event) => setPassword(event.target.value)}
-                />
+                <div className="relative group">
+                  <Lock className={FIELD_ICON_CLASS} />
+                  <Input
+                    type={showPwd ? 'text' : 'password'}
+                    autoComplete={mode === 'login' ? 'current-password' : 'new-password'}
+                    required
+                    minLength={6}
+                    placeholder="至少 6 位字符"
+                    disabled={submitting}
+                    value={password}
+                    onChange={(event) => setPassword(event.target.value)}
+                    className="pl-9 pr-10"
+                  />
+                  <button
+                    type="button"
+                    aria-label={showPwd ? '隐藏密码' : '显示密码'}
+                    onClick={() => setShowPwd((prev) => !prev)}
+                    className="absolute right-1 top-1/2 -translate-y-1/2 w-7 h-7 rounded-lg grid place-items-center text-slate-400 dark:text-[var(--app-dark-muted)] hover:bg-slate-200/60 dark:hover:bg-[var(--app-dark-surface-soft)] hover:text-slate-700 dark:hover:text-[var(--app-dark-text)] transition-colors"
+                  >
+                    {showPwd ? (
+                      <EyeOff className="w-[15px] h-[15px]" />
+                    ) : (
+                      <Eye className="w-[15px] h-[15px]" />
+                    )}
+                  </button>
+                </div>
               </label>
 
               {mode === 'register' && (
@@ -368,24 +464,25 @@ export const ProfileModal: React.FC<ProfileModalProps> = ({ isOpen, auth, sync, 
               )}
 
               {error && (
-                <p role="alert" className="text-xs text-red-600 dark:text-red-400">
-                  {translateAuthError(error)}
-                </p>
+                <div role="alert" className={ERROR_ALERT_CLASS}>
+                  <AlertCircle className="w-3.5 h-3.5 shrink-0" />
+                  <span>{translateAuthError(error)}</span>
+                </div>
               )}
 
-              <Button type="submit" className="w-full" disabled={submitting}>
+              <Button type="submit" className="w-full h-10" disabled={submitting}>
                 {submitting && <Loader2 className="w-3.5 h-3.5 animate-spin" />}
                 {mode === 'login' ? '登录' : '注册'}
               </Button>
             </form>
 
-            <div className="flex items-center gap-3 text-xs text-slate-400 dark:text-[var(--app-dark-muted)]">
+            <div className="flex items-center gap-2.5 text-xs text-slate-400 dark:text-[var(--app-dark-muted)]">
               <span className="h-px flex-1 bg-slate-200 dark:bg-[var(--app-dark-border)]" />
               <span>或</span>
               <span className="h-px flex-1 bg-slate-200 dark:bg-[var(--app-dark-border)]" />
             </div>
 
-            <div className="space-y-2">
+            <div className="grid grid-cols-2 gap-2 max-[399px]:grid-cols-1">
               <Button
                 type="button"
                 variant="outline"

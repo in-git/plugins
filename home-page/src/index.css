@@ -25,6 +25,7 @@
     --app-secondary: #38bdf8;
     --app-search-surface: rgba(15, 23, 42, 0.55);
     --app-screen-bar-surface: rgba(2, 6, 23, 0.40);
+    --app-surface-text: #f8fafc;
     font-family: var(--app-font);
     -webkit-font-smoothing: antialiased;
     -moz-osx-font-smoothing: grayscale;

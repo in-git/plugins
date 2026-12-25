@@ -1,4 +1,4 @@
-import type { AppFontFamily } from './data/themePresets';
+import type { AppFontFamily, SurfaceMode } from './data/themePresets';
 
 export type SystemActionKind = 'favorites' | 'toolbox' | 'settings' | 'wallpaper' | 'profile';
 
@@ -63,6 +63,7 @@ export interface WallpaperOption {
   subtitle: string;
   kind: 'image' | 'gradient';
   src: string;
+  thumbSrc?: string;
 }
 
 export type SearchEngineId = 'bing' | 'google' | 'baidu' | 'duckduckgo';
@@ -89,6 +90,8 @@ export interface AppSettings {
   fontUrl: string;
   searchSurface: string;
   screenBarSurface: string;
+  surfaceMode: SurfaceMode;
+  surfaceTextColor: string;
   backgroundType: BackgroundType;
   wallpaperUrl: string;
   videoCoverUrl: string;

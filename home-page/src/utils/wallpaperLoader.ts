@@ -1,8 +1,10 @@
+import { hasCachedWallpaper } from './wallpaperCache';
+
 const readyUrls = new Set<string>();
 const pendingUrls = new Map<string, Promise<boolean>>();
 
 export function isWallpaperReady(url: string): boolean {
-  return readyUrls.has(url);
+  return readyUrls.has(url) || hasCachedWallpaper(url);
 }
 
 export function preloadWallpaper(url: string): Promise<boolean> {

@@ -1,5 +1,4 @@
 import { AppSettings, DesktopItem, SearchEngineId, SystemActionItem } from '../types';
-import { DEFAULT_THEME_PRESET } from './themePresets';
 
 export const SEARCH_ENGINES: Record<
   SearchEngineId,
@@ -28,7 +27,7 @@ export const SEARCH_ENGINES: Record<
 };
 
 export const DEFAULT_SETTINGS: AppSettings = {
-  wallpaperId: DEFAULT_THEME_PRESET.wallpaperId,
+  wallpaperId: '',
   customWallpaperUrl: '',
   wallpaperBlur: 0,
   wallpaperDim: 22,
@@ -38,17 +37,19 @@ export const DEFAULT_SETTINGS: AppSettings = {
   openInNewTab: true,
   gridDensity: 'comfortable',
   tileSize: 72,
-  themePresetId: DEFAULT_THEME_PRESET.id,
-  accentColor: DEFAULT_THEME_PRESET.accentColor,
-  secondaryColor: DEFAULT_THEME_PRESET.secondaryColor,
-  fontFamily: DEFAULT_THEME_PRESET.fontFamily,
-  fontUrl: DEFAULT_THEME_PRESET.fontUrl,
-  searchSurface: DEFAULT_THEME_PRESET.searchSurface,
-  screenBarSurface: DEFAULT_THEME_PRESET.screenBarSurface,
-  backgroundType: DEFAULT_THEME_PRESET.backgroundType,
-  wallpaperUrl: DEFAULT_THEME_PRESET.wallpaperUrl,
-  videoCoverUrl: DEFAULT_THEME_PRESET.videoCoverUrl,
-  videoUrl: DEFAULT_THEME_PRESET.videoUrl,
+  themePresetId: '',
+  accentColor: '#3b82f6',
+  secondaryColor: '#38bdf8',
+  fontFamily: 'default',
+  fontUrl: '',
+  searchSurface: 'rgba(15, 23, 42, 0.55)',
+  screenBarSurface: 'rgba(2, 6, 23, 0.40)',
+  surfaceMode: 'dark',
+  surfaceTextColor: '#f8fafc',
+  backgroundType: 'image',
+  wallpaperUrl: '',
+  videoCoverUrl: '',
+  videoUrl: '',
 };
 
 export const DEFAULT_SYSTEM_ACTIONS: SystemActionItem[] = [

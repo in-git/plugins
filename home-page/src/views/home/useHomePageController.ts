@@ -6,13 +6,13 @@ import {
   INITIAL_DESKTOP_ITEMS,
 } from '../../data/mockData';
 import {
-  DEFAULT_THEME_PRESET,
   FONT_STACKS,
   REMOTE_FONT_FAMILY,
-  THEME_PRESETS,
   ThemePreset,
+  getDefaultThemePreset,
   getWallpapersFromPresets,
   mergeThemePresets,
+  themePresetToSettings,
 } from '../../data/themePresets';
 import {
   addBookmarkToTrash,
@@ -59,11 +59,7 @@ import {
 } from '../../services/homeConfigApi';
 import { fetchRemoteThemes, normalizeThemePresets } from '../../services/themeApi';
 import { useAuthSession } from './profile/useAuthSession';
-import {
-  DEFAULT_SCREEN_ICON,
-  DEFAULT_SCREEN_TINT,
-  normalizeScreenIcon,
-} from './components/screenPresets';
+import { DEFAULT_SCREEN_ICON, normalizeScreenIcon } from './components/screenPresets';
 
 export type SettingsTab = 'behavior' | 'about' | 'data';
 export type HomeSyncStatus = 'idle' | 'syncing' | 'synced' | 'error' | 'conflict';
@@ -81,6 +77,13 @@ export interface HomeSyncController {
 const CONFIG_SCHEMA_VERSION = 1;
 const SYNC_DEBOUNCE_MS = 1500;
 
+const isDarkTextColor = (value: string): boolean => {
+  const match = value.trim().match(/^#([0-9a-f]{6})$/i);
+  if (!match) return false;
+  const [r, g, b] = [0, 2, 4].map((i) => parseInt(match[1].slice(i, i + 2), 16));
+  return r * 0.299 + g * 0.587 + b * 0.114 < 160;
+};
+
 const STORAGE_KEYS = {
   items: 'wenlong_home_items_v2',
   screens: 'wenlong_home_screens_v1',
@@ -90,7 +93,7 @@ const STORAGE_KEYS = {
 };
 
 const DEFAULT_SCREEN_ID = 'screen-default';
-const DEFAULT_SCREEN_TITLE = '桌面 1';
+const DEFAULT_SCREEN_TITLE = '默认';
 const DEFAULT_SCREEN_CREATED_AT = 0;
 const MAX_SCREEN_ICON_LENGTH = 64 * 1024;
 
@@ -199,8 +202,6 @@ function normalizeScreens(raw: unknown): VirtualScreen[] {
     const icon = sanitizeScreenIcon(
       typeof candidate?.icon === 'string' ? candidate.icon : DEFAULT_SCREEN_ICON
     );
-    const tint =
-      typeof candidate?.tint === 'string' && candidate.tint ? candidate.tint : DEFAULT_SCREEN_TINT;
     const createdAt =
       typeof candidate?.createdAt === 'number' && Number.isFinite(candidate.createdAt)
         ? candidate.createdAt
@@ -211,7 +212,7 @@ function normalizeScreens(raw: unknown): VirtualScreen[] {
       Array.isArray(candidate?.items) ? (candidate.items as DesktopItem[]) : [],
       isDefaultScreen
     );
-    return { id, title, icon, tint, items, createdAt };
+    return { id, title, icon, items, createdAt };
   });
 }
 
@@ -220,7 +221,6 @@ function createDefaultScreen(items: DesktopItem[]): VirtualScreen {
     id: DEFAULT_SCREEN_ID,
     title: DEFAULT_SCREEN_TITLE,
     icon: DEFAULT_SCREEN_ICON,
-    tint: DEFAULT_SCREEN_TINT,
     items: normalizeScreenItems(items),
     createdAt: DEFAULT_SCREEN_CREATED_AT,
   };
@@ -306,7 +306,7 @@ export function useHomePageController() {
     ...DEFAULT_SETTINGS,
     ...loadStored<Partial<AppSettings>>(STORAGE_KEYS.settings, {}),
   }));
-  const [themePresets, setThemePresets] = useState<ThemePreset[]>(THEME_PRESETS);
+  const [themePresets, setThemePresets] = useState<ThemePreset[]>([]);
   const [bookmarks, setBookmarks] = useState<BookmarkEntry[]>([]);
   const [bookmarkFolders, setBookmarkFolders] = useState<BookmarkFolderEntry[]>([]);
   const [bookmarksLoading, setBookmarksLoading] = useState(true);
@@ -790,15 +790,16 @@ export function useHomePageController() {
       ) || wallpapers.find((w) => w.id === settings.wallpaperId);
     if (matched) return matched;
     return {
-      id: settings.wallpaperId || DEFAULT_THEME_PRESET.wallpaperId,
+      id: settings.wallpaperId,
       name: '',
       subtitle: '',
       kind: settings.backgroundType === 'gradient' ? 'gradient' : 'image',
-      src: settings.wallpaperUrl || DEFAULT_THEME_PRESET.wallpaperUrl,
+      src: settings.wallpaperUrl,
     };
   }, [themePresets, settings.wallpaperId, settings.wallpaperUrl, settings.backgroundType]);
 
-  const isLightSurface = false;
+  const isLightSurface =
+    settings.surfaceMode === 'light' || isDarkTextColor(settings.surfaceTextColor);
 
   useEffect(() => {
     document.documentElement.classList.add('dark');
@@ -817,6 +818,16 @@ export function useHomePageController() {
   }, []);
 
   useEffect(() => {
+    const defaultPreset = getDefaultThemePreset(themePresets);
+    if (!defaultPreset) return;
+    setSettings((current) =>
+      current.themePresetId || current.wallpaperUrl || current.customWallpaperUrl
+        ? current
+        : { ...current, ...themePresetToSettings(defaultPreset) }
+    );
+  }, [themePresets]);
+
+  useEffect(() => {
     const timer = window.setTimeout(() => {
       preloadWallpapers(
         getWallpapersFromPresets(themePresets)
@@ -833,11 +844,13 @@ export function useHomePageController() {
     root.style.setProperty('--app-secondary', settings.secondaryColor);
     root.style.setProperty('--app-search-surface', settings.searchSurface);
     root.style.setProperty('--app-screen-bar-surface', settings.screenBarSurface);
+    root.style.setProperty('--app-surface-text', settings.surfaceTextColor);
   }, [
     settings.accentColor,
     settings.secondaryColor,
     settings.searchSurface,
     settings.screenBarSurface,
+    settings.surfaceTextColor,
   ]);
 
   useEffect(() => {
@@ -1253,10 +1266,15 @@ export function useHomePageController() {
     if (!persistScreens(nextScreens, DEFAULT_SCREEN_ID)) return;
     setScreens(nextScreens);
     setActiveScreenId(DEFAULT_SCREEN_ID);
-    setSettings(DEFAULT_SETTINGS);
+    const defaultPreset = getDefaultThemePreset(themePresets);
+    setSettings(
+      defaultPreset
+        ? { ...DEFAULT_SETTINGS, ...themePresetToSettings(defaultPreset) }
+        : DEFAULT_SETTINGS
+    );
     setOpenFolderId(null);
     showToast('已恢复默认桌面与设置');
-  }, [persistScreens, showToast]);
+  }, [persistScreens, showToast, themePresets]);
 
   const openUrlDirect = useCallback(
     (url: string) => {
@@ -1349,25 +1367,20 @@ export function useHomePageController() {
       screenId,
       title,
       icon,
-      tint,
     }: {
       screenId: string | null;
       title: string;
       icon: string;
-      tint: string;
     }) => {
       const trimmed = title.trim().slice(0, 24);
       if (!trimmed) return;
       const safeIcon = sanitizeScreenIcon(icon);
-      const safeTint = typeof tint === 'string' && tint ? tint : DEFAULT_SCREEN_TINT;
       const currentScreens = latestRef.current.screens;
       const currentActiveScreenId = activeScreenIdRef.current;
 
       if (screenId) {
         const next = currentScreens.map((screen) =>
-          screen.id === screenId
-            ? { ...screen, title: trimmed, icon: safeIcon, tint: safeTint }
-            : screen
+          screen.id === screenId ? { ...screen, title: trimmed, icon: safeIcon } : screen
         );
         if (!persistScreens(next, currentActiveScreenId)) return;
         setScreens(next);
@@ -1379,7 +1392,6 @@ export function useHomePageController() {
         id: createId('screen'),
         title: trimmed,
         icon: safeIcon,
-        tint: safeTint,
         items: normalizeScreenItems([], false),
         createdAt: Date.now(),
       };

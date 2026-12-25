@@ -17,6 +17,7 @@ interface ClockAndSearchProps {
   showSearchBar: boolean;
   searchEngine: SearchEngineId;
   openInNewTab: boolean;
+  searchSurface: string;
   isLightSurface: boolean;
   desktopItems: DesktopItem[];
   bookmarks: BookmarkEntry[];
@@ -27,11 +28,19 @@ interface ClockAndSearchProps {
 
 const WEEKDAYS = ['星期日', '星期一', '星期二', '星期三', '星期四', '星期五', '星期六'];
 
+const isLightSearchSurface = (value: string): boolean => {
+  const match = value.trim().match(/rgba?\(\s*(\d+)\s*,\s*(\d+)\s*,\s*(\d+)/);
+  if (!match) return false;
+  const [r, g, b] = [Number(match[1]), Number(match[2]), Number(match[3])];
+  return r * 0.299 + g * 0.587 + b * 0.114 > 160;
+};
+
 export const ClockAndSearch: React.FC<ClockAndSearchProps> = ({
   showClock,
   showSearchBar,
   searchEngine,
   openInNewTab,
+  searchSurface,
   isLightSurface,
   desktopItems,
   bookmarks,
@@ -240,8 +249,6 @@ export const ClockAndSearch: React.FC<ClockAndSearchProps> = ({
     };
   }, [focused, hasQuickMatches]);
 
-  const textColor = isLightSurface ? 'text-slate-900' : 'text-white';
-  const subTextColor = isLightSurface ? 'text-slate-600' : 'text-white/75';
   const matchSectionHeaderClass = `px-4 py-2 text-[11px] font-medium border-b ${
     isLightSurface ? 'text-slate-500 border-slate-100' : 'text-slate-400 border-white/10'
   }`;
@@ -254,19 +261,26 @@ export const ClockAndSearch: React.FC<ClockAndSearchProps> = ({
   const shadowStyle = isLightSurface
     ? undefined
     : { textShadow: '0 2px 18px rgba(0, 0, 0, 0.35)' };
+  const searchLight = isLightSearchSurface(searchSurface);
+  const searchTextColor = searchLight ? '#0f172a' : '#f8fafc';
+  const searchBoxStyle = {
+    backgroundColor: `color-mix(in srgb, ${searchSurface} 45%, transparent)`,
+    color: searchTextColor,
+  };
 
   if (!showClock && !showSearchBar) return null;
 
   return (
     <div ref={containerRef} className="w-full max-w-2xl mx-auto flex flex-col items-center">
       {showClock && (
-        <div className="text-center mb-5 select-none" style={shadowStyle}>
-          <div
-            className={`font-mono-tabular text-6xl font-semibold tracking-tight leading-none ${textColor}`}
-          >
+        <div
+          className="text-center mb-5 select-none"
+          style={{ ...shadowStyle, color: 'var(--app-surface-text)' }}
+        >
+          <div className="font-mono-tabular text-6xl font-semibold tracking-tight leading-none">
             {hours}:{minutes}
           </div>
-          <div className={`mt-2 text-sm font-medium tracking-wide ${subTextColor}`}>
+          <div className="mt-2 text-sm font-medium tracking-wide opacity-75">
             <span>
               {month}月{day}日
             </span>
@@ -280,10 +294,11 @@ export const ClockAndSearch: React.FC<ClockAndSearchProps> = ({
         <div ref={searchBarRef} className="relative z-30 w-full">
           <form
             onSubmit={handleSubmit}
-            className={`relative z-40 flex items-center w-full h-12 rounded-2xl border backdrop-blur-lg transition-all duration-150 focus-within:border-[var(--app-accent)] ${
-              isLightSurface
-                ? 'border-white/60 bg-white/55 text-slate-900 shadow-lg shadow-slate-900/5'
-                : 'border-white/15 bg-slate-900/45 text-white shadow-lg shadow-black/15'
+            style={searchBoxStyle}
+            className={`relative z-40 flex items-center w-full h-12 rounded-2xl border backdrop-blur-lg transition-all duration-150 ${
+              searchLight
+                ? 'border-white/60 shadow-[inset_0_1px_0_rgba(255,255,255,0.6),0_4px_16px_rgba(15,23,42,0.10)]'
+                : 'border-white/25 shadow-[inset_0_1px_0_rgba(255,255,255,0.25),0_4px_16px_rgba(0,0,0,0.20)]'
             }`}
           >
             <Select
@@ -292,9 +307,8 @@ export const ClockAndSearch: React.FC<ClockAndSearchProps> = ({
             >
               <SelectTrigger
                 aria-label="选择搜索引擎"
-                className={`h-12 w-auto min-w-[92px] shrink-0 rounded-none border-0 bg-transparent pl-4 pr-2 text-xs font-medium shadow-none focus:border-0 dark:bg-transparent ${
-                  isLightSurface ? 'text-slate-700' : 'text-white/90'
-                }`}
+                style={{ color: searchTextColor }}
+                className="h-12 w-auto min-w-[92px] shrink-0 rounded-none border-0 bg-transparent pl-4 pr-2 text-xs font-medium opacity-90 shadow-none focus:border-0 dark:bg-transparent"
               >
                 <SelectValue placeholder="搜索引擎" />
               </SelectTrigger>
@@ -303,14 +317,18 @@ export const ClockAndSearch: React.FC<ClockAndSearchProps> = ({
                   event.preventDefault();
                   inputRef.current?.focus();
                 }}
-                className={
-                  isLightSurface
-                    ? 'border-slate-200 bg-white/95 text-slate-800'
-                    : 'border-white/15 bg-slate-900/95 text-slate-100'
-                }
+                style={{
+                  backgroundColor: 'var(--app-search-surface)',
+                  color: searchTextColor,
+                  borderColor: searchLight ? 'rgba(255, 255, 255, 0.6)' : 'rgba(255, 255, 255, 0.25)',
+                }}
               >
                 {(Object.keys(SEARCH_ENGINES) as SearchEngineId[]).map((engineId) => (
-                  <SelectItem key={engineId} value={engineId}>
+                  <SelectItem
+                    key={engineId}
+                    value={engineId}
+                    style={{ color: searchTextColor }}
+                  >
                     {SEARCH_ENGINES[engineId].name}
                   </SelectItem>
                 ))}
@@ -319,7 +337,7 @@ export const ClockAndSearch: React.FC<ClockAndSearchProps> = ({
 
             <div
               className={`w-px h-5 shrink-0 ${
-                isLightSurface ? 'bg-slate-300/70' : 'bg-white/15'
+                searchLight ? 'bg-slate-300/70' : 'bg-white/15'
               }`}
             />
 
@@ -331,10 +349,9 @@ export const ClockAndSearch: React.FC<ClockAndSearchProps> = ({
               onChange={(e) => setQuery(e.target.value)}
               onKeyDown={handleSearchKeyDown}
               placeholder={SEARCH_ENGINES[searchEngine].placeholder}
+              style={{ color: searchTextColor }}
               className={`flex-1 h-full bg-transparent px-3.5 text-sm outline-none ${
-                isLightSurface
-                  ? 'placeholder:text-slate-400 text-slate-900'
-                  : 'placeholder:text-white/45 text-white'
+                searchLight ? 'placeholder:text-slate-400' : 'placeholder:text-white/45'
               }`}
             />
 
@@ -345,10 +362,9 @@ export const ClockAndSearch: React.FC<ClockAndSearchProps> = ({
                   setQuery('');
                   inputRef.current?.focus();
                 }}
-                className={`p-1.5 mr-1 rounded-lg transition-colors ${
-                  isLightSurface
-                    ? 'text-slate-400 hover:text-slate-700 hover:bg-slate-200/60'
-                    : 'text-white/50 hover:text-white hover:bg-white/10'
+                style={{ color: searchTextColor }}
+                className={`p-1.5 mr-1 rounded-lg opacity-50 transition-colors hover:opacity-100 ${
+                  searchLight ? 'hover:bg-slate-200/60' : 'hover:bg-white/10'
                 }`}
                 aria-label="清空搜索"
               >
@@ -356,10 +372,9 @@ export const ClockAndSearch: React.FC<ClockAndSearchProps> = ({
               </button>
             ) : (
               <span
-                className={`hidden sm:inline-block mr-2.5 text-[11px] font-mono-tabular px-1.5 py-0.5 rounded border ${
-                  isLightSurface
-                    ? 'border-slate-300/80 text-slate-400'
-                    : 'border-white/15 text-white/40'
+                style={{ color: searchTextColor }}
+                className={`hidden sm:inline-block mr-2.5 text-[11px] font-mono-tabular px-1.5 py-0.5 rounded border opacity-40 ${
+                  searchLight ? 'border-slate-300/80' : 'border-white/15'
                 }`}
               >
                 /
@@ -368,10 +383,9 @@ export const ClockAndSearch: React.FC<ClockAndSearchProps> = ({
 
             <button
               type="submit"
-              className={`mr-1.5 p-2 rounded-xl transition-colors shrink-0 ${
-                isLightSurface
-                  ? 'text-slate-600 hover:text-blue-600 hover:bg-slate-200/60'
-                  : 'text-white/80 hover:text-white hover:bg-white/10'
+              style={{ color: searchTextColor }}
+              className={`mr-1.5 p-2 rounded-xl opacity-80 transition-colors shrink-0 hover:opacity-100 hover:text-blue-600 ${
+                searchLight ? 'hover:bg-slate-200/60' : 'hover:bg-white/10'
               }`}
               aria-label="搜索"
             >

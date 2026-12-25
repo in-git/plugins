@@ -1,0 +1,936 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>登录弹窗 · UI 重设计</title>
+<style>
+  * { box-sizing: border-box; }
+  :root {
+    --blue: #3b82f6;
+    --blue-600: #2563eb;
+    --ink: #0f172a;
+    --muted: #64748b;
+    --canvas: #f5f5f7;
+    --font: "Plus Jakarta Sans", "Noto Sans SC", -apple-system, BlinkMacSystemFont, "SF Pro Display", "PingFang SC", "Microsoft YaHei", "Segoe UI", sans-serif;
+  }
+  [hidden] { display: none !important; }
+  html, body { margin: 0; padding: 0; }
+  body {
+    font-family: var(--font);
+    background:
+      radial-gradient(1200px 600px at 15% -10%, #e8eefb 0%, transparent 60%),
+      radial-gradient(900px 500px at 100% 0%, #f1e9fb 0%, transparent 55%),
+      var(--canvas);
+    color: var(--ink);
+    -webkit-font-smoothing: antialiased;
+    min-height: 100vh;
+  }
+  .page { max-width: 1160px; margin: 0 auto; padding: 44px 24px 72px; }
+  .ic {
+    width: 16px; height: 16px; flex-shrink: 0;
+    fill: none; stroke: currentColor; stroke-width: 2;
+    stroke-linecap: round; stroke-linejoin: round;
+  }
+  .brand-ic { width: 16px; height: 16px; flex-shrink: 0; display: block; }
+  button:focus-visible { outline: 2px solid #60a5fa; outline-offset: 2px; }
+
+  /* ---------- Header ---------- */
+  .head { padding: 4px 4px 28px; }
+  .eyebrow {
+    display: inline-block; font-size: 11px; font-weight: 700;
+    letter-spacing: .12em; text-transform: uppercase;
+    color: var(--blue-600); background: rgba(37, 99, 235, .08);
+    padding: 5px 10px; border-radius: 999px;
+  }
+  .head h1 { margin: 14px 0 10px; font-size: 34px; font-weight: 700; letter-spacing: -0.03em; }
+  .head p { margin: 0; color: var(--muted); font-size: 14px; line-height: 1.6; max-width: 640px; }
+
+  /* ---------- Stage ---------- */
+  .stage {
+    position: relative; width: 100%; border-radius: 28px; overflow: hidden;
+    isolation: isolate; background: #0f172a;
+    box-shadow: 0 40px 80px -30px rgba(15, 23, 42, .45), 0 0 0 1px rgba(15, 23, 42, .06);
+  }
+  .hero-stage {
+    min-height: 600px; display: flex; align-items: center; justify-content: center;
+    padding: 78px 24px 44px;
+  }
+  .stage-bg { position: absolute; inset: 0; z-index: -2; }
+  .stage-bg img { width: 100%; height: 100%; object-fit: cover; display: block; }
+  .stage-dim { position: absolute; inset: 0; z-index: -1; background: rgba(2, 6, 23, .22); }
+
+  .hero-bar {
+    position: absolute; top: 18px; left: 18px; right: 18px; z-index: 3;
+    display: flex; align-items: center; justify-content: space-between; gap: 10px;
+  }
+  .chip-group {
+    display: inline-flex; padding: 3px; border-radius: 12px;
+    background: rgba(15, 23, 42, .42); border: 1px solid rgba(255, 255, 255, .14);
+    backdrop-filter: blur(24px) saturate(160%); -webkit-backdrop-filter: blur(24px) saturate(160%);
+  }
+  .chip-group button {
+    height: 28px; padding: 0 12px; border: 0; border-radius: 9px; cursor: pointer;
+    background: transparent; color: rgba(255, 255, 255, .68);
+    font-family: inherit; font-size: 12px; font-weight: 600;
+    transition: background .15s, color .15s;
+  }
+  .chip-group button:hover { color: #fff; }
+  .chip-group button.is-active {
+    background: rgba(255, 255, 255, .16); color: #fff;
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, .14);
+  }
+  .hero-open {
+    height: 34px; padding: 0 14px; border-radius: 11px; cursor: pointer;
+    display: inline-flex; align-items: center; gap: 6px;
+    border: 1px solid rgba(255, 255, 255, .18); background: rgba(15, 23, 42, .5); color: #fff;
+    font-family: inherit; font-size: 12px; font-weight: 600;
+    backdrop-filter: blur(24px); -webkit-backdrop-filter: blur(24px);
+    transition: background .15s, border-color .15s;
+  }
+  .hero-open:hover { background: rgba(59, 130, 246, .35); border-color: rgba(96, 165, 250, .7); }
+  .hero-open .ic { width: 14px; height: 14px; }
+  .hero-modal { position: relative; z-index: 1; display: flex; justify-content: center; width: 100%; }
+
+  /* ---------- Login modal (AppModal 规范) ---------- */
+  .lm {
+    --lm-bg: rgba(15, 23, 42, .95);
+    --lm-border: rgba(255, 255, 255, .15);
+    --lm-text: #f1f5f9;
+    --lm-muted: #94a3b8;
+    --lm-head-bg: rgba(2, 6, 23, .5);
+    --lm-line: rgba(255, 255, 255, .15);
+    --lm-hover: rgba(255, 255, 255, .1);
+    --lm-field-bg: rgba(255, 255, 255, .1);
+    --lm-card-bg: rgba(255, 255, 255, .1);
+    --lm-seg-track: rgba(255, 255, 255, .1);
+    --lm-seg-active: #1e293b;
+    --lm-label: #94a3b8;
+    --lm-ph: #64748b;
+    --lm-accent: #3b82f6;
+    --lm-accent-hover: #2563eb;
+    --lm-err: #f87171;
+    --lm-err-bg: rgba(239, 68, 68, .08);
+    --lm-err-line: rgba(239, 68, 68, .28);
+    --lm-ok: #34d399;
+    --lm-ok-bg: rgba(16, 185, 129, .14);
+    --lm-syncing: #60a5fa;
+    --lm-syncing-bg: rgba(59, 130, 246, .16);
+    --lm-warn: #fbbf24;
+    --lm-warn-bg: rgba(245, 158, 11, .12);
+    --lm-warn-line: rgba(245, 158, 11, .3);
+    --lm-danger-bg: rgba(239, 68, 68, .1);
+    --lm-mask: rgba(15, 23, 42, .85);
+
+    position: relative;
+    width: 420px; max-width: 100%;
+    max-height: 92vh;
+    display: flex; flex-direction: column;
+    border-radius: 24px; overflow: hidden;
+    color: var(--lm-text);
+    background: var(--lm-bg);
+    border: 1px solid var(--lm-border);
+    box-shadow: 0 40px 80px -20px rgba(0, 0, 0, .6);
+    backdrop-filter: blur(24px); -webkit-backdrop-filter: blur(24px);
+    font-size: 13px;
+    transition: background .25s, border-color .25s, color .25s;
+  }
+  .lm.is-light {
+    --lm-bg: rgba(255, 255, 255, .95);
+    --lm-border: rgba(15, 23, 42, .08);
+    --lm-text: #0f172a;
+    --lm-muted: #64748b;
+    --lm-head-bg: rgba(248, 250, 252, .9);
+    --lm-line: #e2e8f0;
+    --lm-hover: rgba(15, 23, 42, .06);
+    --lm-field-bg: #f8fafc;
+    --lm-card-bg: rgba(248, 250, 252, .8);
+    --lm-seg-track: #f1f5f9;
+    --lm-seg-active: #ffffff;
+    --lm-label: #475569;
+    --lm-ph: #94a3b8;
+    --lm-err: #dc2626;
+    --lm-err-bg: rgba(239, 68, 68, .06);
+    --lm-err-line: rgba(239, 68, 68, .25);
+    --lm-ok: #059669;
+    --lm-ok-bg: rgba(16, 185, 129, .1);
+    --lm-syncing: #2563eb;
+    --lm-syncing-bg: rgba(59, 130, 246, .1);
+    --lm-warn: #d97706;
+    --lm-warn-bg: rgba(245, 158, 11, .1);
+    --lm-warn-line: rgba(245, 158, 11, .28);
+    --lm-danger-bg: rgba(239, 68, 68, .08);
+    --lm-mask: rgba(255, 255, 255, .85);
+    box-shadow: 0 40px 80px -24px rgba(15, 23, 42, .35);
+  }
+  .lm.is-static { pointer-events: none; box-shadow: 0 24px 50px -22px rgba(0, 0, 0, .55); }
+  .lm.is-light.is-static { box-shadow: 0 24px 50px -24px rgba(15, 23, 42, .32); }
+  .lm.is-loading .lm-close { opacity: .4; pointer-events: none; }
+
+  .lm-head {
+    display: flex; align-items: center; justify-content: space-between; gap: 12px;
+    padding: 16px 24px; flex-shrink: 0;
+    border-bottom: 1px solid var(--lm-line);
+    background: var(--lm-head-bg);
+  }
+  .lm-head-left { display: flex; align-items: center; gap: 10px; min-width: 0; }
+  .lm-logo { width: 28px; height: 28px; object-fit: contain; display: block; flex-shrink: 0; }
+  .lm-title {
+    font-size: 16px; font-weight: 600; letter-spacing: -0.01em;
+    white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+  }
+  .lm-close {
+    width: 32px; height: 32px; border: 0; padding: 0; border-radius: 12px; flex-shrink: 0;
+    display: grid; place-items: center; cursor: pointer;
+    background: transparent; color: var(--lm-muted);
+    transition: background .15s, color .15s, opacity .15s;
+  }
+  .lm-close:hover { background: var(--lm-hover); color: var(--lm-text); }
+  .lm-close .ic { width: 16px; height: 16px; }
+
+  .lm-body {
+    position: relative; padding: 24px;
+    overflow-y: auto; scrollbar-width: none;
+  }
+  .lm-body::-webkit-scrollbar { display: none; }
+
+  /* Segmented switch */
+  .lm-seg {
+    display: flex; gap: 4px; padding: 4px; border-radius: 12px;
+    background: var(--lm-seg-track); margin-bottom: 16px;
+  }
+  .lm-seg-btn {
+    flex: 1; height: 28px; border: 0; border-radius: 8px; cursor: pointer;
+    background: transparent; font-family: inherit; font-size: 12px; font-weight: 500;
+    color: var(--lm-muted); transition: background .15s, color .15s, box-shadow .15s;
+  }
+  .lm-seg-btn:hover { color: var(--lm-text); }
+  .lm-seg-btn.is-active {
+    background: var(--lm-seg-active); color: var(--lm-text);
+    box-shadow: 0 1px 2px rgba(0, 0, 0, .1);
+  }
+
+  /* Fields */
+  .lm-form { display: flex; flex-direction: column; gap: 12px; }
+  .lm-field { display: block; }
+  .lm-label { display: block; margin-bottom: 6px; font-size: 12px; font-weight: 500; color: var(--lm-label); }
+  .lm-control { position: relative; display: flex; align-items: center; }
+  .lm-ic {
+    position: absolute; left: 11px; width: 15px; height: 15px;
+    color: var(--lm-muted); pointer-events: none; transition: color .15s;
+  }
+  .lm-control:focus-within .lm-ic { color: var(--lm-accent); }
+  .lm-control.is-error .lm-ic { color: var(--lm-err); }
+  .lm-input {
+    width: 100%; height: 40px; border-radius: 12px;
+    border: 1px solid var(--lm-line);
+    background: var(--lm-field-bg);
+    padding: 0 12px 0 34px;
+    font-family: inherit; font-size: 14px; color: var(--lm-text); outline: none;
+    transition: border-color .15s, background .15s;
+  }
+  .lm-input::placeholder { color: var(--lm-ph); }
+  .lm-input:focus { border-color: var(--lm-accent); }
+  .lm.is-light .lm-input:focus { background: #ffffff; }
+  .lm-input.is-pwd { padding-right: 38px; }
+  .lm-control.is-error .lm-input { border-color: #ef4444; }
+  .lm-eye {
+    position: absolute; right: 4px; width: 28px; height: 28px;
+    border: 0; padding: 0; border-radius: 8px; cursor: pointer;
+    display: grid; place-items: center; background: transparent; color: var(--lm-muted);
+    transition: background .15s, color .15s;
+  }
+  .lm-eye:hover { background: var(--lm-hover); color: var(--lm-text); }
+  .lm-eye .ic { width: 15px; height: 15px; }
+  .lm-field-err {
+    display: flex; align-items: center; gap: 4px; margin-top: 6px;
+    font-size: 12px; font-weight: 400; color: var(--lm-err);
+  }
+  .lm-field-err .ic { width: 12px; height: 12px; }
+
+  .lm-alert {
+    display: flex; align-items: center; gap: 8px; padding: 9px 12px;
+    border-radius: 12px; border: 1px solid var(--lm-err-line); background: var(--lm-err-bg);
+    color: var(--lm-err); font-size: 12px; font-weight: 500; line-height: 1.45;
+  }
+  .lm-alert .ic { width: 14px; height: 14px; }
+
+  /* Buttons */
+  .lm-btn, .lm-submit {
+    display: inline-flex; align-items: center; justify-content: center; gap: 6px;
+    height: 36px; padding: 0 14px; border-radius: 12px; cursor: pointer; flex-shrink: 0;
+    font-family: inherit; font-size: 12px; font-weight: 500;
+    transition: background .15s, opacity .15s, border-color .15s;
+  }
+  .lm-btn.primary, .lm-submit {
+    border: 0; color: #fff; background: var(--lm-accent);
+  }
+  .lm-btn.primary:hover, .lm-submit:hover { background: var(--lm-accent-hover); }
+  .lm-btn.outline {
+    border: 1px solid var(--lm-line); background: transparent; color: var(--lm-text);
+  }
+  .lm-btn.outline:hover { background: var(--lm-hover); }
+  .lm-btn:disabled, .lm-submit:disabled { opacity: .5; cursor: default; }
+  .lm-btn:disabled { background-color: transparent; }
+  .lm-btn.primary:disabled { background-color: var(--lm-accent); }
+  .lm-btn.tall { height: 40px; padding: 0 16px; }
+  .lm-btn .ic { width: 14px; height: 14px; }
+  .lm-submit { width: 100%; height: 40px; }
+
+  .lm-spin {
+    width: 13px; height: 13px; border-radius: 50%; flex-shrink: 0;
+    border: 2px solid rgba(255, 255, 255, .4); border-top-color: #fff;
+    animation: spin .7s linear infinite;
+  }
+  .lm-spin.accent { width: 22px; height: 22px; border-color: rgba(59, 130, 246, .25); border-top-color: var(--lm-accent); }
+  @keyframes spin { to { transform: rotate(360deg); } }
+
+  .lm-divider {
+    display: flex; align-items: center; gap: 10px; margin: 16px 0 12px;
+    color: var(--lm-muted); font-size: 12px;
+  }
+  .lm-divider::before, .lm-divider::after { content: ""; height: 1px; flex: 1; background: var(--lm-line); }
+
+  .lm-oauth { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+  .lm-oauth-btn {
+    display: inline-flex; align-items: center; justify-content: center; gap: 6px;
+    height: 40px; padding: 0 10px; border-radius: 12px;
+    border: 1px solid var(--lm-line); background: transparent; color: var(--lm-text); cursor: pointer;
+    font-family: inherit; font-size: 12px; font-weight: 500;
+    transition: background .15s, opacity .15s;
+  }
+  .lm-oauth-btn:hover { background: var(--lm-hover); }
+  .lm-oauth-btn:disabled { opacity: .5; cursor: default; background: transparent; }
+  .lm-oauth-btn .ic { width: 14px; height: 14px; }
+  .lm-oauth-btn .brand-ic { width: 16px; height: 16px; }
+
+  /* Profile */
+  .lm-profile { display: flex; flex-direction: column; }
+  .lm-profile-top { display: flex; align-items: center; gap: 12px; margin-bottom: 16px; }
+  .lm-avatar {
+    width: 44px; height: 44px; border-radius: 999px; flex-shrink: 0;
+    display: grid; place-items: center; font-size: 16px; font-weight: 600; color: #fff;
+    background: var(--lm-accent);
+  }
+  .lm-profile-meta { flex: 1; min-width: 0; }
+  .lm-profile-name { font-size: 14px; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .lm-profile-mail { margin-top: 2px; font-size: 12px; color: var(--lm-muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .lm-pill {
+    display: inline-flex; align-items: center; gap: 5px; flex-shrink: 0;
+    height: 24px; padding: 0 9px; border-radius: 999px; font-size: 11px; font-weight: 500; line-height: 1;
+  }
+  .lm-pill .lm-dot { width: 6px; height: 6px; border-radius: 50%; background: currentColor; }
+  .lm-pill.is-ok { color: var(--lm-ok); background: var(--lm-ok-bg); }
+  .lm-pill.is-syncing { color: var(--lm-syncing); background: var(--lm-syncing-bg); }
+  .lm-pill.is-syncing .lm-dot {
+    width: 8px; height: 8px; background: transparent;
+    border: 1.5px solid currentColor; border-top-color: transparent;
+    animation: spin .7s linear infinite;
+  }
+  .lm-pill.is-conflict { color: var(--lm-warn); background: var(--lm-warn-bg); }
+
+  .lm-conflict {
+    margin-bottom: 16px; padding: 12px; border-radius: 12px;
+    border: 1px solid var(--lm-warn-line); background: var(--lm-warn-bg);
+    display: flex; flex-direction: column; gap: 10px;
+  }
+  .lm-conflict-msg { display: flex; align-items: center; gap: 6px; font-size: 12px; font-weight: 500; color: var(--lm-warn); }
+  .lm-conflict-msg .ic { width: 14px; height: 14px; }
+  .lm-conflict-actions { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+
+  .lm-nick-form { display: flex; align-items: flex-end; gap: 8px; }
+  .lm-nick-form .lm-field { flex: 1; min-width: 0; }
+
+  .lm-card {
+    margin-top: 16px; padding: 16px; border-radius: 16px;
+    border: 1px solid var(--lm-line); background: var(--lm-card-bg);
+    display: flex; flex-direction: column; gap: 12px;
+  }
+  .lm-card-title { display: flex; align-items: center; gap: 6px; font-size: 14px; font-weight: 500; color: var(--lm-text); }
+  .lm-card-title .ic { width: 14px; height: 14px; color: var(--lm-muted); }
+  .lm-card-actions { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+  .lm-card-actions .lm-btn { width: 100%; padding: 0 10px; }
+
+  .lm-logout {
+    display: flex; align-items: center; justify-content: center; gap: 6px;
+    width: 100%; height: 40px; margin-top: 16px; padding: 0 14px;
+    border-radius: 12px; cursor: pointer;
+    border: 1px solid var(--lm-err-line); background: transparent;
+    color: var(--lm-err); font-family: inherit; font-size: 12px; font-weight: 500;
+    transition: background .15s, opacity .15s;
+  }
+  .lm-logout:hover { background: var(--lm-danger-bg); }
+  .lm-logout:disabled { opacity: .5; cursor: default; background: transparent; }
+  .lm-logout .ic { width: 14px; height: 14px; }
+
+  .lm-mask {
+    position: absolute; inset: 0; z-index: 6;
+    display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px;
+    background: var(--lm-mask); backdrop-filter: blur(2px); -webkit-backdrop-filter: blur(2px);
+    font-size: 12px; color: var(--lm-muted);
+  }
+  .lm-reopen {
+    height: 40px; padding: 0 18px; border-radius: 12px; cursor: pointer;
+    border: 1px solid rgba(255, 255, 255, .2); background: rgba(15, 23, 42, .55); color: #fff;
+    font-family: inherit; font-size: 12px; font-weight: 500;
+    backdrop-filter: blur(24px); -webkit-backdrop-filter: blur(24px);
+    transition: background .15s, border-color .15s;
+  }
+  .lm-reopen:hover { background: rgba(59, 130, 246, .35); border-color: rgba(96, 165, 250, .7); }
+
+  /* ---------- State panels ---------- */
+  .section { margin-top: 22px; }
+  .section-head { display: flex; align-items: baseline; gap: 10px; margin-bottom: 14px; }
+  .section-head h2 { margin: 0; font-size: 16px; font-weight: 700; letter-spacing: -0.01em; }
+  .section-head span { font-size: 12px; font-weight: 500; color: var(--muted); }
+  .panel {
+    display: flex; flex-direction: column;
+    background: rgba(255, 255, 255, .72); border: 1px solid rgba(15, 23, 42, .06);
+    border-radius: 24px; padding: 20px;
+    box-shadow: 0 10px 30px -18px rgba(15, 23, 42, .25);
+    backdrop-filter: blur(20px); -webkit-backdrop-filter: blur(20px);
+  }
+  .state-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; align-items: stretch; }
+  .state-grid .section-head h2 { font-size: 14px; }
+  .modal-stage {
+    flex: 1; border-radius: 20px; padding: 28px 16px;
+    display: flex; align-items: center; justify-content: center; overflow: hidden;
+    background:
+      radial-gradient(420px 240px at 15% 0%, rgba(59, 130, 246, .22), transparent 65%),
+      linear-gradient(145deg, #0b1220, #1e293b);
+  }
+  .modal-stage.is-light {
+    background:
+      radial-gradient(420px 240px at 15% 0%, rgba(59, 130, 246, .16), transparent 65%),
+      linear-gradient(145deg, #f8fafc, #e2e8f0);
+  }
+
+  /* ---------- Tokens ---------- */
+  .tokens { display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: 12px; }
+  .token {
+    background: rgba(255, 255, 255, .72); border: 1px solid rgba(15, 23, 42, .06);
+    border-radius: 18px; padding: 14px 16px;
+    display: flex; flex-direction: column; gap: 5px;
+    box-shadow: 0 8px 24px -18px rgba(15, 23, 42, .3);
+  }
+  .token-label { font-size: 11px; font-weight: 500; color: var(--muted); }
+  .token-value { font-size: 13px; font-weight: 600; letter-spacing: -0.01em; }
+
+  /* ---------- Overlay demo ---------- */
+  .modal-overlay {
+    position: fixed; inset: 0; z-index: 100;
+    display: flex; align-items: center; justify-content: center; padding: 24px;
+    background: rgba(0, 0, 0, .45);
+    backdrop-filter: blur(4px); -webkit-backdrop-filter: blur(4px);
+    animation: overlayIn .18s ease both;
+  }
+  .demo-bar { position: absolute; top: 20px; right: 24px; z-index: 2; }
+  #demoModal { animation: modalIn .22s cubic-bezier(.2, .8, .2, 1) both; max-width: 100%; }
+  @keyframes overlayIn { from { opacity: 0; } to { opacity: 1; } }
+  @keyframes modalIn { from { opacity: 0; transform: translateY(8px) scale(.98); } to { opacity: 1; transform: none; } }
+
+  .toast {
+    position: fixed; left: 50%; bottom: 28px; z-index: 120;
+    transform: translate(-50%, 8px); opacity: 0; pointer-events: none;
+    padding: 9px 16px; border-radius: 999px; font-size: 12px; font-weight: 500; color: #fff;
+    background: rgba(15, 23, 42, .88); border: 1px solid rgba(255, 255, 255, .15);
+    backdrop-filter: blur(16px); -webkit-backdrop-filter: blur(16px);
+    box-shadow: 0 16px 36px -12px rgba(0, 0, 0, .45);
+    transition: opacity .25s, transform .25s;
+  }
+  .toast.show { opacity: 1; transform: translate(-50%, 0); }
+
+  @media (max-width: 900px) {
+    .page { padding: 28px 16px 56px; }
+    .head h1 { font-size: 28px; }
+    .hero-stage { min-height: 560px; padding: 84px 14px 40px; }
+    .hero-bar { flex-wrap: wrap; }
+    .state-grid { grid-template-columns: 1fr; }
+  }
+  @media (max-width: 400px) {
+    .lm-oauth { grid-template-columns: 1fr; }
+    .lm-oauth-btn { height: 36px; }
+  }
+</style>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <symbol id="i-x" viewBox="0 0 24 24"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></symbol>
+  <symbol id="i-mail" viewBox="0 0 24 24"><rect width="20" height="16" x="2" y="4" rx="2"/><path d="m22 7-8.97 5.7a1.94 1.94 0 0 1-2.06 0L2 7"/></symbol>
+  <symbol id="i-lock" viewBox="0 0 24 24"><rect width="18" height="11" x="3" y="11" rx="2" ry="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></symbol>
+  <symbol id="i-user" viewBox="0 0 24 24"><path d="M19 21v-2a4 4 0 0 0-4-4H9a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></symbol>
+  <symbol id="i-eye" viewBox="0 0 24 24"><path d="M2.062 12.348a1 1 0 0 1 0-.696 10.75 10.75 0 0 1 19.876 0 1 1 0 0 1 0 .696 10.75 10.75 0 0 1-19.876 0"/><circle cx="12" cy="12" r="3"/></symbol>
+  <symbol id="i-eye-off" viewBox="0 0 24 24"><path d="M10.733 5.076a10.744 10.744 0 0 1 11.205 6.575 1 1 0 0 1 0 .696 10.747 10.747 0 0 1-1.444 2.49"/><path d="M14.084 14.158a3 3 0 0 1-4.242-4.242"/><path d="M17.479 17.499a10.75 10.75 0 0 1-15.417-5.151 1 1 0 0 1 0-.696 10.75 10.75 0 0 1 4.446-5.143"/><path d="m2 2 20 20"/></symbol>
+  <symbol id="i-alert" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><line x1="12" x2="12" y1="8" y2="12"/><line x1="12" x2="12.01" y1="16" y2="16"/></symbol>
+  <symbol id="i-upload" viewBox="0 0 24 24"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><path d="m17 8-5-5-5 5"/><path d="M12 3v12"/></symbol>
+  <symbol id="i-download" viewBox="0 0 24 24"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><path d="m7 10 5 5 5-5"/><path d="M12 15V3"/></symbol>
+  <symbol id="i-logout" viewBox="0 0 24 24"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><path d="m16 17 5-5-5-5"/><path d="M21 12H9"/></symbol>
+  <symbol id="i-cloud" viewBox="0 0 24 24"><path d="M17.5 19H9a7 7 0 1 1 6.71-9h1.79a4.5 4.5 0 1 1 0 9Z"/></symbol>
+  <symbol id="i-arrow-up-right" viewBox="0 0 24 24"><path d="M7 7h10v10"/><path d="M7 17 17 7"/></symbol>
+  <symbol id="i-google" viewBox="0 0 24 24">
+    <path fill="#4285F4" d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92c-.26 1.37-1.04 2.53-2.21 3.31v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.09z"/>
+    <path fill="#34A853" d="M12 23c2.97 0 5.46-.98 7.28-2.66l-3.57-2.77c-.98.66-2.23 1.06-3.71 1.06-2.86 0-5.29-1.93-6.16-4.53H2.18v2.84C3.99 20.53 7.7 23 12 23z"/>
+    <path fill="#FBBC05" d="M5.84 14.09c-.22-.66-.35-1.36-.35-2.09s.13-1.43.35-2.09V7.07H2.18C1.43 8.55 1 10.22 1 12s.43 3.45 1.18 4.93l3.66-2.84z"/>
+    <path fill="#EA4335" d="M12 5.38c1.62 0 3.06.56 4.21 1.64l3.15-3.15C17.45 2.09 14.97 1 12 1 7.7 1 3.99 3.47 2.18 7.07l3.66 2.84c.87-2.6 3.3-4.53 6.16-4.53z"/>
+  </symbol>
+  <symbol id="i-github" viewBox="0 0 24 24">
+    <path fill="currentColor" d="M12 .5C5.65.5.5 5.65.5 12c0 5.08 3.29 9.39 7.86 10.91.58.11.79-.25.79-.56v-2.02c-3.2.7-3.88-1.36-3.88-1.36-.52-1.33-1.28-1.69-1.28-1.69-1.05-.72.08-.7.08-.7 1.16.08 1.77 1.19 1.77 1.19 1.03 1.77 2.7 1.26 3.36.96.1-.75.4-1.26.73-1.55-2.55-.29-5.24-1.28-5.24-5.69 0-1.26.45-2.29 1.19-3.1-.12-.29-.52-1.47.11-3.06 0 0 .97-.31 3.18 1.18a11.05 11.05 0 0 1 5.79 0c2.2-1.49 3.17-1.18 3.17-1.18.63 1.59.23 2.77.12 3.06.74.81 1.18 1.84 1.18 3.1 0 4.42-2.69 5.39-5.25 5.68.41.35.78 1.05.78 2.12v3.14c0 .31.21.68.8.56A11.51 11.51 0 0 0 23.5 12C23.5 5.65 18.35.5 12 .5z"/>
+  </symbol>
+</svg>
+
+<div class="page">
+  <header class="head">
+    <span class="eyebrow">UI Redesign</span>
+    <h1>登录弹窗重设计</h1>
+    <p>沿用现有 AppModal 的头部、表面与控件规范，在此之上优化登录、注册与个人中心的输入、反馈与状态呈现。</p>
+  </header>
+
+  <main>
+    <section class="stage hero-stage" aria-label="登录弹窗预览">
+      <div class="stage-bg"><img src="../assets/images/wallpaper_alpine_mist_1795852578493.jpg" alt=""></div>
+      <div class="stage-dim"></div>
+      <div class="hero-bar">
+        <div class="chip-group" id="heroTheme" role="group" aria-label="主题">
+          <button type="button" data-value="dark" class="is-active">深色</button>
+          <button type="button" data-value="light">亮色</button>
+        </div>
+        <button type="button" class="hero-open" id="openDemo">
+          <svg class="ic" aria-hidden="true"><use href="#i-arrow-up-right"></use></svg>打开交互演示
+        </button>
+      </div>
+      <div class="hero-modal" id="heroModal"></div>
+    </section>
+
+    <section class="section">
+      <div class="section-head"><h2>状态</h2><span>静态预览</span></div>
+      <div class="state-grid">
+        <div class="panel">
+          <div class="section-head"><h2>注册模式</h2><span>用户名 · 邮箱 · 密码</span></div>
+          <div class="modal-stage" data-state="register"></div>
+        </div>
+        <div class="panel">
+          <div class="section-head"><h2>校验错误</h2><span>红框与错误提示</span></div>
+          <div class="modal-stage" data-state="error"></div>
+        </div>
+        <div class="panel">
+          <div class="section-head"><h2>提交中</h2><span>蒙层与加载文案</span></div>
+          <div class="modal-stage" data-state="loading"></div>
+        </div>
+        <div class="panel">
+          <div class="section-head"><h2>个人中心</h2><span>已同步 · 深色</span></div>
+          <div class="modal-stage" data-state="profile"></div>
+        </div>
+        <div class="panel">
+          <div class="section-head"><h2>个人中心</h2><span>同步冲突 · 亮色</span></div>
+          <div class="modal-stage is-light" data-state="conflict"></div>
+        </div>
+        <div class="panel">
+          <div class="section-head"><h2>登录</h2><span>亮色主题</span></div>
+          <div class="modal-stage is-light" data-state="light"></div>
+        </div>
+      </div>
+    </section>
+
+    <section class="section">
+      <div class="section-head"><h2>设计参数</h2></div>
+      <div class="tokens">
+        <div class="token"><span class="token-label">弹窗</span><span class="token-value">宽 420 · 圆角 24 · 内边距 24</span></div>
+        <div class="token"><span class="token-label">头部</span><span class="token-value">Logo 28 · 标题 16 · 高 60</span></div>
+        <div class="token"><span class="token-label">分段切换</span><span class="token-value">高 36 · 滑块圆角 8 · 白/深灰</span></div>
+        <div class="token"><span class="token-label">输入框</span><span class="token-value">高 40 · 圆角 12 · 图标 15</span></div>
+        <div class="token"><span class="token-label">主按钮</span><span class="token-value">高 40 · 圆角 12 · 主色 #3B82F6</span></div>
+        <div class="token"><span class="token-label">第三方登录</span><span class="token-value">双列 · 高 40 · 图标 16</span></div>
+      </div>
+    </section>
+  </main>
+</div>
+
+<div class="modal-overlay" id="demoOverlay" hidden>
+  <div class="demo-bar">
+    <div class="chip-group" id="demoTheme" role="group" aria-label="主题">
+      <button type="button" data-value="dark" class="is-active">深色</button>
+      <button type="button" data-value="light">亮色</button>
+    </div>
+  </div>
+  <div id="demoModal"></div>
+</div>
+
+<div class="toast" id="toast" role="status"></div>
+
+<script>
+(function () {
+  const svg = (name, cls = 'ic') => `<svg class="${cls}" aria-hidden="true"><use href="#i-${name}"></use></svg>`;
+  const brand = (name) => `<svg class="brand-ic" aria-hidden="true"><use href="#i-${name}"></use></svg>`;
+  const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+
+  const toastEl = document.getElementById('toast');
+  let toastTimer = null;
+  function toast(msg) {
+    toastEl.textContent = msg;
+    toastEl.classList.add('show');
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => toastEl.classList.remove('show'), 2000);
+  }
+
+  /* ---------- Modal rendering ---------- */
+  function renderField(vm, opts) {
+    const { key, label, icon, type = 'text', placeholder = '', autocomplete = 'off', eye = false } = opts;
+    const message = vm.fieldErrors[key];
+    const hasError = !!message || vm.alertField === key;
+    const value = vm.values[key] || '';
+    const inputType = eye ? (vm.showPwd ? 'text' : 'password') : type;
+    return `<label class="lm-field">
+      <span class="lm-label">${label}</span>
+      <div class="lm-control${hasError ? ' is-error' : ''}">
+        ${svg(icon, 'ic lm-ic')}
+        <input class="lm-input${eye ? ' is-pwd' : ''}" data-field="${key}" type="${inputType}" placeholder="${esc(placeholder)}" autocomplete="${autocomplete}" value="${esc(value)}" spellcheck="false"${vm.isStatic ? ' readonly' : ''}>
+        ${eye ? `<button type="button" class="lm-eye" data-action="eye" aria-label="${vm.showPwd ? '隐藏密码' : '显示密码'}">${svg(vm.showPwd ? 'eye-off' : 'eye')}</button>` : ''}
+      </div>
+      ${message ? `<span class="lm-field-err">${svg('alert')}<span>${esc(message)}</span></span>` : ''}
+    </label>`;
+  }
+
+  function renderAuth(vm) {
+    const isReg = vm.mode === 'register';
+    const seg = `<div class="lm-seg" role="tablist" aria-label="账号方式">
+      <button type="button" role="tab" aria-selected="${!isReg}" class="lm-seg-btn${!isReg ? ' is-active' : ''}" data-action="tab" data-tab="login">登录</button>
+      <button type="button" role="tab" aria-selected="${isReg}" class="lm-seg-btn${isReg ? ' is-active' : ''}" data-action="tab" data-tab="register">注册</button>
+    </div>`;
+    const fields = [
+      ...(isReg ? [renderField(vm, { key: 'username', label: '用户名', icon: 'user', placeholder: '输入用户名', autocomplete: 'username' })] : []),
+      renderField(vm, { key: 'email', label: '邮箱', icon: 'mail', type: 'email', placeholder: 'name@example.com', autocomplete: 'email' }),
+      renderField(vm, { key: 'password', label: '密码', icon: 'lock', placeholder: '至少 6 位字符', autocomplete: isReg ? 'new-password' : 'current-password', eye: true }),
+    ].join('');
+    return `<div class="lm-auth">
+      ${seg}
+      <form class="lm-form" data-form="auth" novalidate>
+        ${fields}
+        ${vm.alert ? `<div class="lm-alert" role="alert">${svg('alert')}<span>${esc(vm.alert)}</span></div>` : ''}
+        <button type="submit" class="lm-submit"${vm.loading ? ' disabled' : ''}>${vm.loading ? '<span class="lm-spin"></span>' : ''}${isReg ? '注册' : '登录'}</button>
+      </form>
+      <div class="lm-divider"><span>或</span></div>
+      <div class="lm-oauth">
+        <button type="button" class="lm-oauth-btn" data-action="oauth">${brand('google')}Google 登录</button>
+        <button type="button" class="lm-oauth-btn" data-action="oauth">${brand('github')}GitHub 登录</button>
+      </div>
+    </div>`;
+  }
+
+  function renderProfile(vm) {
+    const u = vm.profile;
+    const initial = (u.username || '?').slice(0, 1).toUpperCase();
+    const pills = {
+      synced: ['is-ok', '已同步'],
+      syncing: ['is-syncing', '同步中'],
+      conflict: ['is-conflict', '存在冲突'],
+    };
+    const pill = pills[vm.sync] || pills.synced;
+    let status = '';
+    if (vm.sync === 'conflict') {
+      status = `<div class="lm-conflict">
+        <div class="lm-conflict-msg">${svg('alert')}<span>云端与本地配置不一致</span></div>
+        <div class="lm-conflict-actions">
+          <button type="button" class="lm-btn outline" data-action="resolve" data-side="remote"${vm.loading ? ' disabled' : ''}>使用云端</button>
+          <button type="button" class="lm-btn primary" data-action="resolve" data-side="local"${vm.loading ? ' disabled' : ''}>使用本地</button>
+        </div>
+      </div>`;
+    }
+    const nickChanged = !!vm.nickname.trim() && vm.nickname.trim() !== u.username;
+    return `<div class="lm-profile">
+      <div class="lm-profile-top">
+        <div class="lm-avatar">${esc(initial)}</div>
+        <div class="lm-profile-meta">
+          <div class="lm-profile-name">${esc(u.username)}</div>
+          <div class="lm-profile-mail">${esc(u.email)}</div>
+        </div>
+        <span class="lm-pill ${pill[0]}"><span class="lm-dot"></span>${pill[1]}</span>
+      </div>
+      ${status}
+      <form class="lm-nick-form" data-form="nick" novalidate>
+        <label class="lm-field">
+          <span class="lm-label">昵称</span>
+          <div class="lm-control">
+            ${svg('user', 'ic lm-ic')}
+            <input class="lm-input" data-field="nickname" type="text" maxlength="24" autocomplete="off" value="${esc(vm.nickname)}" spellcheck="false"${vm.isStatic ? ' readonly' : ''}>
+          </div>
+        </label>
+        <button type="submit" class="lm-btn primary tall"${!nickChanged || vm.loading ? ' disabled' : ''}>保存</button>
+      </form>
+      <div class="lm-card">
+        <div class="lm-card-title">${svg('cloud')}<span>云端配置</span></div>
+        <div class="lm-card-actions">
+          <button type="button" class="lm-btn outline" data-action="sync" data-side="upload"${vm.loading || vm.sync === 'syncing' ? ' disabled' : ''}>${svg('upload')}上传到云端</button>
+          <button type="button" class="lm-btn outline" data-action="sync" data-side="download"${vm.loading || vm.sync === 'syncing' ? ' disabled' : ''}>${svg('download')}从云端下载</button>
+        </div>
+      </div>
+      <button type="button" class="lm-logout" data-action="logout"${vm.loading ? ' disabled' : ''}>${svg('logout')}退出登录</button>
+    </div>`;
+  }
+
+  function renderModal(vm) {
+    const data = Object.assign({ values: {}, fieldErrors: {}, profile: { username: '', email: '' }, nickname: '' }, vm);
+    const view = data.view || 'auth';
+    const light = data.theme === 'light';
+    const inner = view === 'profile' ? renderProfile(data) : renderAuth(data);
+    const mask = data.loading && data.loadingText
+      ? `<div class="lm-mask"><span class="lm-spin accent"></span><span>${esc(data.loadingText)}</span></div>`
+      : '';
+    return `<div class="lm${light ? ' is-light' : ''}${data.isStatic ? ' is-static' : ''}${data.loading ? ' is-loading' : ''}" role="dialog" aria-modal="true" aria-label="个人中心">
+      <div class="lm-head">
+        <div class="lm-head-left">
+          <img class="lm-logo" src="../logo.webp" alt="文龙办公主页">
+          <div class="lm-title">个人中心</div>
+        </div>
+        <button type="button" class="lm-close" data-action="close" aria-label="关闭">${svg('x')}</button>
+      </div>
+      <div class="lm-body">
+        ${inner}
+        ${mask}
+      </div>
+    </div>`;
+  }
+
+  /* ---------- Static state panels ---------- */
+  const staticStates = {
+    register: {
+      theme: 'dark', view: 'auth', mode: 'register', isStatic: true,
+      values: { username: 'wenlong', email: 'wenlong@example.com', password: 'demo123456' },
+    },
+    error: {
+      theme: 'dark', view: 'auth', mode: 'login', isStatic: true,
+      values: { email: 'wenlong@example.com', password: 'demo123456' },
+      alert: '邮箱或密码错误', alertField: 'password',
+    },
+    loading: {
+      theme: 'dark', view: 'auth', mode: 'login', isStatic: true,
+      values: { email: 'wenlong@example.com', password: 'demo123456' },
+      loading: true, loadingText: '登录中...',
+    },
+    profile: {
+      theme: 'dark', view: 'profile', isStatic: true,
+      profile: { username: '文龙', email: 'wenlong@example.com' },
+      nickname: '文龙', sync: 'synced',
+    },
+    conflict: {
+      theme: 'light', view: 'profile', isStatic: true,
+      profile: { username: '文龙', email: 'wenlong@example.com' },
+      nickname: '文龙', sync: 'conflict',
+    },
+    light: {
+      theme: 'light', view: 'auth', mode: 'login', isStatic: true,
+      values: { email: 'wenlong@example.com', password: '' },
+    },
+  };
+  document.querySelectorAll('[data-state]').forEach((el) => {
+    const vm = staticStates[el.dataset.state];
+    if (vm) el.innerHTML = renderModal(vm);
+  });
+
+  /* ---------- Interactive demo controller ---------- */
+  function createDemo(root, initial, onClose) {
+    const st = Object.assign({
+      theme: 'dark', view: 'auth', mode: 'login',
+      values: { username: '', email: '', password: '' },
+      showPwd: false, fieldErrors: {}, alert: null, alertField: null,
+      loading: false, loadingText: '',
+      profile: { username: '文龙', email: 'wenlong@example.com' },
+      nickname: '文龙', sync: 'synced', closed: false,
+    }, initial || {});
+    let timer = null;
+    const clearTimer = () => { if (timer) { clearTimeout(timer); timer = null; } };
+
+    function set(patch) {
+      Object.assign(st, patch);
+      render();
+    }
+
+    function render() {
+      if (st.closed) {
+        root.innerHTML = `<button type="button" class="lm-reopen" data-action="reopen">重新打开登录弹窗</button>`;
+        return;
+      }
+      root.innerHTML = renderModal(st);
+    }
+
+    function simulateSync(ms, msg) {
+      if (st.sync === 'syncing' || st.loading) return;
+      clearTimer();
+      set({ sync: 'syncing' });
+      timer = setTimeout(() => {
+        set({ sync: 'synced' });
+        if (msg) toast(msg);
+      }, ms);
+    }
+
+    root.addEventListener('click', (e) => {
+      const btn = e.target.closest('[data-action]');
+      if (!btn) return;
+      const action = btn.dataset.action;
+
+      if (action === 'tab') {
+        if (st.mode === btn.dataset.tab) return;
+        clearTimer();
+        set({ mode: btn.dataset.tab, alert: null, alertField: null, fieldErrors: {}, showPwd: false });
+      } else if (action === 'eye') {
+        e.preventDefault();
+        const input = root.querySelector('input[data-field="password"]');
+        st.showPwd = !st.showPwd;
+        if (input) input.type = st.showPwd ? 'text' : 'password';
+        btn.innerHTML = svg(st.showPwd ? 'eye-off' : 'eye');
+        btn.setAttribute('aria-label', st.showPwd ? '隐藏密码' : '显示密码');
+      } else if (action === 'close') {
+        if (onClose) onClose();
+        else set({ closed: true });
+      } else if (action === 'reopen') {
+        set({ closed: false });
+      } else if (action === 'oauth') {
+        toast('演示环境不会跳转第三方授权');
+      } else if (action === 'resolve') {
+        simulateSync(600, btn.dataset.side === 'remote' ? '已使用云端配置' : '已使用本地配置');
+      } else if (action === 'sync') {
+        simulateSync(900, btn.dataset.side === 'upload' ? '已上传到云端' : '已下载云端配置');
+      } else if (action === 'logout') {
+        clearTimer();
+        set({
+          view: 'auth', mode: 'login', loading: false, loadingText: '',
+          values: { username: '', email: '', password: '' },
+          fieldErrors: {}, alert: null, alertField: null, showPwd: false, sync: 'synced',
+        });
+        toast('已退出登录');
+      }
+    });
+
+    root.addEventListener('input', (e) => {
+      const input = e.target.closest('[data-field]');
+      if (!input) return;
+      const key = input.dataset.field;
+      if (key === 'nickname') {
+        st.nickname = input.value;
+        const saveBtn = root.querySelector('.lm-nick-form button[type="submit"]');
+        if (saveBtn) saveBtn.disabled = !st.nickname.trim() || st.nickname.trim() === st.profile.username;
+        return;
+      }
+      st.values[key] = input.value;
+      if (st.fieldErrors[key]) delete st.fieldErrors[key];
+      const control = input.closest('.lm-control');
+      if (control) control.classList.remove('is-error');
+      const fieldEl = input.closest('.lm-field');
+      const errEl = fieldEl && fieldEl.querySelector('.lm-field-err');
+      if (errEl) errEl.remove();
+      if (st.alert || st.alertField) {
+        const alertEl = root.querySelector('.lm-alert');
+        if (alertEl) alertEl.remove();
+        st.alert = null;
+        st.alertField = null;
+      }
+    });
+
+    root.addEventListener('submit', (e) => {
+      const form = e.target;
+      if (!form || !form.dataset || !form.dataset.form) return;
+      e.preventDefault();
+      if (st.loading) return;
+
+      if (form.dataset.form === 'nick') {
+        const name = st.nickname.trim();
+        if (!name || name === st.profile.username) return;
+        clearTimer();
+        st.nickname = name;
+        st.loading = true;
+        st.loadingText = '保存中...';
+        render();
+        timer = setTimeout(() => {
+          st.loading = false;
+          st.loadingText = '';
+          st.profile = Object.assign({}, st.profile, { username: name });
+          set({ sync: 'synced' });
+          toast('昵称已更新');
+        }, 650);
+        return;
+      }
+
+      const isReg = st.mode === 'register';
+      const email = (st.values.email || '').trim();
+      const errs = {};
+      if (isReg && (st.values.username || '').trim().length < 3) errs.username = '用户名至少 3 位';
+      if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) errs.email = '邮箱格式不正确';
+      if ((st.values.password || '').length < 6) errs.password = isReg ? '密码格式不符合要求' : '密码至少 6 位';
+      if (Object.keys(errs).length) {
+        set({ fieldErrors: errs, alert: null, alertField: null });
+        return;
+      }
+
+      clearTimer();
+      st.loading = true;
+      st.loadingText = isReg ? '注册中...' : '登录中...';
+      render();
+      timer = setTimeout(() => {
+        const name = isReg ? st.values.username.trim() : email.split('@')[0];
+        set({
+          view: 'profile', loading: false, loadingText: '',
+          values: Object.assign({}, st.values, { password: '' }),
+          fieldErrors: {}, alert: null, alertField: null, showPwd: false,
+          profile: { username: name, email }, nickname: name, sync: 'synced',
+        });
+        toast(isReg ? '注册成功' : '登录成功');
+      }, 900);
+    });
+
+    render();
+    return { set, get: () => st, clearTimer };
+  }
+
+  /* ---------- Page wiring ---------- */
+  const hero = createDemo(document.getElementById('heroModal'), { theme: 'dark' });
+
+  function syncChips(group, value) {
+    group.querySelectorAll('button[data-value]').forEach((btn) => {
+      btn.classList.toggle('is-active', btn.dataset.value === value);
+    });
+  }
+  function bindChips(group, onChange) {
+    group.addEventListener('click', (e) => {
+      const btn = e.target.closest('button[data-value]');
+      if (!btn) return;
+      syncChips(group, btn.dataset.value);
+      onChange(btn.dataset.value);
+    });
+  }
+  bindChips(document.getElementById('heroTheme'), (value) => hero.set({ theme: value }));
+
+  const overlay = document.getElementById('demoOverlay');
+  const demoThemeGroup = document.getElementById('demoTheme');
+  let demo = null;
+
+  function closeOverlay() {
+    if (demo) {
+      demo.clearTimer();
+      if (demo.get().loading) demo.set({ loading: false, loadingText: '' });
+    }
+    overlay.hidden = true;
+  }
+
+  bindChips(demoThemeGroup, (value) => {
+    if (demo) demo.set({ theme: value });
+  });
+
+  document.getElementById('openDemo').addEventListener('click', () => {
+    if (!demo) {
+      const theme = hero.get().theme;
+      syncChips(demoThemeGroup, theme);
+      demo = createDemo(document.getElementById('demoModal'), { theme }, closeOverlay);
+    }
+    overlay.hidden = false;
+    demo.set({ closed: false });
+  });
+
+  overlay.addEventListener('click', (e) => {
+    if (e.target === overlay) closeOverlay();
+  });
+  document.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape' && !overlay.hidden) closeOverlay();
+  });
+})();
+</script>
+</body>
+</html>

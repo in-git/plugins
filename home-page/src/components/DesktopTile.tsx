@@ -83,7 +83,7 @@ export const DesktopTile: React.FC<DesktopTileProps> = ({
               type="button"
               style={{ width: 'var(--tile-size)', height: 'var(--tile-size)' }}
               className={cn(
-                'relative flex items-center justify-center rounded-[20px] border backdrop-blur-xl transition-all duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500',
+                'relative flex items-center justify-center rounded-[20px] border transition-all duration-150 focus-visible:outline-none',
                 cardSurfaceClass,
                 iconButtonCursorClass,
                 isInsideTarget
@@ -193,7 +193,7 @@ export const FolderTilePreview: React.FC<FolderTilePreviewProps> = ({
   const previewItems = folder.items.slice(0, 4);
   const previewBg = isLightSurface ? '#eee' : undefined;
   return (
-    <div className="grid h-[90%] w-[90%] grid-cols-2 grid-rows-2 gap-1 rounded-2xl border border-white/15 bg-white/12 p-1.5 backdrop-blur-md">
+    <div className="grid h-[90%] w-[90%] grid-cols-2 grid-rows-2 gap-1 rounded-2xl border border-white/15 bg-white/12 p-1.5">
       {previewItems.length === 0 ? (
         <div className="col-span-2 row-span-2 flex items-center justify-center text-[11px] opacity-45">
           空

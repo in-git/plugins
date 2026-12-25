@@ -31,6 +31,7 @@ export interface AppModalProps {
   body?: React.ReactNode;
   bodyClassName?: string;
   contentClassName?: string;
+  onContentScroll?: React.UIEventHandler<HTMLDivElement>;
   footer?: React.ReactNode;
   footerClassName?: string;
   dialogClassName?: string;
@@ -52,6 +53,7 @@ export const AppModal: React.FC<AppModalProps> = ({
   body,
   bodyClassName,
   contentClassName,
+  onContentScroll,
   footer,
   footerClassName,
   dialogClassName,
@@ -116,7 +118,10 @@ export const AppModal: React.FC<AppModalProps> = ({
         {body ?? (
           <div className={cn('flex-1 flex min-h-0', bodyClassName)}>
             {sidebar}
-            <div className={cn('flex-1 overflow-y-auto desk-scroll p-6', contentClassName)}>
+            <div
+              onScroll={onContentScroll}
+              className={cn('flex-1 overflow-y-auto desk-scroll p-6', contentClassName)}
+            >
               {description && header && <DialogDescription className="mb-4">{description}</DialogDescription>}
               {children}
             </div>

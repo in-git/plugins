@@ -14,9 +14,6 @@ import {
 import { cn } from '@/lib/utils';
 
 export const DEFAULT_SCREEN_ICON = 'monitor';
-export const DEFAULT_SCREEN_TINT = '#3b82f6';
-
-export const SCREEN_TINTS = ['#3b82f6', '#8b5cf6', '#10b981', '#f59e0b', '#ec4899', '#06b6d4'];
 
 type IconComponent = React.ComponentType<{ className?: string; style?: React.CSSProperties }>;
 
@@ -63,10 +60,9 @@ export function normalizeScreenIcon(icon: string | undefined): string {
 
 export const ScreenIcon: React.FC<{
   icon: string;
-  tint?: string;
   isLightSurface?: boolean;
   className?: string;
-}> = ({ icon, tint = DEFAULT_SCREEN_TINT, isLightSurface = false, className }) => {
+}> = ({ icon, isLightSurface = false, className }) => {
   if (isImageScreenIcon(icon)) {
     return (
       <img
@@ -77,6 +73,8 @@ export const ScreenIcon: React.FC<{
     );
   }
   const Icon = ICON_MAP.get(icon) ?? Monitor;
-  const color = isLightSurface ? tint : `color-mix(in srgb, ${tint} 76%, white)`;
+  const color = isLightSurface
+    ? 'var(--app-accent)'
+    : 'color-mix(in srgb, var(--app-accent) 76%, white)';
   return <Icon className={cn('h-4 w-4 shrink-0', className)} style={{ color }} />;
 };

@@ -5,6 +5,7 @@ import { DesktopGrid } from './components/DesktopGrid';
 import { ScreenBar } from './components/ScreenBar';
 import { HomePageController } from './useHomePageController';
 import { ModalHost } from './ModalHost';
+import { useCachedImageUrl } from '../../utils/wallpaperCache';
 import { isWallpaperReady, preloadWallpaper } from '../../utils/wallpaperLoader';
 
 interface DesktopViewProps {
@@ -18,6 +19,7 @@ interface BackdropLayer {
 }
 
 const WallpaperLayerView: React.FC<{ layer: BackdropLayer; alt: string }> = ({ layer, alt }) => {
+  const imageSrc = useCachedImageUrl(layer.kind === 'image' ? layer.src : '');
   const style: React.CSSProperties = {
     filter: layer.blur > 0 ? `blur(${layer.blur}px)` : undefined,
     transform: layer.blur > 0 ? 'scale(1.06)' : undefined,
@@ -34,7 +36,7 @@ const WallpaperLayerView: React.FC<{ layer: BackdropLayer; alt: string }> = ({ l
   return (
     <img
       data-wallpaper
-      src={layer.src}
+      src={imageSrc}
       alt={alt}
       referrerPolicy="no-referrer"
       draggable={false}
@@ -183,6 +185,7 @@ export const DesktopView: React.FC<DesktopViewProps> = ({ controller }) => {
             showSearchBar={settings.showSearchBar}
             searchEngine={settings.searchEngine}
             openInNewTab={settings.openInNewTab}
+            searchSurface={settings.searchSurface}
             isLightSurface={isLightSurface}
             desktopItems={controller.desktopItems}
             bookmarks={controller.bookmarks}
