@@ -356,7 +356,7 @@ export const ClockAndSearch: React.FC<ClockAndSearchProps> = ({
               placeholder={SEARCH_ENGINES[searchEngine].placeholder}
               style={{ color: searchTextColor }}
               className={`flex-1 h-full bg-transparent px-3.5 text-sm outline-none ${
-                searchLight ? 'placeholder:text-slate-400' : 'placeholder:text-white/45'
+                searchLight ? 'placeholder:text-slate-500' : 'placeholder:text-white/70'
               }`}
             />
 

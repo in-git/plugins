@@ -30,7 +30,7 @@ export const FavoritesModal: React.FC<FavoritesModalProps> = (props) => {
           }
         }}
         onDrop={handleOverlayDrop}
-        className="fixed inset-0 z-50 flex items-center justify-center bg-black/45 backdrop-blur-sm p-6"
+        className="fixed inset-0 z-50 flex items-center justify-center bg-black/10 dark:bg-black/50 backdrop-blur-xs p-6"
       >
         {draggingBookmark && (
           <div className="pointer-events-none absolute bottom-10 left-1/2 -translate-x-1/2 z-[60] px-4 py-2 rounded-xl bg-blue-600 text-white text-xs font-medium shadow-xl">
@@ -45,9 +45,9 @@ export const FavoritesModal: React.FC<FavoritesModalProps> = (props) => {
           onClick={(e) => e.stopPropagation()}
           onDragOver={(e) => e.stopPropagation()}
           onDrop={(e) => e.stopPropagation()}
-          className="w-[min(92vw,150vh)] h-[min(82vh,62vw)] max-h-[90vh] flex flex-col rounded-3xl border border-slate-200/80 dark:border-[var(--app-dark-border)] bg-white/95 dark:bg-[var(--app-dark-surface-strong)] backdrop-blur-2xl shadow-2xl overflow-hidden text-slate-900 dark:text-[var(--app-dark-text)]"
+          className="w-[min(92vw,150vh)] h-[min(82vh,62vw)] max-h-[90vh] flex flex-col rounded-3xl border border-[var(--app-modal-border)] bg-[var(--app-modal-surface)] backdrop-blur-2xl shadow-[0_24px_80px_rgba(0,0,0,0.18)] dark:shadow-[0_24px_80px_rgba(0,0,0,0.55)] overflow-hidden text-[var(--app-modal-text)]"
         >
-          <div className="flex items-center justify-between px-6 py-4 border-b border-slate-200/80 dark:border-[var(--app-dark-border)] shrink-0 bg-slate-50/90 dark:bg-slate-950/50">
+          <div className="flex items-center justify-between px-6 py-4 border-b border-[var(--app-modal-border)] shrink-0 bg-[var(--app-modal-bar)]">
             <div className="flex items-center gap-3">
               <div className="w-9 h-9 rounded-xl bg-blue-600/12 text-blue-600 dark:text-blue-400 flex items-center justify-center">
                 <Bookmark className="w-4 h-4" />

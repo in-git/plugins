@@ -1,5 +1,5 @@
 import React, { useEffect, useRef } from 'react';
-import { Button, HintTooltip } from '../../../components/ui';
+import { Button } from '../../../components/ui';
 import {
   Bookmark,
   ExternalLink,
@@ -79,19 +79,17 @@ export const ContextMenu: React.FC<ContextMenuProps> = ({
     >
       {target.kind === 'desktop' ? (
         <>
-          <HintTooltip label="新建文件夹" side="right">
-            <Button
-              variant="ghost"
-              className="w-full h-auto justify-start gap-2.5 px-3.5 py-2 text-xs font-normal text-slate-800 dark:text-[var(--app-dark-text)]"
-              onClick={() => {
-                onCreateFolder();
-                onClose();
-              }}
-            >
-              <FolderPlus className="w-3.5 h-3.5 opacity-70" />
-              <span>新建文件夹</span>
-            </Button>
-          </HintTooltip>
+          <Button
+            variant="ghost"
+            className="w-full h-auto justify-start gap-2.5 px-3.5 py-2 text-xs font-normal text-slate-800 dark:text-[var(--app-dark-text)]"
+            onClick={() => {
+              onCreateFolder();
+              onClose();
+            }}
+          >
+            <FolderPlus className="w-3.5 h-3.5 opacity-70" />
+            <span>新建文件夹</span>
+          </Button>
           <button
             type="button"
             onClick={() => {

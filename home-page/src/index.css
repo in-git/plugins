@@ -26,6 +26,12 @@
     --app-search-surface: rgba(15, 23, 42, 0.55);
     --app-screen-bar-surface: rgba(2, 6, 23, 0.40);
     --app-surface-text: #ffffff;
+    --app-modal-surface: #ffffff;
+    --app-modal-bar: #f2f2f7;
+    --app-modal-sidebar: #e5e5ea;
+    --app-modal-border: rgba(0, 0, 0, 0.08);
+    --app-modal-text: #1d1d1f;
+    --app-modal-muted: #6e6e73;
     font-family: var(--app-font);
     -webkit-font-smoothing: antialiased;
     -moz-osx-font-smoothing: grayscale;
@@ -39,6 +45,12 @@
     --app-dark-border-strong: rgba(255, 255, 255, 0.35);
     --app-dark-text: #ffffff;
     --app-dark-muted: rgba(255, 255, 255, 0.65);
+    --app-modal-surface: #1c1c1e;
+    --app-modal-bar: #2c2c2e;
+    --app-modal-sidebar: #3a3a3c;
+    --app-modal-border: rgba(255, 255, 255, 0.12);
+    --app-modal-text: #f5f5f7;
+    --app-modal-muted: #98989d;
   }
 
   html,

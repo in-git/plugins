@@ -71,7 +71,7 @@ export const SiteEditModal: React.FC<SiteEditModalProps> = ({
       exit={{ opacity: 0 }}
       transition={{ duration: 0.16 }}
       onClick={onClose}
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/45 backdrop-blur-sm p-6"
+      className="fixed inset-0 z-50 flex items-center justify-center bg-black/10 dark:bg-black/50 backdrop-blur-xs p-6"
     >
       <motion.div
         initial={{ opacity: 0, scale: 0.96, y: 10 }}
@@ -79,9 +79,9 @@ export const SiteEditModal: React.FC<SiteEditModalProps> = ({
         exit={{ opacity: 0, scale: 0.96, y: 6 }}
         transition={{ duration: 0.18, ease: [0.16, 1, 0.3, 1] }}
         onClick={(e) => e.stopPropagation()}
-        className="w-[min(92vw,560px)] max-h-[min(82vh,380px,60vw)] flex flex-col rounded-3xl border border-slate-200/80 dark:border-[var(--app-dark-border)] bg-white/95 dark:bg-[var(--app-dark-surface-strong)] backdrop-blur-2xl shadow-2xl overflow-hidden text-slate-900 dark:text-[var(--app-dark-text)]"
+        className="w-[min(92vw,560px)] max-h-[min(82vh,380px,60vw)] flex flex-col rounded-3xl border border-[var(--app-modal-border)] bg-[var(--app-modal-surface)] backdrop-blur-2xl shadow-[0_24px_80px_rgba(0,0,0,0.18)] dark:shadow-[0_24px_80px_rgba(0,0,0,0.55)] overflow-hidden text-[var(--app-modal-text)]"
       >
-        <div className="flex items-center justify-between px-5 py-4 border-b border-slate-200/80 dark:border-[var(--app-dark-border)]">
+        <div className="flex items-center justify-between px-5 py-4 border-b border-[var(--app-modal-border)] bg-[var(--app-modal-bar)]">
           <div className="flex items-center gap-2.5">
             <div className="w-9 h-9 rounded-xl bg-blue-600/12 text-blue-600 dark:text-blue-400 flex items-center justify-center">
               <Pencil className="w-4 h-4" />

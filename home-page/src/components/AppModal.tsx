@@ -7,7 +7,10 @@ import { Dialog, DialogContent, DialogDescription, DialogTitle } from './ui/dial
 export type AppModalSize = 'xs' | 'sm' | 'md' | 'lg' | 'xl' | 'cover' | 'full';
 
 export const APP_MODAL_DIALOG_CLASS =
-  'w-full max-h-[90vh] flex flex-col rounded-3xl border border-slate-200/80 dark:border-[var(--app-dark-border)] bg-white/95 dark:bg-[var(--app-dark-surface-strong)] backdrop-blur-2xl shadow-2xl overflow-hidden text-slate-900 dark:text-[var(--app-dark-text)]';
+  'w-full max-h-[90vh] flex flex-col rounded-3xl border border-[var(--app-modal-border)] bg-[var(--app-modal-surface)] backdrop-blur-2xl shadow-[0_24px_80px_rgba(0,0,0,0.18)] dark:shadow-[0_24px_80px_rgba(0,0,0,0.55)] overflow-hidden text-[var(--app-modal-text)]';
+
+export const APP_MODAL_SIDEBAR_CLASS =
+  'w-48 shrink-0 border-r border-[var(--app-modal-border)] bg-[var(--app-modal-sidebar)] p-3.5 space-y-1';
 
 const SIZE_CLASS: Record<AppModalSize, string> = {
   xs: 'sm:max-w-[360px]',
@@ -77,7 +80,7 @@ export const AppModal: React.FC<AppModalProps> = ({
 
         <div
           className={cn(
-            'flex items-center justify-between gap-3 px-6 py-4 border-b border-slate-200/80 dark:border-[var(--app-dark-border)] shrink-0 bg-slate-50/90 dark:bg-slate-950/50',
+            'flex items-center justify-between gap-3 px-6 py-3 border-b border-[var(--app-modal-border)] shrink-0 bg-[var(--app-modal-bar)]',
             headerClassName
           )}
         >
@@ -85,14 +88,14 @@ export const AppModal: React.FC<AppModalProps> = ({
             {header ?? (
               <>
                 {icon && (
-                  <div className="w-9 h-9 rounded-xl bg-slate-100 dark:bg-[var(--app-dark-surface-soft)] text-slate-700 dark:text-[var(--app-dark-text)] flex items-center justify-center shrink-0">
+                  <div className="w-8 h-8 rounded-lg bg-white dark:bg-[var(--app-modal-sidebar)] text-slate-700 dark:text-[var(--app-modal-text)] flex items-center justify-center shrink-0">
                     {icon}
                   </div>
                 )}
                 <div className="min-w-0">
                   <h2 className="text-base font-semibold tracking-tight truncate">{title}</h2>
                   {description && (
-                    <p className="text-xs text-slate-500 dark:text-[var(--app-dark-muted)] mt-0.5 truncate">
+                    <p className="text-xs text-[var(--app-modal-muted)] mt-0.5 truncate">
                       {description}
                     </p>
                   )}
@@ -108,7 +111,7 @@ export const AppModal: React.FC<AppModalProps> = ({
               variant="ghost"
               aria-label={closeLabel}
               onClick={onClose}
-              className="shrink-0 text-slate-500 dark:text-[var(--app-dark-muted)]"
+              className="shrink-0 text-[var(--app-modal-muted)] hover:bg-black/5 hover:text-[var(--app-modal-text)] dark:hover:bg-white/10"
             >
               <X className="w-4 h-4" />
             </Button>
@@ -131,7 +134,7 @@ export const AppModal: React.FC<AppModalProps> = ({
         {footer && (
           <div
             className={cn(
-              'flex items-center justify-end gap-2 px-6 py-4 border-t border-slate-200/80 dark:border-[var(--app-dark-border)] bg-slate-50/60 dark:bg-[var(--app-dark-surface-soft)] shrink-0',
+              'flex items-center justify-end gap-2 px-6 py-4 border-t border-[var(--app-modal-border)] bg-[var(--app-modal-bar)] shrink-0',
               footerClassName
             )}
           >

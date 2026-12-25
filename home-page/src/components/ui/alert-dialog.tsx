@@ -26,15 +26,15 @@ export const ConfirmDialog: React.FC<ConfirmDialogProps> = ({
   return (
     <AlertDialogPrimitive.Root open={open} onOpenChange={onOpenChange}>
       <AlertDialogPrimitive.Portal>
-        <AlertDialogPrimitive.Overlay className="fixed inset-0 z-50 bg-black/45 backdrop-blur-sm" />
+        <AlertDialogPrimitive.Overlay className="fixed inset-0 z-50 bg-black/10 dark:bg-black/50 backdrop-blur-xs" />
         <AlertDialogPrimitive.Content
           className={cn(
             'fixed left-1/2 top-1/2 z-50 w-[min(440px,92vw)] -translate-x-1/2 -translate-y-1/2',
-            'rounded-3xl border border-slate-200/80 dark:border-[var(--app-dark-border)] bg-white/95 dark:bg-[var(--app-dark-surface-strong)]',
-            'backdrop-blur-2xl shadow-2xl text-slate-900 dark:text-[var(--app-dark-text)] outline-none'
+            'rounded-3xl border border-[var(--app-modal-border)] bg-[var(--app-modal-surface)]',
+            'backdrop-blur-2xl shadow-[0_24px_80px_rgba(0,0,0,0.18)] dark:shadow-[0_24px_80px_rgba(0,0,0,0.55)] text-[var(--app-modal-text)] outline-none'
           )}
         >
-          <div className="flex items-center justify-between gap-3 px-6 py-4 border-b border-slate-200/80 dark:border-[var(--app-dark-border)]">
+          <div className="flex items-center justify-between gap-3 px-6 py-4 border-b border-[var(--app-modal-border)] bg-[var(--app-modal-bar)]">
             <AlertDialogPrimitive.Title className="text-base font-semibold tracking-tight">
               {title}
             </AlertDialogPrimitive.Title>
@@ -44,7 +44,7 @@ export const ConfirmDialog: React.FC<ConfirmDialogProps> = ({
                 size="icon-sm"
                 variant="ghost"
                 aria-label={closeLabel}
-                className="shrink-0 text-slate-500 dark:text-[var(--app-dark-muted)]"
+                className="shrink-0 text-[var(--app-modal-muted)] hover:bg-black/5 hover:text-[var(--app-modal-text)] dark:hover:bg-white/10"
               >
                 <X className="w-4 h-4" />
               </Button>
@@ -55,7 +55,7 @@ export const ConfirmDialog: React.FC<ConfirmDialogProps> = ({
             {description}
           </AlertDialogPrimitive.Description>
 
-          <div className="flex items-center justify-end px-6 py-4 border-t border-slate-200/80 dark:border-[var(--app-dark-border)] bg-slate-50/60 dark:bg-[var(--app-dark-surface-soft)]">
+          <div className="flex items-center justify-end px-6 py-4 border-t border-[var(--app-modal-border)] bg-[var(--app-modal-bar)]">
             <AlertDialogPrimitive.Action asChild>
               <Button type="button" variant="destructive" onClick={onConfirm}>
                 {confirmLabel}

@@ -1,6 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { Check, Image as ImageIcon, Link2, Palette, Upload } from 'lucide-react';
 import { AppModal } from '../../../components';
+import { APP_MODAL_SIDEBAR_CLASS } from '../../../components/AppModal';
 import { FONT_STACKS, ThemePreset } from '../../../data/themePresets';
 import { fetchRemoteWallpapers, getCachedDefaultWallpapers } from '../../../services/themeApi';
 import { AppSettings, WallpaperOption } from '../../../types';
@@ -215,7 +216,7 @@ export const WallpaperModal: React.FC<WallpaperModalProps> = ({
       className={`w-full flex items-center gap-2.5 px-3 py-2.5 rounded-xl text-xs font-medium transition-colors ${
         activeTab === id
           ? 'bg-[var(--app-accent)] text-white'
-          : 'text-slate-600 dark:text-[var(--app-dark-muted)] hover:bg-slate-200/60 dark:hover:bg-[var(--app-dark-surface-soft)]'
+          : 'text-slate-600 dark:text-[var(--app-dark-muted)] hover:bg-black/5 dark:hover:bg-white/10'
       }`}
     >
       <span className="shrink-0">{icon}</span>
@@ -230,7 +231,7 @@ export const WallpaperModal: React.FC<WallpaperModalProps> = ({
       title="壁纸设置"
       icon={<ImageIcon className="w-4 h-4" />}
       sidebar={
-        <aside className="w-48 shrink-0 border-r border-slate-200/80 dark:border-[var(--app-dark-border)] p-3.5 bg-slate-100/80 dark:bg-black/30 space-y-1">
+        <aside className={APP_MODAL_SIDEBAR_CLASS}>
           {sidebarButton('themes', '主题配色', <Palette className="w-4 h-4" />)}
           {sidebarButton('gallery', '壁纸选择', <ImageIcon className="w-4 h-4" />)}
           {sidebarButton('custom', '自定义', <Link2 className="w-4 h-4" />)}

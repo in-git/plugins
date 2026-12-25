@@ -66,7 +66,7 @@ export const FavoritesSidebar: React.FC<FavoritesSidebarProps> = ({ controller }
                 ? 'ring-2 ring-blue-500 bg-blue-500/20 text-blue-700 dark:text-blue-300'
                 : active
                   ? 'bg-blue-600 text-white'
-                  : 'text-slate-600 dark:text-[var(--app-dark-muted)] hover:bg-slate-100 dark:hover:bg-[var(--app-dark-surface-soft)]'
+                  : 'text-slate-600 dark:text-[var(--app-dark-muted)] hover:bg-black/5 dark:hover:bg-white/10'
             }`}
           >
             <button
@@ -122,8 +122,8 @@ export const FavoritesSidebar: React.FC<FavoritesSidebarProps> = ({ controller }
         onDragOver={(e) => handleSidebarDragOver(e, ALL_KEY)}
         onDragLeave={(e) => handleSidebarDragLeave(e, ALL_KEY)}
         onDrop={(e) => handleSidebarDrop(e, null, ALL_KEY)}
-        className={`shrink-0 border-r border-slate-200/80 dark:border-[var(--app-dark-border)] p-4 overflow-y-auto desk-scroll ${
-          sidebarDropKey === ALL_KEY ? 'bg-blue-500/10' : ''
+        className={`shrink-0 border-r border-[var(--app-modal-border)] p-4 overflow-y-auto desk-scroll ${
+          sidebarDropKey === ALL_KEY ? 'bg-blue-500/10' : 'bg-[var(--app-modal-sidebar)]'
         }`}
       >
         <div className="mb-2 text-[11px] font-medium text-slate-500 dark:text-[var(--app-dark-muted)]">
@@ -139,7 +139,7 @@ export const FavoritesSidebar: React.FC<FavoritesSidebarProps> = ({ controller }
                 ? 'ring-2 ring-blue-500 bg-blue-500/20 text-blue-700 dark:text-blue-300'
                 : selectedKey === ALL_KEY
                   ? 'bg-blue-600 text-white'
-                  : 'text-slate-600 dark:text-[var(--app-dark-muted)] hover:bg-slate-100 dark:hover:bg-[var(--app-dark-surface-soft)]'
+                  : 'text-slate-600 dark:text-[var(--app-dark-muted)] hover:bg-black/5 dark:hover:bg-white/10'
             }`}
           >
             <Bookmark className="w-3.5 h-3.5 shrink-0 opacity-75" />
@@ -165,7 +165,7 @@ export const FavoritesSidebar: React.FC<FavoritesSidebarProps> = ({ controller }
             className={`w-full flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-medium transition-colors ${
               selectedKey === TRASH_KEY
                 ? 'bg-blue-600 text-white'
-                : 'text-slate-600 dark:text-[var(--app-dark-muted)] hover:bg-slate-100 dark:hover:bg-[var(--app-dark-surface-soft)]'
+                : 'text-slate-600 dark:text-[var(--app-dark-muted)] hover:bg-black/5 dark:hover:bg-white/10'
             }`}
           >
             <Trash2 className="w-3.5 h-3.5 shrink-0 opacity-75" />

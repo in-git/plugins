@@ -137,7 +137,7 @@ export const FolderModal: React.FC<FolderModalProps> = ({
         updateDraggedId(null);
         updateDropTarget(null);
       }}
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/45 backdrop-blur-sm p-6"
+      className="fixed inset-0 z-50 flex items-center justify-center bg-black/10 dark:bg-black/50 backdrop-blur-xs p-6"
     >
       <motion.div
         initial={{ opacity: 0, scale: 0.95, y: 8 }}
@@ -147,9 +147,9 @@ export const FolderModal: React.FC<FolderModalProps> = ({
         onClick={(e) => e.stopPropagation()}
         onDragOver={(e) => e.stopPropagation()}
         onDrop={(e) => e.stopPropagation()}
-        className="w-[min(92vw,150vh)] h-[min(82vh,62vw)] max-h-[90vh] rounded-3xl border border-slate-200/80 dark:border-[var(--app-dark-border)] bg-white/95 dark:bg-[var(--app-dark-surface-strong)] backdrop-blur-2xl shadow-2xl overflow-hidden text-slate-900 dark:text-[var(--app-dark-text)] flex flex-col"
+        className="w-[min(92vw,150vh)] h-[min(82vh,62vw)] max-h-[90vh] rounded-3xl border border-[var(--app-modal-border)] bg-[var(--app-modal-surface)] backdrop-blur-2xl shadow-[0_24px_80px_rgba(0,0,0,0.18)] dark:shadow-[0_24px_80px_rgba(0,0,0,0.55)] overflow-hidden text-[var(--app-modal-text)] flex flex-col"
       >
-        <div className="px-6 py-4 border-b border-slate-200/70 dark:border-[var(--app-dark-border)] shrink-0 bg-slate-50/90 dark:bg-slate-950/50">
+        <div className="px-6 py-4 border-b border-[var(--app-modal-border)] shrink-0 bg-[var(--app-modal-bar)]">
           {breadcrumbs.length > 1 && (
             <div className="flex items-center gap-1 text-xs text-slate-500 dark:text-[var(--app-dark-muted)] mb-3 overflow-x-auto">
               {breadcrumbs.map((crumb, idx) => {
