@@ -64,13 +64,13 @@ GitHub 登录在局域网下的回调地址要求：
 | `GEMINI_API_KEY` | Gemini API 密钥，用于 AI 生成提示词功能 |
 | `GITHUB_CLIENT_ID` | GitHub OAuth App 的 Client ID，用于 GitHub 登录 |
 | `GITHUB_CLIENT_SECRET` | GitHub OAuth App 的 Client Secret，仅服务端使用 |
-| `GITHUB_CALLBACK_URL` | 线上 GitHub OAuth 回调地址，默认 `https://mx2d.cn/prompt-note/`，需与线上 OAuth App 的 Authorization callback URL 一致 |
+| `GITHUB_CALLBACK_URL` | 线上 GitHub OAuth 回调地址，默认 `https://mx2d.cn/prompt-note`，需与线上 OAuth App 的 Authorization callback URL 一致 |
 | `GITHUB_DEV_CLIENT_ID` | 本地开发用 GitHub OAuth App 的 Client ID（localhost 或内网 IP 请求时启用） |
 | `GITHUB_DEV_CLIENT_SECRET` | 本地开发用 GitHub OAuth App 的 Client Secret |
 | `GITHUB_DEV_CALLBACK_URL` | 本地/局域网开发回调地址，必须与 GitHub OAuth App 注册的回调地址完全一致（当前为 `http://<本机IP>:3030/`）；改后需重启 API 服务 |
 
 GitHub 登录配置：GitHub OAuth App 的 Authorization callback URL 只能精确匹配一个地址，因此线上与本地各建一个应用（GitHub → Settings → Developer settings → OAuth Apps → New OAuth App）：
-- 线上应用：Homepage URL 与 Authorization callback URL 均填 `https://mx2d.cn/prompt-note/`，Client ID / Client Secret 填入 `GITHUB_CLIENT_ID` / `GITHUB_CLIENT_SECRET`。
+- 线上应用：Homepage URL 与 Authorization callback URL 均填 `https://mx2d.cn/prompt-note`，Client ID / Client Secret 填入 `GITHUB_CLIENT_ID` / `GITHUB_CLIENT_SECRET`。
 - 本地应用：Homepage URL 与 Authorization callback URL 均填 `http://localhost:3030/`，Client ID / Client Secret 填入 `.env` 的 `GITHUB_DEV_CLIENT_ID` / `GITHUB_DEV_CLIENT_SECRET`。服务端会按请求来源自动切换，本地开发访问 `http://localhost:3030` 即使用本地应用。
 
 > 注意：线上接口部署的是 `server/index.ts`。若线上 API 未包含 GitHub OAuth 路由（`/api/auth/github/url`、`/api/auth/github/exchange`），前台点击“使用 GitHub 登录”会返回 **404 Cannot GET /api/auth/github/url**，需要重新部署 API 服务后才会生效。

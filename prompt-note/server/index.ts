@@ -879,7 +879,7 @@ interface GithubOAuthConfig {
 const GITHUB_PROD_CONFIG: GithubOAuthConfig = {
   clientId: process.env.GITHUB_CLIENT_ID?.trim() || '',
   clientSecret: process.env.GITHUB_CLIENT_SECRET?.trim() || '',
-  callbackUrl: process.env.GITHUB_CALLBACK_URL?.trim() || 'https://mx2d.cn/prompt-note/',
+  callbackUrl: process.env.GITHUB_CALLBACK_URL?.trim() || 'https://mx2d.cn/prompt-note',
 };
 // 本地开发用单独的 OAuth App（Authorization callback URL 填 http://localhost:3030/）
 const GITHUB_DEV_CONFIG: GithubOAuthConfig = {
