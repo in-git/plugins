@@ -1,6 +1,7 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { motion } from 'motion/react';
-import { Heart, LayoutGrid, Plus, Sparkles, Tags } from 'lucide-react';
+import { Download, Heart, LayoutGrid, Plus, Sparkles, Tags, Upload, X } from 'lucide-react';
+import { toast } from 'sonner';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { CategoryFilterBar } from '../components/filters/CategoryFilterBar';
 import { getDefaultColumnCount, MasonryGrid } from '../components/masonry/MasonryGrid';
@@ -14,6 +15,7 @@ import { useCopyToClipboard } from '../hooks/useCopyToClipboard';
 import { CreatePromptPayload, PromptCard, PromptCategory } from '../types/prompt';
 import { useIncrementalPagination } from '../hooks/useIncrementalPagination';
 import { collectFilterCategories, countCategories } from '../utils/categories';
+import { CloudCardsBackup, MyCardsImportResult, parseCloudBackup } from '../utils/cloudBackup';
 
 type TabKey = 'all' | 'favorites' | 'created';
 
@@ -35,6 +37,7 @@ export function MyPromptsPage() {
     deleteCustomPrompt,
     isLocalCard,
     updateLocalPrompt,
+    reload,
   } = usePromptStore();
   const { categories, userCategories } = useCategories();
   const { copiedId, copyText } = useCopyToClipboard();
@@ -45,9 +48,93 @@ export function MyPromptsPage() {
       ? 'created'
       : 'all';
 
+  const [importPreview, setImportPreview] = useState<{
+    backup: CloudCardsBackup;
+    fileName: string;
+  } | null>(null);
+  const [importMode, setImportMode] = useState<'merge' | 'replace'>('merge');
+  const [importBusy, setImportBusy] = useState(false);
+  const importInputRef = useRef<HTMLInputElement>(null);
+
   const handleCreate = () => {
     if (!requireAuth('/myprompts')) return;
     navigate('/create');
+  };
+
+  // 前台导出：仅导出当前用户收藏与自己创建的卡片，不包含全站卡片
+  const handleExport = async () => {
+    try {
+      const res = await fetch('/api/my-cards/export');
+      if (!res.ok) throw new Error(`HTTP ${res.status}`);
+      const backup = (await res.json()) as { cards?: PromptCard[] };
+      const cards = backup.cards ?? [];
+      if (cards.length === 0) {
+        toast.error('暂无可导出的卡片');
+        return;
+      }
+      const blob = new Blob([JSON.stringify(backup, null, 2)], {
+        type: 'application/json;charset=utf-8',
+      });
+      const url = URL.createObjectURL(blob);
+      const stamp = new Date().toISOString().replace(/[:.]/g, '-').slice(0, 16);
+      const anchor = document.createElement('a');
+      anchor.href = url;
+      anchor.download = `promptnote-my-cards-${stamp}.json`;
+      document.body.appendChild(anchor);
+      anchor.click();
+      anchor.remove();
+      URL.revokeObjectURL(url);
+      toast.success(`已导出 ${cards.length} 张卡片（我的收藏与创建）`);
+    } catch {
+      toast.error('导出失败，请稍后重试');
+    }
+  };
+
+  // 前台导入：恢复备份中的卡片为自己的卡片，并恢复收藏关系
+  const handleImportFile = async (event: React.ChangeEvent<HTMLInputElement>) => {
+    const file = event.target.files?.[0];
+    if (!file) return;
+    try {
+      const backup = parseCloudBackup(await file.text());
+      setImportPreview({ backup, fileName: file.name });
+      setImportMode('merge');
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : '导入失败');
+    } finally {
+      event.target.value = '';
+    }
+  };
+
+  const handleConfirmImport = async () => {
+    if (!importPreview) return;
+    if (
+      importMode === 'replace' &&
+      !window.confirm('覆盖导入会清空你当前创建的卡片与收藏（不影响全站卡片和他人数据），此操作不可撤销。是否继续？')
+    ) {
+      return;
+    }
+    setImportBusy(true);
+    try {
+      const res = await fetch('/api/my-cards/import', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ backup: importPreview.backup, mode: importMode }),
+      });
+      if (!res.ok) {
+        const error = (await res.json().catch(() => null)) as { error?: string } | null;
+        throw new Error(error?.error || `HTTP ${res.status}`);
+      }
+      const data = (await res.json()) as MyCardsImportResult;
+      setImportPreview(null);
+      toast.success(
+        `导入完成：新增 ${data.added} 张，跳过 ${data.skipped} 张，恢复收藏 ${data.favoritesAdded} 个`
+      );
+      reload();
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : '导入失败，请稍后重试');
+    } finally {
+      setImportBusy(false);
+    }
   };
 
   const myPrompts = useMemo(
@@ -180,6 +267,34 @@ export function MyPromptsPage() {
           </h1>
         </div>
         <div className="mt-1 flex flex-wrap items-center justify-end gap-2">
+          <input
+            ref={importInputRef}
+            type="file"
+            accept=".json,application/json"
+            onChange={(e) => void handleImportFile(e)}
+            className="hidden"
+            aria-label="选择导入文件"
+          />
+          <button
+            type="button"
+            onClick={() => importInputRef.current?.click()}
+            aria-label="导入我的卡片"
+            title="导入备份文件中的卡片与收藏"
+            className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-full border border-black/[0.1] bg-white text-[#1D1D1F] text-[13px] font-medium whitespace-nowrap hover:bg-[#F5F5F7] transition-colors cursor-pointer"
+          >
+            <Upload className="w-4 h-4" strokeWidth={2} />
+            导入
+          </button>
+          <button
+            type="button"
+            onClick={() => void handleExport()}
+            aria-label="导出我的卡片"
+            title="导出我的收藏与自己创建的卡片"
+            className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-full border border-black/[0.1] bg-white text-[#1D1D1F] text-[13px] font-medium whitespace-nowrap hover:bg-[#F5F5F7] transition-colors cursor-pointer"
+          >
+            <Download className="w-4 h-4" strokeWidth={2} />
+            导出
+          </button>
           <button
             type="button"
             onClick={handleCreate}
@@ -332,6 +447,88 @@ export function MyPromptsPage() {
         onEditLocal={setEditingLocal}
         isLocal={isLocalCard}
       />
+
+      {importPreview && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
+          <div className="absolute inset-0 bg-black/35" onClick={() => setImportPreview(null)} />
+          <motion.div
+            initial={{ opacity: 0, scale: 0.96 }}
+            animate={{ opacity: 1, scale: 1 }}
+            className="relative z-10 w-full max-w-md rounded-[22px] bg-white p-6 shadow-[0_24px_80px_rgba(0,0,0,0.22)]"
+          >
+            <div className="flex items-start justify-between gap-4">
+              <h2 className="text-[18px] font-bold text-[#1D1D1F]">导入我的卡片</h2>
+              <button
+                type="button"
+                onClick={() => setImportPreview(null)}
+                className="h-8 w-8 rounded-full bg-black/[0.05] hover:bg-black/[0.1] flex items-center justify-center cursor-pointer"
+                aria-label="关闭"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+            <p className="mt-2 text-[12px] text-[#86868B] leading-[1.6] break-all">
+              {importPreview.fileName} · {importPreview.backup.cards.length} 张卡片 ·{' '}
+              {importPreview.backup.favoriteIds.length} 个收藏关系
+            </p>
+
+            <div className="mt-5 space-y-2">
+              <label className="flex gap-3 p-3 rounded-xl border border-black/[0.08] cursor-pointer">
+                <input
+                  type="radio"
+                  name="my-cards-import-mode"
+                  checked={importMode === 'merge'}
+                  onChange={() => setImportMode('merge')}
+                  className="mt-1 accent-[#0071E3]"
+                />
+                <span>
+                  <span className="block text-[13px] font-semibold text-[#1D1D1F]">
+                    合并导入（推荐）
+                  </span>
+                  <span className="block mt-0.5 text-[11px] text-[#86868B] leading-[1.5]">
+                    保留现有卡片与收藏；已存在的卡片直接跳过，仅新增缺失卡片并恢复收藏。
+                  </span>
+                </span>
+              </label>
+              <label className="flex gap-3 p-3 rounded-xl border border-black/[0.08] cursor-pointer">
+                <input
+                  type="radio"
+                  name="my-cards-import-mode"
+                  checked={importMode === 'replace'}
+                  onChange={() => setImportMode('replace')}
+                  className="mt-1 accent-[#FF3B30]"
+                />
+                <span>
+                  <span className="block text-[13px] font-semibold text-[#1D1D1F]">
+                    覆盖我的卡片
+                  </span>
+                  <span className="block mt-0.5 text-[11px] text-[#86868B] leading-[1.5]">
+                    清空你当前创建的卡片与收藏，仅保留备份文件中的内容；不影响全站卡片与他人数据。
+                  </span>
+                </span>
+              </label>
+            </div>
+
+            <div className="mt-6 flex justify-end gap-3">
+              <button
+                type="button"
+                onClick={() => setImportPreview(null)}
+                className="px-5 py-2.5 rounded-full border border-black/[0.1] text-[13px] cursor-pointer"
+              >
+                取消
+              </button>
+              <button
+                type="button"
+                onClick={() => void handleConfirmImport()}
+                disabled={importBusy}
+                className="px-5 py-2.5 rounded-full bg-[#1D1D1F] text-white text-[13px] font-medium cursor-pointer disabled:opacity-50"
+              >
+                {importBusy ? '导入中…' : '确认导入'}
+              </button>
+            </div>
+          </motion.div>
+        </div>
+      )}
     </motion.main>
   );
 }

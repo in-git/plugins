@@ -879,7 +879,7 @@ interface GithubOAuthConfig {
 const GITHUB_PROD_CONFIG: GithubOAuthConfig = {
   clientId: process.env.GITHUB_CLIENT_ID?.trim() || '',
   clientSecret: process.env.GITHUB_CLIENT_SECRET?.trim() || '',
-  callbackUrl: process.env.GITHUB_CALLBACK_URL?.trim() || 'https://mx2d.cn/prompt-note/',
+  callbackUrl: process.env.GITHUB_CALLBACK_URL?.trim() || 'https://mx2d.cn/prompt-note',
 };
 // 本地开发用单独的 OAuth App（Authorization callback URL 填 http://localhost:3030/）
 const GITHUB_DEV_CONFIG: GithubOAuthConfig = {
@@ -2197,13 +2197,13 @@ function normalizeBackupCard(value: unknown, index: number): PromptCard {
   };
 }
 
-function insertPromptCard(card: PromptCard, id: string): void {
+function insertPromptCard(card: PromptCard, id: string, ownerId: string | null = null): void {
   db.prepare(`
     INSERT INTO prompts
       (id, title, description, cover_quote, highlight_text, prompt_content,
        categories, style_id, height_preset, created_at, updated_at, is_visible, is_custom,
-       style_config, variable_defaults, cover_image, cover_tone, is_recommended)
-    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+       owner_id, style_config, variable_defaults, cover_image, cover_tone, is_recommended)
+    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
   `).run(
     id,
     card.title,
@@ -2218,6 +2218,7 @@ function insertPromptCard(card: PromptCard, id: string): void {
     card.updatedAt,
     card.isVisible ? 1 : 0,
     card.isCustom ? 1 : 0,
+    ownerId,
     card.styleConfig ? JSON.stringify(card.styleConfig) : null,
     card.variableDefaults && Object.keys(card.variableDefaults).length
       ? JSON.stringify(card.variableDefaults)
@@ -2227,6 +2228,128 @@ function insertPromptCard(card: PromptCard, id: string): void {
     card.isRecommended ? 1 : 0
   );
 }
+
+// 前台个人导出：仅当前用户收藏与创建的卡片，不含全站公开卡片
+app.get('/api/my-cards/export', requireUser, (req, res) => {
+  const user = (req as UserRequest).user!;
+  const favoriteIds = (
+    db
+      .prepare('SELECT prompt_id FROM favorites WHERE user_id = ? ORDER BY created_at DESC')
+      .all(user.id) as { prompt_id: string }[]
+  ).map((r) => r.prompt_id);
+  const rows = db
+    .prepare(
+      `SELECT DISTINCT p.* FROM prompts p
+       WHERE p.owner_id = ?
+          OR p.id IN (SELECT prompt_id FROM favorites WHERE user_id = ?)
+       ORDER BY p.created_at DESC`
+    )
+    .all(user.id, user.id) as unknown as PromptRow[];
+  const cardIds = new Set(rows.map((row) => row.id));
+  const categoryRows = db
+    .prepare(
+      'SELECT id, name, sort_order, created_at FROM categories ORDER BY sort_order, created_at'
+    )
+    .all() as { id: string; name: string; sort_order: number; created_at: number }[];
+  res.json({
+    app: 'prompt-note',
+    type: CLOUD_BACKUP_TYPE,
+    version: CLOUD_BACKUP_VERSION,
+    exportedAt: new Date().toISOString(),
+    cards: rows.map((row) => rowToCard(row, new Set(favoriteIds))),
+    categories: categoryRows.map((c) => ({
+      id: c.id,
+      name: c.name,
+      sortOrder: c.sort_order,
+      createdAt: c.created_at,
+    })),
+    favoriteIds: favoriteIds.filter((id) => cardIds.has(id)),
+  });
+});
+
+// 前台个人导入：将备份卡片恢复为当前用户自己的卡片，并恢复其收藏关系，不改动全站/他人数据
+app.post('/api/my-cards/import', requireUser, (req, res) => {
+  const user = (req as UserRequest).user!;
+  const { backup, mode } = (req.body ?? {}) as { backup?: unknown; mode?: unknown };
+  if (!backup || typeof backup !== 'object') {
+    res.status(400).json({ error: '备份文件内容不正确' });
+    return;
+  }
+  const b = backup as Record<string, unknown>;
+  if (
+    b.app !== 'prompt-note' ||
+    b.type !== CLOUD_BACKUP_TYPE ||
+    b.version !== CLOUD_BACKUP_VERSION ||
+    !Array.isArray(b.cards)
+  ) {
+    res.status(400).json({ error: '不是有效的云端卡片备份文件' });
+    return;
+  }
+  const importMode = mode === 'replace' ? 'replace' : 'merge';
+  let cards: PromptCard[];
+  try {
+    cards = b.cards.map((c, i) => normalizeBackupCard(c, i));
+  } catch (error) {
+    res.status(400).json({ error: error instanceof Error ? error.message : '卡片数据不正确' });
+    return;
+  }
+  const ids = new Set<string>();
+  for (const card of cards) {
+    if (ids.has(card.id)) {
+      res.status(400).json({ error: `备份文件存在重复卡片 ID：${card.id}` });
+      return;
+    }
+    ids.add(card.id);
+  }
+  const favoriteIds = Array.isArray(b.favoriteIds)
+    ? b.favoriteIds.filter((v): v is string => typeof v === 'string')
+    : [];
+
+  const result = { added: 0, skipped: 0, favoritesAdded: 0 };
+  db.exec('BEGIN');
+  try {
+    if (importMode === 'replace') {
+      // 仅清空当前用户自己的卡片与收藏，全站卡片、分类和其他用户数据不受影响
+      db.prepare('DELETE FROM favorites WHERE user_id = ?').run(user.id);
+      db.prepare('DELETE FROM prompts WHERE owner_id = ?').run(user.id);
+    }
+    const selectRow = db.prepare('SELECT id, owner_id FROM prompts WHERE id = ?');
+    const insertFavorite = db.prepare(
+      'INSERT OR IGNORE INTO favorites (user_id, prompt_id, created_at) VALUES (?, ?, ?)'
+    );
+    // 备份中属于他人的卡片 ID 无法直接复用，复制为当前用户的卡片并映射收藏 ID
+    const remappedIds = new Map<string, string>();
+    for (const card of cards) {
+      const existing = selectRow.get(card.id) as { id: string; owner_id: string | null } | undefined;
+      if (!existing) {
+        insertPromptCard(card, card.id, user.id);
+        result.added += 1;
+      } else if (existing.owner_id && existing.owner_id !== user.id) {
+        const newId = `user-card-${Date.now()}-${crypto.randomBytes(4).toString('hex')}`;
+        insertPromptCard(card, newId, user.id);
+        remappedIds.set(card.id, newId);
+        result.added += 1;
+      } else {
+        result.skipped += 1;
+      }
+    }
+    const existingPromptIds = new Set(
+      (db.prepare('SELECT id FROM prompts').all() as { id: string }[]).map((r) => r.id)
+    );
+    for (const fav of favoriteIds) {
+      const targetId = remappedIds.get(fav) ?? fav;
+      if (!existingPromptIds.has(targetId)) continue;
+      const changes = insertFavorite.run(user.id, targetId, Date.now()).changes;
+      result.favoritesAdded += changes;
+    }
+    db.exec('COMMIT');
+  } catch (error) {
+    db.exec('ROLLBACK');
+    res.status(500).json({ error: error instanceof Error ? error.message : '导入失败' });
+    return;
+  }
+  res.json({ ok: true, ...result });
+});
 
 app.get('/api/admin/backup', requireAdmin, (_req, res) => {
   const favoriteIds = (
