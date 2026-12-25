@@ -25,12 +25,11 @@ export const ScreenBar: React.FC<ScreenBarProps> = ({
   return (
     <div className="flex w-full justify-center">
       <div
-        className={cn(
-          'desk-scroll flex max-w-full items-center gap-0.5 overflow-x-auto rounded-[17px] border px-[5px] py-[5px] backdrop-blur-[28px] backdrop-saturate-150',
+        className={`desk-scroll flex max-w-full items-center gap-0.5 overflow-x-auto rounded-[17px] border px-[5px] py-[5px] backdrop-blur-lg ${
           isLightSurface
-            ? 'border-slate-900/10 bg-white/65 shadow-[0_18px_36px_-18px_rgba(15,23,42,0.3),inset_0_1px_0_rgba(255,255,255,0.9)]'
-            : 'border-white/15 bg-slate-950/40 shadow-[0_18px_40px_-18px_rgba(0,0,0,0.55),inset_0_1px_0_rgba(255,255,255,0.12)]'
-        )}
+            ? 'border-white/60 bg-white/50 shadow-lg shadow-slate-900/5'
+            : 'border-white/15 bg-slate-900/38 shadow-lg shadow-black/15'
+        }`}
       >
         {screens.map((screen) => {
           const active = screen.id === activeScreenId;

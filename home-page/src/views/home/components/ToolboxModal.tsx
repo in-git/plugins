@@ -1,9 +1,20 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { ExternalLink, Loader2, RefreshCw, Search, Wrench, X } from 'lucide-react';
+import {
+  AlertCircle,
+  ExternalLink,
+  Inbox,
+  Loader2,
+  RefreshCw,
+  Search,
+  SearchX,
+  Wrench,
+  X,
+} from 'lucide-react';
 import { AppModal } from '../../../components';
 import { Button, HintTooltip } from '../../../components/ui';
 import { fetchOfficialSites, type OfficialSite } from '../../../services/officialSitesApi';
 import { extractDomain, getDeterministicColor, getInitialLabel } from '../../../utils/url';
+import { cn } from '@/lib/utils';
 
 interface ToolboxModalProps {
   isOpen: boolean;
@@ -24,14 +35,14 @@ const ToolLogo: React.FC<{ site: OfficialSite }> = ({ site }) => {
         alt=""
         referrerPolicy="no-referrer"
         onError={() => setFailed(true)}
-        className="w-12 h-12 rounded-xl bg-white/90 p-1.5 object-contain shrink-0"
+        className="h-11 w-11 shrink-0 rounded-xl bg-white object-contain p-1.5 shadow-lg ring-1 ring-slate-900/5"
       />
     );
   }
 
   return (
     <div
-      className="w-12 h-12 rounded-xl flex items-center justify-center text-lg font-semibold text-white shrink-0"
+      className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl text-base font-semibold text-white shadow-lg ring-1 ring-black/5"
       style={{ backgroundColor: getDeterministicColor(extractDomain(site.link) || site.name) }}
     >
       {getInitialLabel(site.name, site.link)}
@@ -41,6 +52,7 @@ const ToolLogo: React.FC<{ site: OfficialSite }> = ({ site }) => {
 
 const ToolCard: React.FC<{ site: OfficialSite }> = ({ site }) => {
   const [coverFailed, setCoverFailed] = useState(false);
+  const domain = extractDomain(site.link);
 
   useEffect(() => {
     setCoverFailed(false);
@@ -51,9 +63,9 @@ const ToolCard: React.FC<{ site: OfficialSite }> = ({ site }) => {
       href={site.link}
       target="_blank"
       rel="noopener noreferrer"
-      className="group flex flex-col overflow-hidden rounded-2xl border border-slate-200/80 dark:border-[var(--app-dark-border)] bg-white/80 dark:bg-[var(--app-dark-surface-soft)] hover:border-blue-400/70 hover:shadow-md transition-all"
+      className="group flex h-full flex-col overflow-hidden rounded-2xl border border-slate-200/80 bg-white/85 shadow-[0_1px_2px_rgba(15,23,42,0.04)] transition-all duration-200 hover:-translate-y-0.5 hover:border-blue-400/60 hover:shadow-[0_16px_32px_-16px_rgba(15,23,42,0.25)] dark:border-[var(--app-dark-border)] dark:bg-[var(--app-dark-surface-soft)] dark:hover:border-blue-400/50 dark:hover:shadow-[0_16px_32px_-16px_rgba(0,0,0,0.6)]"
     >
-      <div className="relative h-44 w-full overflow-hidden bg-slate-100 dark:bg-[var(--app-dark-surface-soft)]">
+      <div className="relative aspect-[16/9] w-full overflow-hidden bg-slate-100 dark:bg-slate-950/40">
         {site.cover && !coverFailed ? (
           <img
             src={site.cover}
@@ -61,23 +73,29 @@ const ToolCard: React.FC<{ site: OfficialSite }> = ({ site }) => {
             referrerPolicy="no-referrer"
             loading="lazy"
             onError={() => setCoverFailed(true)}
-            className="w-full h-full object-cover transition-transform duration-300 group-hover:scale-105"
+            className="h-full w-full object-cover transition-transform duration-500 group-hover:scale-[1.04]"
           />
         ) : (
-          <div className="w-full h-full bg-gradient-to-br from-blue-500/15 via-slate-300/20 to-slate-500/20" />
+          <div className="flex h-full w-full items-center justify-center bg-gradient-to-br from-blue-500/15 via-slate-400/10 to-slate-500/20 text-slate-400/70 dark:text-slate-500">
+            <Wrench className="h-8 w-8" />
+          </div>
         )}
+        <span className="pointer-events-none absolute right-2.5 top-2.5 flex h-7 w-7 items-center justify-center rounded-full border border-white/30 bg-slate-950/40 text-white opacity-0 backdrop-blur-md transition-opacity duration-200 group-hover:opacity-100">
+          <ExternalLink className="h-3.5 w-3.5" />
+        </span>
       </div>
-      <div className="flex flex-col gap-1.5 px-4 pb-4">
-        <div className="relative z-10 -mt-6 mb-1 flex items-end justify-between gap-2">
+
+      <div className="relative flex flex-1 flex-col gap-1 px-4 pb-4">
+        <div className="-mt-6 mb-1.5">
           <ToolLogo site={site} />
-          <ExternalLink className="w-4 h-4 text-slate-400 group-hover:text-blue-500 transition-colors" />
         </div>
-        <div className="text-sm font-semibold truncate">{site.name}</div>
-        {site.des && (
-          <p className="text-xs leading-relaxed text-slate-500 dark:text-[var(--app-dark-muted)] line-clamp-2">
-            {site.des}
-          </p>
+        <span className="truncate text-sm font-semibold">{site.name}</span>
+        {domain && (
+          <span className="truncate text-[11px] text-slate-400 dark:text-slate-500">{domain}</span>
         )}
+        <p className="mt-0.5 line-clamp-2 min-h-[2.5rem] text-xs leading-relaxed text-slate-500 dark:text-[var(--app-dark-muted)]">
+          {site.des || ''}
+        </p>
       </div>
     </a>
   );
@@ -122,61 +140,58 @@ export const ToolboxModal: React.FC<ToolboxModalProps> = ({ isOpen, onClose }) =
       isOpen={isOpen}
       onClose={onClose}
       title="文龙工具箱"
+      icon={<Wrench className="w-4 h-4" />}
       size="lg"
-      dialogClassName="w-[min(90vw,86.8vh)] h-[min(62vh,64.3vw)] sm:max-w-none"
-      header={
-        <div className="flex items-center gap-3 min-w-0">
-          <div className="w-9 h-9 rounded-xl bg-slate-100 dark:bg-[var(--app-dark-surface-soft)] text-slate-700 dark:text-[var(--app-dark-text)] flex items-center justify-center shrink-0">
-            <Wrench className="w-4 h-4" />
-          </div>
-          <h2 className="text-base font-semibold tracking-tight truncate">文龙工具箱</h2>
-        </div>
-      }
+      dialogClassName="w-[min(92vw,1000px)] h-[min(82vh,740px)] sm:max-w-none"
       body={
-        <div className="flex-1 flex flex-col min-h-0">
-          <div className="flex items-center gap-2 p-4 border-b border-slate-200/80 dark:border-[var(--app-dark-border)] shrink-0">
-            <div className="relative flex-1 min-w-0 flex items-center">
-              <Search className="w-3.5 h-3.5 text-slate-400 absolute left-3.5 pointer-events-none" />
+        <div className="flex min-h-0 flex-1 flex-col">
+          <div className="flex shrink-0 items-center gap-2 border-b border-slate-200/80 bg-slate-50/70 px-5 py-4 dark:border-[var(--app-dark-border)] dark:bg-slate-950/30">
+            <div className="relative flex h-10 min-w-0 flex-1 items-center">
+              <Search className="pointer-events-none absolute left-3.5 h-3.5 w-3.5 text-slate-400" />
               <input
                 type="text"
                 value={query}
                 onChange={(e) => setQuery(e.target.value)}
                 placeholder="搜索工具"
-                className="w-full h-10 pl-10 pr-9 rounded-xl border border-slate-200 dark:border-[var(--app-dark-border)] bg-slate-50 dark:bg-[var(--app-dark-surface-soft)] text-xs outline-none focus:border-blue-500 placeholder:text-slate-400 dark:placeholder:text-slate-500"
+                aria-label="搜索工具"
+                className="h-10 w-full rounded-xl border border-slate-200/80 bg-white pl-9 pr-9 text-xs shadow-[0_1px_2px_rgba(15,23,42,0.04)] outline-none transition-colors placeholder:text-slate-400 focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20 dark:border-[var(--app-dark-border)] dark:bg-[var(--app-dark-surface-soft)] dark:placeholder:text-slate-500"
               />
               {query && (
-                <Button
-                  size="icon-sm"
-                  variant="ghost"
+                <button
+                  type="button"
                   aria-label="清空搜索"
                   onClick={() => setQuery('')}
-                  className="absolute right-2 text-slate-400"
+                  className="absolute right-2 flex h-6 w-6 items-center justify-center rounded-lg text-slate-400 transition-colors hover:bg-slate-100 hover:text-slate-600 dark:hover:bg-white/10 dark:hover:text-slate-200"
                 >
-                  <X className="w-3.5 h-3.5" />
-                </Button>
+                  <X className="h-3.5 w-3.5" />
+                </button>
               )}
             </div>
             <HintTooltip label="刷新" side="bottom">
-              <Button
-                size="icon-sm"
-                variant="ghost"
+              <button
+                type="button"
                 aria-label="刷新"
                 onClick={() => setReloadKey((prev) => prev + 1)}
-                className="text-slate-500 dark:text-[var(--app-dark-muted)]"
+                className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-slate-200/80 bg-white text-slate-500 shadow-[0_1px_2px_rgba(15,23,42,0.04)] transition-colors hover:border-blue-400/60 hover:text-blue-500 dark:border-[var(--app-dark-border)] dark:bg-[var(--app-dark-surface-soft)] dark:text-[var(--app-dark-muted)] dark:hover:text-slate-200"
               >
-                <RefreshCw className={`w-3.5 h-3.5 ${loading ? 'animate-spin' : ''}`} />
-              </Button>
+                <RefreshCw className={cn('h-4 w-4', loading && 'animate-spin')} />
+              </button>
             </HintTooltip>
           </div>
 
-          <div className="flex-1 overflow-y-auto desk-scroll p-5">
+          <div className="desk-scroll flex-1 overflow-y-auto p-5 sm:p-6">
             {loading && sites.length === 0 ? (
-              <div className="h-full flex items-center justify-center gap-2 text-xs text-slate-500 dark:text-[var(--app-dark-muted)]">
-                <Loader2 className="w-4 h-4 animate-spin" />
+              <div className="flex h-full flex-col items-center justify-center gap-3 text-xs text-slate-500 dark:text-[var(--app-dark-muted)]">
+                <span className="flex h-12 w-12 items-center justify-center rounded-2xl bg-slate-100 dark:bg-[var(--app-dark-surface-soft)]">
+                  <Loader2 className="h-5 w-5 animate-spin text-blue-500" />
+                </span>
                 加载中
               </div>
             ) : error ? (
-              <div className="h-full flex flex-col items-center justify-center gap-3 text-center">
+              <div className="flex h-full flex-col items-center justify-center gap-3 text-center">
+                <span className="flex h-12 w-12 items-center justify-center rounded-2xl bg-red-500/10 text-red-500">
+                  <AlertCircle className="h-5 w-5" />
+                </span>
                 <div className="text-xs text-red-500">{error}</div>
                 <Button
                   size="sm"
@@ -187,11 +202,14 @@ export const ToolboxModal: React.FC<ToolboxModalProps> = ({ isOpen, onClose }) =
                 </Button>
               </div>
             ) : visibleSites.length === 0 ? (
-              <div className="h-full flex items-center justify-center text-xs text-slate-500 dark:text-[var(--app-dark-muted)]">
+              <div className="flex h-full flex-col items-center justify-center gap-3 text-xs text-slate-500 dark:text-[var(--app-dark-muted)]">
+                <span className="flex h-12 w-12 items-center justify-center rounded-2xl bg-slate-100 text-slate-400 dark:bg-[var(--app-dark-surface-soft)] dark:text-slate-500">
+                  {query ? <SearchX className="h-5 w-5" /> : <Inbox className="h-5 w-5" />}
+                </span>
                 {query ? '没有匹配的工具' : '暂无工具'}
               </div>
             ) : (
-              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
+              <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
                 {visibleSites.map((site) => (
                   <ToolCard key={site.id} site={site} />
                 ))}

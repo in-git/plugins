@@ -1,3 +1,4 @@
+import type { ThemePreset } from '../data/themePresets';
 import type { AppSettings, DesktopItem, VirtualScreen } from '../types';
 import { ApiError, apiRequest } from './authApi';
 
@@ -7,6 +8,7 @@ export interface RemoteHomeConfig {
   screens?: VirtualScreen[];
   activeScreenId?: string;
   settings?: Partial<AppSettings>;
+  themePresets?: ThemePreset[];
   schemaVersion?: number;
   clientUpdatedAt?: number;
   revision?: number;
@@ -18,6 +20,7 @@ export interface HomeConfigPayload {
   screens?: VirtualScreen[];
   activeScreenId?: string;
   settings: AppSettings;
+  themePresets?: ThemePreset[];
   schemaVersion: number;
   clientUpdatedAt: number;
   revision: number;

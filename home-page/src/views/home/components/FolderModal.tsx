@@ -147,7 +147,7 @@ export const FolderModal: React.FC<FolderModalProps> = ({
         onClick={(e) => e.stopPropagation()}
         onDragOver={(e) => e.stopPropagation()}
         onDrop={(e) => e.stopPropagation()}
-        className="w-[min(90vw,96vh)] h-[min(60vh,56.3vw)] max-h-[90vh] rounded-3xl border border-slate-200/80 dark:border-[var(--app-dark-border)] bg-white/95 dark:bg-[var(--app-dark-surface-strong)] backdrop-blur-2xl shadow-2xl overflow-hidden text-slate-900 dark:text-[var(--app-dark-text)] flex flex-col"
+        className="w-[min(92vw,150vh)] h-[min(82vh,62vw)] max-h-[90vh] rounded-3xl border border-slate-200/80 dark:border-[var(--app-dark-border)] bg-white/95 dark:bg-[var(--app-dark-surface-strong)] backdrop-blur-2xl shadow-2xl overflow-hidden text-slate-900 dark:text-[var(--app-dark-text)] flex flex-col"
       >
         <div className="px-6 py-4 border-b border-slate-200/70 dark:border-[var(--app-dark-border)] shrink-0 bg-slate-50/90 dark:bg-slate-950/50">
           {breadcrumbs.length > 1 && (

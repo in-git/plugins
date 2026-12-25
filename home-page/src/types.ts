@@ -1,3 +1,5 @@
+import type { AppFontFamily } from './data/themePresets';
+
 export type SystemActionKind = 'favorites' | 'toolbox' | 'settings' | 'wallpaper' | 'profile';
 
 export interface WebSiteItem {
@@ -61,12 +63,13 @@ export interface WallpaperOption {
   subtitle: string;
   kind: 'image' | 'gradient';
   src: string;
-  recommendedTheme: 'dark' | 'light';
 }
 
 export type SearchEngineId = 'bing' | 'google' | 'baidu' | 'duckduckgo';
 
 export type GridDensity = 'compact' | 'comfortable' | 'spacious';
+
+export type BackgroundType = 'image' | 'gradient' | 'video';
 
 export interface AppSettings {
   wallpaperId: string;
@@ -79,5 +82,15 @@ export interface AppSettings {
   openInNewTab: boolean;
   gridDensity: GridDensity;
   tileSize: number;
-  surfaceTheme: 'auto' | 'dark' | 'light';
+  themePresetId: string;
+  accentColor: string;
+  secondaryColor: string;
+  fontFamily: AppFontFamily;
+  fontUrl: string;
+  searchSurface: string;
+  screenBarSurface: string;
+  backgroundType: BackgroundType;
+  wallpaperUrl: string;
+  videoCoverUrl: string;
+  videoUrl: string;
 }

@@ -35,7 +35,7 @@ export const FolderCreateModal: React.FC<FolderCreateModalProps> = ({
       title="新建文件夹"
       icon={<FolderPlus className="size-5" />}
       size="sm"
-      dialogClassName="max-w-[380px] h-auto"
+      dialogClassName="w-[min(92vw,480px)] max-h-[min(82vh,300px,60vw)] sm:max-w-none"
       footer={
         <HintTooltip label="创建文件夹" side="top">
           <Button type="submit" form="new-folder-form" disabled={!name.trim()}>

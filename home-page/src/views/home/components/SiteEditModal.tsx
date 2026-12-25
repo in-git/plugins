@@ -79,7 +79,7 @@ export const SiteEditModal: React.FC<SiteEditModalProps> = ({
         exit={{ opacity: 0, scale: 0.96, y: 6 }}
         transition={{ duration: 0.18, ease: [0.16, 1, 0.3, 1] }}
         onClick={(e) => e.stopPropagation()}
-        className="w-full max-w-md rounded-3xl border border-slate-200/80 dark:border-[var(--app-dark-border)] bg-white/95 dark:bg-[var(--app-dark-surface-strong)] backdrop-blur-2xl shadow-2xl overflow-hidden text-slate-900 dark:text-[var(--app-dark-text)]"
+        className="w-[min(92vw,560px)] max-h-[min(82vh,380px,60vw)] flex flex-col rounded-3xl border border-slate-200/80 dark:border-[var(--app-dark-border)] bg-white/95 dark:bg-[var(--app-dark-surface-strong)] backdrop-blur-2xl shadow-2xl overflow-hidden text-slate-900 dark:text-[var(--app-dark-text)]"
       >
         <div className="flex items-center justify-between px-5 py-4 border-b border-slate-200/80 dark:border-[var(--app-dark-border)]">
           <div className="flex items-center gap-2.5">
@@ -103,8 +103,8 @@ export const SiteEditModal: React.FC<SiteEditModalProps> = ({
           </button>
         </div>
 
-        <form onSubmit={handleSubmit}>
-          <div className="p-5 space-y-4">
+        <form onSubmit={handleSubmit} className="flex-1 flex flex-col min-h-0">
+          <div className="p-5 space-y-4 overflow-y-auto desk-scroll flex-1 min-h-0">
             <div>
               <label className="block text-[11px] font-medium text-slate-500 dark:text-[var(--app-dark-muted)] mb-1.5">
                 网站名称
@@ -161,7 +161,7 @@ export const SiteEditModal: React.FC<SiteEditModalProps> = ({
             )}
           </div>
 
-          <div className="flex items-center justify-end gap-2 px-5 py-3.5 border-t border-slate-200/80 dark:border-[var(--app-dark-border)] bg-slate-50/60 dark:bg-[var(--app-dark-surface-soft)]">
+          <div className="flex items-center justify-end gap-2 px-5 py-3.5 shrink-0 border-t border-slate-200/80 dark:border-[var(--app-dark-border)] bg-slate-50/60 dark:bg-[var(--app-dark-surface-soft)]">
             <button
               type="button"
               onClick={onClose}

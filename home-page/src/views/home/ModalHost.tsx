@@ -32,6 +32,7 @@ export const ModalHost: React.FC<ModalHostProps> = ({ controller }) => {
     profileModalOpen,
     wallpaperModalOpen,
     folderCreateOpen,
+    themePresets,
     settingsState,
     siteModalState,
     screenModalState,
@@ -104,6 +105,7 @@ export const ModalHost: React.FC<ModalHostProps> = ({ controller }) => {
         <WallpaperModal
           key="wallpaper-modal"
           settings={settings}
+          themePresets={themePresets}
           onUpdateSettings={actions.handleUpdateSettings}
           onClose={actions.closeWallpaper}
         />
@@ -143,8 +145,9 @@ export const ModalHost: React.FC<ModalHostProps> = ({ controller }) => {
       <ScreenModal
         key={`screen-modal-${screenModalState.screenId ?? 'new'}`}
         isOpen={screenModalState.open}
-        isLightSurface={isLightSurface}
-        canDelete={screens.length > 1}
+        canDelete={
+          screens.length > 1 && screens.findIndex((s) => s.id === screenModalState.screenId) > 0
+        }
         screen={
           screenModalState.screenId
             ? screens.find((screen) => screen.id === screenModalState.screenId) ?? null

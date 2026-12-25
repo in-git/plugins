@@ -148,6 +148,7 @@ export const ProfileModal: React.FC<ProfileModalProps> = ({ isOpen, auth, sync, 
       title="个人中心"
       icon={<UserRound className="w-4 h-4" />}
       size="sm"
+      dialogClassName="w-[min(92vw,560px)] max-h-[min(82vh,380px,60vw)] sm:max-w-none"
       showCloseTrigger={!submitting && !configBusy}
       contentClassName="p-6 overflow-y-auto desk-scroll"
     >

@@ -1,11 +1,19 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { ContextMenuTarget } from './components/ContextMenu';
 import {
-  BUILT_IN_WALLPAPERS,
   DEFAULT_SETTINGS,
   DEFAULT_SYSTEM_ACTIONS,
   INITIAL_DESKTOP_ITEMS,
 } from '../../data/mockData';
+import {
+  DEFAULT_THEME_PRESET,
+  FONT_STACKS,
+  REMOTE_FONT_FAMILY,
+  THEME_PRESETS,
+  ThemePreset,
+  getWallpapersFromPresets,
+  mergeThemePresets,
+} from '../../data/themePresets';
 import {
   addBookmarkToTrash,
   ensureBrowserBookmarksReady,
@@ -41,6 +49,7 @@ import {
   updateFolderById,
 } from '../../utils/desktopTree';
 import { createId, getDeterministicColor, normalizeUrl } from '../../utils/url';
+import { preloadWallpapers } from '../../utils/wallpaperLoader';
 import { showToast } from '../../components/Toast';
 import {
   fetchHomeConfig,
@@ -48,6 +57,7 @@ import {
   RemoteHomeConfig,
   saveHomeConfig,
 } from '../../services/homeConfigApi';
+import { fetchRemoteThemes, normalizeThemePresets } from '../../services/themeApi';
 import { useAuthSession } from './profile/useAuthSession';
 import {
   DEFAULT_SCREEN_ICON,
@@ -162,8 +172,16 @@ function loadDesktopItemsWithActions(): DesktopItem[] {
   return withRequiredSystemActions(normalizeItemIds(stored));
 }
 
-function normalizeScreenItems(items: DesktopItem[]): DesktopItem[] {
-  return withRequiredSystemActions(filterRemovedActions(normalizeItemIds(items)));
+function normalizeScreenItems(items: DesktopItem[], requireAllActions = true): DesktopItem[] {
+  const normalized = filterRemovedActions(normalizeItemIds(items));
+  if (!requireAllActions) {
+    const hasFavorites = normalized.some(
+      (it) => it.type === 'action' && it.action === 'favorites'
+    );
+    const favoritesAction = DEFAULT_SYSTEM_ACTIONS.find((a) => a.action === 'favorites');
+    return hasFavorites || !favoritesAction ? normalized : [...normalized, favoritesAction];
+  }
+  return withRequiredSystemActions(normalized);
 }
 
 function normalizeScreens(raw: unknown): VirtualScreen[] {
@@ -183,13 +201,16 @@ function normalizeScreens(raw: unknown): VirtualScreen[] {
     );
     const tint =
       typeof candidate?.tint === 'string' && candidate.tint ? candidate.tint : DEFAULT_SCREEN_TINT;
-    const items = normalizeScreenItems(
-      Array.isArray(candidate?.items) ? (candidate.items as DesktopItem[]) : []
-    );
     const createdAt =
       typeof candidate?.createdAt === 'number' && Number.isFinite(candidate.createdAt)
         ? candidate.createdAt
         : DEFAULT_SCREEN_CREATED_AT;
+    const isDefaultScreen =
+      index === 0 || id === DEFAULT_SCREEN_ID || createdAt === DEFAULT_SCREEN_CREATED_AT;
+    const items = normalizeScreenItems(
+      Array.isArray(candidate?.items) ? (candidate.items as DesktopItem[]) : [],
+      isDefaultScreen
+    );
     return { id, title, icon, tint, items, createdAt };
   });
 }
@@ -285,12 +306,12 @@ export function useHomePageController() {
     ...DEFAULT_SETTINGS,
     ...loadStored<Partial<AppSettings>>(STORAGE_KEYS.settings, {}),
   }));
+  const [themePresets, setThemePresets] = useState<ThemePreset[]>(THEME_PRESETS);
   const [bookmarks, setBookmarks] = useState<BookmarkEntry[]>([]);
   const [bookmarkFolders, setBookmarkFolders] = useState<BookmarkFolderEntry[]>([]);
   const [bookmarksLoading, setBookmarksLoading] = useState(true);
   const [bookmarksError, setBookmarksError] = useState<string | null>(null);
   const [customWallpaperBroken, setCustomWallpaperBroken] = useState(false);
-  const [customWallpaperLuminance, setCustomWallpaperLuminance] = useState<number | null>(null);
   const [trashEntries, setTrashEntries] = useState<TrashBookmarkEntry[]>(() =>
     getBookmarkTrashEntries()
   );
@@ -398,6 +419,10 @@ export function useHomePageController() {
       setActiveScreenId(nextActiveScreenId);
       setOpenFolderId(null);
       setSettings(nextSettings);
+      const remotePresets = normalizeThemePresets(remote.themePresets);
+      if (remotePresets.length > 0) {
+        setThemePresets((current) => mergeThemePresets(current, remotePresets));
+      }
     },
     [markSynced]
   );
@@ -435,6 +460,7 @@ export function useHomePageController() {
           screens: currentScreens,
           activeScreenId: currentActiveScreenId,
           settings: currentSettings,
+          themePresets,
           schemaVersion: CONFIG_SCHEMA_VERSION,
           clientUpdatedAt: Date.now(),
           revision: overrideRevision ?? revisionRef.current,
@@ -609,6 +635,7 @@ export function useHomePageController() {
         screens: currentScreens,
         activeScreenId: currentActiveScreenId,
         settings: currentSettings,
+        themePresets,
         schemaVersion: CONFIG_SCHEMA_VERSION,
         clientUpdatedAt: Date.now(),
         revision: remote.found ? (remote.revision ?? 0) : 0,
@@ -755,87 +782,83 @@ export function useHomePageController() {
     return unsubscribe;
   }, [reloadBookmarks]);
 
-  const activeBuiltInWallpaper = useMemo(
-    () =>
-      BUILT_IN_WALLPAPERS.find((w) => w.id === settings.wallpaperId) ||
-      BUILT_IN_WALLPAPERS[0],
-    [settings.wallpaperId]
-  );
+  const activeBuiltInWallpaper = useMemo(() => {
+    const wallpapers = getWallpapersFromPresets(themePresets);
+    const matched =
+      wallpapers.find(
+        (w) => w.id === settings.wallpaperId && w.src === settings.wallpaperUrl
+      ) || wallpapers.find((w) => w.id === settings.wallpaperId);
+    if (matched) return matched;
+    return {
+      id: settings.wallpaperId || DEFAULT_THEME_PRESET.wallpaperId,
+      name: '',
+      subtitle: '',
+      kind: settings.backgroundType === 'gradient' ? 'gradient' : 'image',
+      src: settings.wallpaperUrl || DEFAULT_THEME_PRESET.wallpaperUrl,
+    };
+  }, [themePresets, settings.wallpaperId, settings.wallpaperUrl, settings.backgroundType]);
 
-  // 自定义壁纸无法从预设元数据判断明暗，需采样真实图片亮度来自动选择深浅色表面。
+  const isLightSurface = false;
+
   useEffect(() => {
-    const url = settings.wallpaperId === 'custom' ? settings.customWallpaperUrl : '';
-    if (!url || customWallpaperBroken) {
-      setCustomWallpaperLuminance(null);
-      return;
-    }
+    document.documentElement.classList.add('dark');
+  }, []);
 
-    let cancelled = false;
-    const img = new Image();
-    img.decoding = 'async';
-    img.onload = () => {
-      if (cancelled) return;
-      try {
-        const size = 32;
-        const canvas = document.createElement('canvas');
-        canvas.width = size;
-        canvas.height = size;
-        const ctx = canvas.getContext('2d', { willReadFrequently: true });
-        if (!ctx) return;
-        ctx.drawImage(img, 0, 0, size, size);
-        const { data } = ctx.getImageData(0, 0, size, size);
-        let total = 0;
-        for (let i = 0; i < data.length; i += 4) {
-          total +=
-            0.2126 * (data[i] / 255) +
-            0.7152 * (data[i + 1] / 255) +
-            0.0722 * (data[i + 2] / 255);
+  useEffect(() => {
+    const controller = new AbortController();
+    fetchRemoteThemes(controller.signal)
+      .then((presets) => {
+        if (presets.length > 0) {
+          setThemePresets((current) => mergeThemePresets(current, presets));
         }
-        if (!cancelled) {
-          setCustomWallpaperLuminance(total / (data.length / 4));
-        }
-      } catch {
-        // 跨域图片会污染画布，无法读取像素，回退到遮罩浓度判断。
-        if (!cancelled) setCustomWallpaperLuminance(null);
-      }
-    };
-    img.onerror = () => {
-      if (!cancelled) setCustomWallpaperLuminance(null);
-    };
-    img.src = url;
+      })
+      .catch(() => {});
+    return () => controller.abort();
+  }, []);
 
-    return () => {
-      cancelled = true;
-    };
-  }, [settings.wallpaperId, settings.customWallpaperUrl, customWallpaperBroken]);
+  useEffect(() => {
+    const timer = window.setTimeout(() => {
+      preloadWallpapers(
+        getWallpapersFromPresets(themePresets)
+          .filter((wp) => wp.kind === 'image')
+          .map((wp) => wp.src)
+      );
+    }, 400);
+    return () => window.clearTimeout(timer);
+  }, [themePresets]);
 
-  const usesCustomWallpaper =
-    settings.wallpaperId === 'custom' &&
-    Boolean(settings.customWallpaperUrl) &&
-    !customWallpaperBroken;
-
-  const isLightSurface = useMemo(() => {
-    if (settings.surfaceTheme === 'light') return true;
-    if (settings.surfaceTheme === 'dark') return false;
-    if (usesCustomWallpaper) {
-      if (customWallpaperLuminance !== null) {
-        // 图片亮度叠加暗角遮罩后的等效亮度，决定表面使用深色还是浅色。
-        return customWallpaperLuminance * (1 - settings.wallpaperDim / 100) >= 0.45;
-      }
-      return settings.wallpaperDim < 40;
-    }
-    return activeBuiltInWallpaper.recommendedTheme === 'light' && settings.wallpaperDim < 35;
+  useEffect(() => {
+    const root = document.documentElement;
+    root.style.setProperty('--app-accent', settings.accentColor);
+    root.style.setProperty('--app-secondary', settings.secondaryColor);
+    root.style.setProperty('--app-search-surface', settings.searchSurface);
+    root.style.setProperty('--app-screen-bar-surface', settings.screenBarSurface);
   }, [
-    settings.surfaceTheme,
-    settings.wallpaperDim,
-    usesCustomWallpaper,
-    customWallpaperLuminance,
-    activeBuiltInWallpaper,
+    settings.accentColor,
+    settings.secondaryColor,
+    settings.searchSurface,
+    settings.screenBarSurface,
   ]);
 
   useEffect(() => {
-    document.documentElement.classList.toggle('dark', !isLightSurface);
-  }, [isLightSurface]);
+    const fontUrl = settings.fontUrl.trim();
+    let styleEl = document.getElementById('app-theme-font') as HTMLStyleElement | null;
+    if (fontUrl) {
+      if (!styleEl) {
+        styleEl = document.createElement('style');
+        styleEl.id = 'app-theme-font';
+        document.head.appendChild(styleEl);
+      }
+      styleEl.textContent = `@font-face { font-family: "${REMOTE_FONT_FAMILY}"; src: url("${fontUrl.replace(/"/g, '')}"); font-display: swap; }`;
+    } else {
+      styleEl?.remove();
+    }
+    const stack = FONT_STACKS[settings.fontFamily] || FONT_STACKS.default;
+    document.documentElement.style.setProperty(
+      '--app-font',
+      fontUrl ? `"${REMOTE_FONT_FAMILY}", ${stack}` : stack
+    );
+  }, [settings.fontFamily, settings.fontUrl]);
 
   useEffect(() => {
     const raw = Number(settings.tileSize);
@@ -1357,7 +1380,7 @@ export function useHomePageController() {
         title: trimmed,
         icon: safeIcon,
         tint: safeTint,
-        items: normalizeScreenItems([]),
+        items: normalizeScreenItems([], false),
         createdAt: Date.now(),
       };
       const next = [...currentScreens, newScreen];
@@ -1375,7 +1398,7 @@ export function useHomePageController() {
     (id: string) => {
       const currentScreens = latestRef.current.screens;
       const currentActiveScreenId = activeScreenIdRef.current;
-      if (currentScreens.length <= 1) return;
+      if (currentScreens.length <= 1 || id === currentScreens[0]?.id) return;
       const target = currentScreens.find((screen) => screen.id === id);
       if (!target) return;
       const next = currentScreens.filter((screen) => screen.id !== id);
@@ -1398,6 +1421,7 @@ export function useHomePageController() {
     activeScreenId,
     activeScreen: screens.find((screen) => screen.id === activeScreenId) ?? screens[0],
     settings,
+    themePresets,
     bookmarks,
     bookmarkFolders,
     bookmarksLoading,
