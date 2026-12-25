@@ -103,8 +103,6 @@
     --lm-hover: rgba(255, 255, 255, .1);
     --lm-field-bg: rgba(255, 255, 255, .1);
     --lm-card-bg: rgba(255, 255, 255, .1);
-    --lm-seg-track: rgba(255, 255, 255, .1);
-    --lm-seg-active: #1e293b;
     --lm-label: #94a3b8;
     --lm-ph: #64748b;
     --lm-accent: #3b82f6;
@@ -145,8 +143,6 @@
     --lm-hover: rgba(15, 23, 42, .06);
     --lm-field-bg: #f8fafc;
     --lm-card-bg: rgba(248, 250, 252, .8);
-    --lm-seg-track: #f1f5f9;
-    --lm-seg-active: #ffffff;
     --lm-label: #475569;
     --lm-ph: #94a3b8;
     --lm-err: #dc2626;
@@ -194,21 +190,21 @@
   }
   .lm-body::-webkit-scrollbar { display: none; }
 
-  /* Segmented switch */
-  .lm-seg {
-    display: flex; gap: 4px; padding: 4px; border-radius: 12px;
-    background: var(--lm-seg-track); margin-bottom: 16px;
+  /* Auth title */
+  .lm-title {
+    margin: 0 0 16px; font-size: 24px; font-weight: 700;
+    letter-spacing: -0.03em; line-height: 1.1; color: var(--lm-text);
   }
-  .lm-seg-btn {
-    flex: 1; height: 28px; border: 0; border-radius: 8px; cursor: pointer;
-    background: transparent; font-family: inherit; font-size: 12px; font-weight: 500;
-    color: var(--lm-muted); transition: background .15s, color .15s, box-shadow .15s;
+  .lm-switch {
+    margin-top: 16px; text-align: center;
+    font-size: 12px; color: var(--lm-muted);
   }
-  .lm-seg-btn:hover { color: var(--lm-text); }
-  .lm-seg-btn.is-active {
-    background: var(--lm-seg-active); color: var(--lm-text);
-    box-shadow: 0 1px 2px rgba(0, 0, 0, .1);
+  .lm-switch-btn {
+    border: 0; padding: 0; background: transparent; cursor: pointer;
+    font-family: inherit; font-size: 12px; font-weight: 600;
+    color: var(--lm-accent); transition: color .15s;
   }
+  .lm-switch-btn:hover { color: var(--lm-accent-hover); }
 
   /* Fields */
   .lm-form { display: flex; flex-direction: column; gap: 12px; }
@@ -536,7 +532,7 @@
       <div class="tokens">
         <div class="token"><span class="token-label">弹窗</span><span class="token-value">宽 420 · 圆角 24 · 内边距 24</span></div>
         <div class="token"><span class="token-label">头部</span><span class="token-value">Logo 28 · 标题 16 · 高 60</span></div>
-        <div class="token"><span class="token-label">分段切换</span><span class="token-value">高 36 · 滑块圆角 8 · 白/深灰</span></div>
+        <div class="token"><span class="token-label">标题</span><span class="token-value">24px / 700 · 提交下方切换登录注册</span></div>
         <div class="token"><span class="token-label">输入框</span><span class="token-value">高 40 · 圆角 12 · 图标 15</span></div>
         <div class="token"><span class="token-label">主按钮</span><span class="token-value">高 40 · 圆角 12 · 主色 #3B82F6</span></div>
         <div class="token"><span class="token-label">第三方登录</span><span class="token-value">双列 · 高 40 · 图标 16</span></div>
@@ -592,22 +588,22 @@
 
   function renderAuth(vm) {
     const isReg = vm.mode === 'register';
-    const seg = `<div class="lm-seg" role="tablist" aria-label="账号方式">
-      <button type="button" role="tab" aria-selected="${!isReg}" class="lm-seg-btn${!isReg ? ' is-active' : ''}" data-action="tab" data-tab="login">登录</button>
-      <button type="button" role="tab" aria-selected="${isReg}" class="lm-seg-btn${isReg ? ' is-active' : ''}" data-action="tab" data-tab="register">注册</button>
-    </div>`;
+    const title = `<div class="lm-title">${isReg ? '注册' : '登录'}</div>`;
     const fields = [
       ...(isReg ? [renderField(vm, { key: 'username', label: '用户名', icon: 'user', placeholder: '输入用户名', autocomplete: 'username' })] : []),
       renderField(vm, { key: 'email', label: '邮箱', icon: 'mail', type: 'email', placeholder: 'name@example.com', autocomplete: 'email' }),
       renderField(vm, { key: 'password', label: '密码', icon: 'lock', placeholder: '至少 6 位字符', autocomplete: isReg ? 'new-password' : 'current-password', eye: true }),
     ].join('');
     return `<div class="lm-auth">
-      ${seg}
+      ${title}
       <form class="lm-form" data-form="auth" novalidate>
         ${fields}
         ${vm.alert ? `<div class="lm-alert" role="alert">${svg('alert')}<span>${esc(vm.alert)}</span></div>` : ''}
         <button type="submit" class="lm-submit"${vm.loading ? ' disabled' : ''}>${vm.loading ? '<span class="lm-spin"></span>' : ''}${isReg ? '注册' : '登录'}</button>
       </form>
+      <div class="lm-switch">
+        ${isReg ? '已有账号？' : '还没有账号？'}<button type="button" class="lm-switch-btn" data-action="tab" data-tab="${isReg ? 'login' : 'register'}">${isReg ? '立即登录' : '立即注册'}</button>
+      </div>
       <div class="lm-divider"><span>或</span></div>
       <div class="lm-oauth">
         <button type="button" class="lm-oauth-btn" data-action="oauth">${brand('google')}Google 登录</button>

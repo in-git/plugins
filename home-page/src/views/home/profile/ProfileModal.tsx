@@ -355,25 +355,8 @@ export const ProfileModal: React.FC<ProfileModalProps> = ({ isOpen, auth, sync, 
           </div>
         ) : (
           <div className="space-y-4">
-            <div className="flex gap-1 p-1 rounded-xl bg-slate-100 dark:bg-[var(--app-dark-surface-soft)]">
-              {(['login', 'register'] as const).map((item) => (
-                <button
-                  key={item}
-                  type="button"
-                  onClick={() => {
-                    setMode(item);
-                    setShowPwd(false);
-                    clearError();
-                  }}
-                  className={`flex-1 py-1.5 rounded-lg text-xs font-medium transition-colors ${
-                    mode === item
-                      ? 'bg-white dark:bg-slate-800 text-slate-900 dark:text-[var(--app-dark-text)] shadow-sm'
-                      : 'text-slate-500 dark:text-[var(--app-dark-muted)] hover:text-slate-900 dark:hover:text-[var(--app-dark-text)]'
-                  }`}
-                >
-                  {item === 'login' ? '登录' : '注册'}
-                </button>
-              ))}
+            <div className="pl-0.5 text-2xl font-bold tracking-tight leading-none">
+              {mode === 'login' ? '登录' : '注册'}
             </div>
 
             <form onSubmit={handleAuthSubmit} className="space-y-3">
@@ -475,6 +458,21 @@ export const ProfileModal: React.FC<ProfileModalProps> = ({ isOpen, auth, sync, 
                 {mode === 'login' ? '登录' : '注册'}
               </Button>
             </form>
+
+            <div className="text-center text-xs text-slate-500 dark:text-[var(--app-dark-muted)]">
+              {mode === 'login' ? '还没有账号？' : '已有账号？'}
+              <button
+                type="button"
+                onClick={() => {
+                  setMode(mode === 'login' ? 'register' : 'login');
+                  setShowPwd(false);
+                  clearError();
+                }}
+                className="ml-1 font-semibold text-blue-600 dark:text-blue-400 hover:text-blue-700 dark:hover:text-blue-300 transition-colors"
+              >
+                {mode === 'login' ? '立即注册' : '立即登录'}
+              </button>
+            </div>
 
             <div className="flex items-center gap-2.5 text-xs text-slate-400 dark:text-[var(--app-dark-muted)]">
               <span className="h-px flex-1 bg-slate-200 dark:bg-[var(--app-dark-border)]" />

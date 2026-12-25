@@ -57,7 +57,11 @@ import {
   RemoteHomeConfig,
   saveHomeConfig,
 } from '../../services/homeConfigApi';
-import { fetchRemoteThemes, normalizeThemePresets } from '../../services/themeApi';
+import {
+  fetchRemoteThemes,
+  normalizeSurfaceTextColor,
+  normalizeThemePresets,
+} from '../../services/themeApi';
 import { useAuthSession } from './profile/useAuthSession';
 import { DEFAULT_SCREEN_ICON, normalizeScreenIcon } from './components/screenPresets';
 
@@ -792,7 +796,7 @@ export function useHomePageController() {
   }, [themePresets, settings.wallpaperId, settings.wallpaperUrl, settings.backgroundType]);
 
   const isLightSurface = settings.surfaceMode === 'light';
-  const surfaceTextColor = isLightSurface ? '#000000' : '#ffffff';
+  const surfaceTextColor = normalizeSurfaceTextColor(settings.surfaceTextColor, settings.surfaceMode);
 
   useEffect(() => {
     document.documentElement.classList.toggle('dark', !isLightSurface);

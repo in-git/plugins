@@ -86,6 +86,15 @@ const normalizeFontFamily = (value: unknown): AppFontFamily =>
 const normalizeSurfaceMode = (mode: string | null | undefined): SurfaceMode =>
   mode === 'light' ? 'light' : 'dark';
 
+export const normalizeSurfaceTextColor = (
+  color: string | null | undefined,
+  mode: SurfaceMode
+): string => {
+  const canonical = mode === 'light' ? '#000000' : '#ffffff';
+  const text = cleanText(color).toLowerCase();
+  return text === canonical ? text : canonical;
+};
+
 export function normalizeThemePreset(raw: unknown): ThemePreset | null {
   if (!raw || typeof raw !== 'object') return null;
   const item = raw as BackendTheme;
@@ -98,7 +107,7 @@ export function normalizeThemePreset(raw: unknown): ThemePreset | null {
   if (!id || !name) return null;
   const searchSurface = cleanText(item.searchSurface) || 'rgba(15, 23, 42, 0.55)';
   const surfaceMode = normalizeSurfaceMode(item.surfaceMode);
-  const surfaceTextColor = surfaceMode === 'light' ? '#000000' : '#ffffff';
+  const surfaceTextColor = normalizeSurfaceTextColor(item.surfaceTextColor, surfaceMode);
 
   return {
     id,
