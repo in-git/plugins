@@ -87,7 +87,7 @@ export const SiteEditModal: React.FC<SiteEditModalProps> = ({
               <Pencil className="w-4 h-4" />
             </div>
             <div>
-              <h2 className="text-sm font-semibold tracking-tight">编辑网页</h2>
+              <h2 className="text-sm  tracking-tight">编辑网页</h2>
               <p className="text-xs text-slate-500 dark:text-[var(--app-dark-muted)] mt-0.5">
                 {description}
               </p>

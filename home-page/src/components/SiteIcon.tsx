@@ -82,7 +82,7 @@ export const SiteIcon: React.FC<SiteIconProps> = ({
       }}
     >
       {!imgLoaded || imgFailed ? (
-        <span className={`font-semibold tracking-tight leading-none ${initialClassName} ${INITIAL_TEXT_CLASSES[size]}`}>
+        <span className={` tracking-tight leading-none ${initialClassName} ${INITIAL_TEXT_CLASSES[size]}`}>
           {initial}
         </span>
       ) : null}

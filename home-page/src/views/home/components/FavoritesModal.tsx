@@ -53,7 +53,7 @@ export const FavoritesModal: React.FC<FavoritesModalProps> = (props) => {
                 <Bookmark className="w-4 h-4" />
               </div>
               <div>
-                <h2 className="text-base font-semibold tracking-tight">收藏夹</h2>
+                <h2 className="text-base  tracking-tight">收藏夹</h2>
               </div>
             </div>
             <Button

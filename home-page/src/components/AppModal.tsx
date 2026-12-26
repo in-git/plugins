@@ -96,7 +96,7 @@ export const AppModal: React.FC<AppModalProps> = ({
                   </div>
                 )}
                 <div className="min-w-0">
-                  <h2 className="text-base font-semibold tracking-tight truncate">{title}</h2>
+                  <h2 className="text-base  tracking-tight truncate">{title}</h2>
                   {description && (
                     <p className="text-xs text-[var(--app-modal-muted)] mt-0.5 truncate">
                       {description}

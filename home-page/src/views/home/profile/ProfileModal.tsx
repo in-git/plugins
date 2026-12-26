@@ -249,7 +249,7 @@ export const ProfileModal: React.FC<ProfileModalProps> = ({ isOpen, auth, sync, 
           <>
             <img src={brandIcon} alt="文龙办公主页 Logo" className="w-7 h-7 object-contain shrink-0" />
             <div className="min-w-0">
-              <h2 className="text-base font-semibold tracking-tight truncate">个人中心</h2>
+              <h2 className="text-base  tracking-tight truncate">个人中心</h2>
             </div>
           </>
         }
@@ -417,7 +417,7 @@ export const ProfileModal: React.FC<ProfileModalProps> = ({ isOpen, auth, sync, 
                             setShowPwd(false);
                             clearError();
                           }}
-                          className="ml-1 font-semibold text-blue-600 dark:text-blue-400 hover:text-blue-700 dark:hover:text-blue-300 transition-colors"
+                          className="ml-1  text-blue-600 dark:text-blue-400 hover:text-blue-700 dark:hover:text-blue-300 transition-colors"
                         >
                           {mode === 'login' ? '立即注册' : '立即登录'}
                         </button>
@@ -491,11 +491,11 @@ export const ProfileModal: React.FC<ProfileModalProps> = ({ isOpen, auth, sync, 
                 {activeTab === 'profile' ? (
                   <div className="space-y-4">
                     <div className="flex items-center gap-3">
-                      <div className="w-11 h-11 rounded-full bg-blue-600 text-white flex items-center justify-center text-base font-semibold shrink-0">
+                      <div className="w-11 h-11 rounded-full bg-blue-600 text-white flex items-center justify-center text-base  shrink-0">
                         {user.username.slice(0, 1).toUpperCase()}
                       </div>
                       <div className="flex-1 min-w-0">
-                        <div className="text-sm font-semibold truncate">{user.username}</div>
+                        <div className="text-sm  truncate">{user.username}</div>
                         <div className="mt-0.5 text-xs text-slate-500 dark:text-[var(--app-dark-muted)] truncate">
                           {user.email}
                         </div>
@@ -668,7 +668,7 @@ export const ProfileModal: React.FC<ProfileModalProps> = ({ isOpen, auth, sync, 
               <div className="w-9 h-9 rounded-xl bg-red-500/10 text-red-600 dark:text-red-400 flex items-center justify-center shrink-0">
                 <AlertTriangle className="w-4 h-4" />
               </div>
-              <DialogTitle className="text-base font-semibold">退出登录</DialogTitle>
+              <DialogTitle className="text-base ">退出登录</DialogTitle>
             </div>
             <DialogDescription className="text-sm text-slate-600 dark:text-[var(--app-dark-muted)]">
               确定退出当前账号？

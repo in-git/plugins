@@ -35,7 +35,7 @@ export const ConfirmDialog: React.FC<ConfirmDialogProps> = ({
           )}
         >
           <div className="flex items-center justify-between gap-3 px-6 py-4 border-b border-[var(--app-modal-border)] bg-[var(--app-modal-bar)]">
-            <AlertDialogPrimitive.Title className="text-base font-semibold tracking-tight">
+            <AlertDialogPrimitive.Title className="text-base  tracking-tight">
               {title}
             </AlertDialogPrimitive.Title>
             <AlertDialogPrimitive.Cancel asChild>

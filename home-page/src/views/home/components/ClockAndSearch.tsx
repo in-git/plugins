@@ -277,7 +277,7 @@ export const ClockAndSearch: React.FC<ClockAndSearchProps> = ({
           className="text-center mb-5 select-none"
           style={{ ...shadowStyle, color: 'var(--app-surface-text)' }}
         >
-          <div className="font-mono-tabular text-6xl font-semibold tracking-tight leading-none">
+          <div className="font-mono-tabular text-6xl  tracking-tight leading-none">
             {hours}:{minutes}
           </div>
           <div className="mt-2 text-sm  tracking-wide opacity-75">

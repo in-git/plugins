@@ -274,7 +274,7 @@ export const WallpaperModal: React.FC<WallpaperModalProps> = ({
                     }`}
                   >
                     <span
-                      className="text-base font-semibold text-white drop-shadow-[0_1px_6px_rgba(0,0,0,0.8)]"
+                      className="text-base  text-white drop-shadow-[0_1px_6px_rgba(0,0,0,0.8)]"
                       style={{ fontFamily: FONT_STACKS[preset.fontFamily] }}
                     >
                       Aa {preset.name}
@@ -354,7 +354,7 @@ export const WallpaperModal: React.FC<WallpaperModalProps> = ({
       {activeTab === 'upload' && (
         <div className="space-y-5">
           <div>
-            <h3 className="text-sm font-semibold">上传文件</h3>
+            <h3 className="text-sm ">上传文件</h3>
             <p className="text-xs text-slate-500 dark:text-[var(--app-dark-muted)] mt-1">
               从本地选择一张图片，上传后立即应用为桌面壁纸。
             </p>
@@ -402,7 +402,7 @@ export const WallpaperModal: React.FC<WallpaperModalProps> = ({
           <div className="space-y-4 pt-2 border-t border-slate-200/70 dark:border-[var(--app-dark-border)]">
             <div className="space-y-2">
               <div className="flex items-center justify-between text-xs">
-                <span className="font-medium">桌面亮度</span>
+                <span className=" ">桌面亮度</span>
                 <span className="font-mono-tabular text-slate-500 dark:text-[var(--app-dark-muted)]">
                   {settings.wallpaperBrightness}%
                 </span>
@@ -421,7 +421,7 @@ export const WallpaperModal: React.FC<WallpaperModalProps> = ({
             </div>
             <div className="space-y-2">
               <div className="flex items-center justify-between text-xs">
-                <span className="font-medium">灰度</span>
+                <span className=" ">灰度</span>
                 <span className="font-mono-tabular text-slate-500 dark:text-[var(--app-dark-muted)]">
                   {settings.wallpaperGrayscale}%
                 </span>

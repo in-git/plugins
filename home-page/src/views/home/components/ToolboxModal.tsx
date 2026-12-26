@@ -31,7 +31,7 @@ const ToolLogo: React.FC<{ site: OfficialSite }> = ({ site }) => {
 
   return (
     <div
-      className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg text-xs font-semibold text-white shadow-lg ring-1 ring-black/5"
+      className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg text-xs  text-white shadow-lg ring-1 ring-black/5"
       style={{ backgroundColor: getDeterministicColor(extractDomain(site.link) || site.name) }}
     >
       {getInitialLabel(site.name, site.link)}
@@ -74,7 +74,7 @@ const ToolCard: React.FC<{ site: OfficialSite }> = ({ site }) => {
       <div className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-slate-950/85 via-slate-950/45 to-transparent px-3 pb-3 pt-8">
         <div className="flex items-center gap-2 min-w-0">
           <ToolLogo site={site} />
-          <span className="truncate text-sm font-semibold text-white drop-shadow">{site.name}</span>
+          <span className="truncate text-sm  text-white drop-shadow">{site.name}</span>
         </div>
         <p className="mt-1 truncate text-xs leading-relaxed text-white/80 drop-shadow">
           {site.des || domain}
