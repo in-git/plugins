@@ -1,13 +1,27 @@
 import React from 'react';
 import {
+  Bell,
   BookOpen,
   Briefcase,
+  Calendar,
+  Cloud,
+  Code,
+  Coffee,
+  Compass,
+  Film,
+  Folder,
   Gamepad2,
   Globe,
+  Heart,
+  Home,
+  Layers,
+  Lightbulb,
   Monitor,
   Music,
   Palette,
   Rocket,
+  Settings,
+  Shield,
   Star,
   Wrench,
 } from 'lucide-react';
@@ -15,19 +29,37 @@ import { cn } from '@/lib/utils';
 
 export const DEFAULT_SCREEN_ICON = 'monitor';
 
-type IconComponent = React.ComponentType<{ className?: string; style?: React.CSSProperties }>;
+type IconComponent = React.ComponentType<{
+  className?: string;
+  style?: React.CSSProperties;
+  fill?: string;
+}>;
 
-export const SCREEN_ICON_OPTIONS: Array<{ id: string; label: string; Icon: IconComponent }> = [
-  { id: 'monitor', label: '显示器', Icon: Monitor },
-  { id: 'briefcase', label: '工作', Icon: Briefcase },
-  { id: 'gamepad', label: '游戏', Icon: Gamepad2 },
-  { id: 'book-open', label: '学习', Icon: BookOpen },
-  { id: 'palette', label: '灵感', Icon: Palette },
-  { id: 'wrench', label: '工具', Icon: Wrench },
-  { id: 'rocket', label: '效率', Icon: Rocket },
-  { id: 'star', label: '收藏', Icon: Star },
-  { id: 'globe', label: '浏览', Icon: Globe },
-  { id: 'music', label: '音乐', Icon: Music },
+export const SCREEN_ICON_OPTIONS: Array<{ id: string; Icon: IconComponent }> = [
+  { id: 'monitor', Icon: Monitor },
+  { id: 'briefcase', Icon: Briefcase },
+  { id: 'gamepad', Icon: Gamepad2 },
+  { id: 'book-open', Icon: BookOpen },
+  { id: 'palette', Icon: Palette },
+  { id: 'wrench', Icon: Wrench },
+  { id: 'rocket', Icon: Rocket },
+  { id: 'star', Icon: Star },
+  { id: 'globe', Icon: Globe },
+  { id: 'music', Icon: Music },
+  { id: 'home', Icon: Home },
+  { id: 'folder', Icon: Folder },
+  { id: 'cloud', Icon: Cloud },
+  { id: 'calendar', Icon: Calendar },
+  { id: 'heart', Icon: Heart },
+  { id: 'bell', Icon: Bell },
+  { id: 'settings', Icon: Settings },
+  { id: 'lightbulb', Icon: Lightbulb },
+  { id: 'code', Icon: Code },
+  { id: 'layers', Icon: Layers },
+  { id: 'compass', Icon: Compass },
+  { id: 'film', Icon: Film },
+  { id: 'shield', Icon: Shield },
+  { id: 'coffee', Icon: Coffee },
 ];
 
 const ICON_MAP = new Map(SCREEN_ICON_OPTIONS.map((option) => [option.id, option.Icon]));
@@ -76,5 +108,5 @@ export const ScreenIcon: React.FC<{
   const color = isLightSurface
     ? 'var(--app-accent)'
     : 'color-mix(in srgb, var(--app-accent) 76%, white)';
-  return <Icon className={cn('h-4 w-4 shrink-0', className)} style={{ color }} />;
+  return <Icon className={cn('h-4 w-4 shrink-0', className)} style={{ color }} fill="currentColor" />;
 };

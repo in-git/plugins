@@ -1,17 +1,9 @@
 import React, { useEffect, useState } from 'react';
-import {
-  AlertCircle,
-  ExternalLink,
-  Inbox,
-  Loader2,
-  RefreshCw,
-  Wrench,
-} from 'lucide-react';
+import { AlertCircle, ExternalLink, Inbox, Loader2, Wrench } from 'lucide-react';
 import { AppModal } from '../../../components';
-import { Button, HintTooltip } from '../../../components/ui';
+import { Button } from '../../../components/ui';
 import { fetchOfficialSites, type OfficialSite } from '../../../services/officialSitesApi';
 import { extractDomain, getDeterministicColor, getInitialLabel } from '../../../utils/url';
-import { cn } from '@/lib/utils';
 
 interface ToolboxModalProps {
   isOpen: boolean;
@@ -84,7 +76,7 @@ const ToolCard: React.FC<{ site: OfficialSite }> = ({ site }) => {
           <ToolLogo site={site} />
           <span className="truncate text-sm font-semibold text-white drop-shadow">{site.name}</span>
         </div>
-        <p className="mt-1 line-clamp-2 text-xs leading-relaxed text-white/80 drop-shadow">
+        <p className="mt-1 truncate text-xs leading-relaxed text-white/80 drop-shadow">
           {site.des || domain}
         </p>
       </div>
@@ -127,19 +119,6 @@ export const ToolboxModal: React.FC<ToolboxModalProps> = ({ isOpen, onClose }) =
       dialogClassName="w-[min(92vw,1000px)] h-[min(82vh,740px)] sm:max-w-none"
       body={
         <div className="flex min-h-0 flex-1 flex-col">
-          <div className="flex shrink-0 items-center justify-end border-b border-slate-200/80 bg-slate-50/70 px-5 py-3 dark:border-[var(--app-dark-border)] dark:bg-slate-950/30">
-            <HintTooltip label="刷新" side="bottom">
-              <button
-                type="button"
-                aria-label="刷新"
-                onClick={() => setReloadKey((prev) => prev + 1)}
-                className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-slate-200/80 bg-white text-slate-500 shadow-[0_1px_2px_rgba(15,23,42,0.04)] transition-colors hover:border-blue-400/60 hover:text-blue-500 dark:border-[var(--app-dark-border)] dark:bg-[var(--app-dark-surface-soft)] dark:text-[var(--app-dark-muted)] dark:hover:text-slate-200"
-              >
-                <RefreshCw className={cn('h-4 w-4', loading && 'animate-spin')} />
-              </button>
-            </HintTooltip>
-          </div>
-
           <div className="desk-scroll flex-1 overflow-y-auto p-5 sm:p-6">
             {loading && sites.length === 0 ? (
               <div className="flex h-full flex-col items-center justify-center gap-3 text-xs text-slate-500 dark:text-[var(--app-dark-muted)]">
@@ -170,7 +149,7 @@ export const ToolboxModal: React.FC<ToolboxModalProps> = ({ isOpen, onClose }) =
                 暂无工具
               </div>
             ) : (
-              <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
+              <div className="grid grid-cols-4 gap-4">
                 {sites.map((site) => (
                   <ToolCard key={site.id} site={site} />
                 ))}

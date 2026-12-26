@@ -189,8 +189,8 @@ export const ProfileModal: React.FC<ProfileModalProps> = ({ isOpen, auth, sync, 
           </div>
         </>
       }
-      size={user ? 'sm' : 'md'}
-      dialogClassName={user ? 'w-[min(92vw,420px)]' : 'w-[min(92vw,520px)]'}
+      size="sm"
+      dialogClassName="w-[min(92vw,420px)]"
       showHeader={!!user}
       showCloseTrigger={!!user && !submitting && !configBusy}
       body={
@@ -402,7 +402,7 @@ export const ProfileModal: React.FC<ProfileModalProps> = ({ isOpen, auth, sync, 
                 </label>
               )}
 
-              <label className="block space-y-2">
+              <label className="block space-y-4">
                 <span className="text-xs font-medium text-slate-600 dark:text-[var(--app-dark-muted)]">
                   邮箱
                 </span>
@@ -473,7 +473,7 @@ export const ProfileModal: React.FC<ProfileModalProps> = ({ isOpen, auth, sync, 
                 </div>
               )}
 
-              <Button type="submit" className="w-full h-10" disabled={submitting}>
+              <Button type="submit" className="w-full h-10 mt-4" disabled={submitting}>
                 {submitting && <Loader2 className="w-3.5 h-3.5 animate-spin" />}
                 {mode === 'login' ? '登录' : '注册'}
               </Button>
@@ -506,7 +506,7 @@ export const ProfileModal: React.FC<ProfileModalProps> = ({ isOpen, auth, sync, 
                 variant="outline"
                 aria-label="Google 登录"
                 title="Google 登录"
-                className="w-14 h-14 rounded-full p-0 flex items-center justify-center shrink-0"
+                className="w-10 h-10 rounded-full p-0 flex items-center justify-center shrink-0"
                 disabled={!providers.google || submitting}
                 onClick={() => startOAuth('google')}
               >
@@ -517,7 +517,7 @@ export const ProfileModal: React.FC<ProfileModalProps> = ({ isOpen, auth, sync, 
                 variant="outline"
                 aria-label="GitHub 登录"
                 title="GitHub 登录"
-                className="w-14 h-14 rounded-full p-0 flex items-center justify-center shrink-0"
+                className="w-10 h-10 rounded-full p-0 flex items-center justify-center shrink-0"
                 disabled={!providers.github || submitting}
                 onClick={() => startOAuth('github')}
               >

@@ -13,6 +13,7 @@ import {
 interface ScreenModalProps {
   isOpen: boolean;
   screen: VirtualScreen | null;
+  defaultTitle: string;
   canDelete: boolean;
   onSave: (payload: { screenId: string | null; title: string; icon: string }) => void;
   onDelete: (id: string) => void;
@@ -22,6 +23,7 @@ interface ScreenModalProps {
 export const ScreenModal: React.FC<ScreenModalProps> = ({
   isOpen,
   screen,
+  defaultTitle,
   canDelete,
   onSave,
   onDelete,
@@ -33,10 +35,10 @@ export const ScreenModal: React.FC<ScreenModalProps> = ({
 
   useEffect(() => {
     if (!isOpen) return;
-    setTitle(screen?.title ?? '');
+    setTitle(screen?.title ?? defaultTitle);
     setIcon(normalizeScreenIcon(screen?.icon ?? DEFAULT_SCREEN_ICON));
     setTitleError(false);
-  }, [isOpen, screen]);
+  }, [isOpen, screen, defaultTitle]);
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
@@ -54,7 +56,7 @@ export const ScreenModal: React.FC<ScreenModalProps> = ({
       isOpen={isOpen}
       onClose={onClose}
       title={screen ? '编辑分屏' : '新建分屏'}
-      icon={<Monitor className="size-5" />}
+      icon={<Monitor className="size-5" fill="currentColor" />}
       size="sm"
       dialogClassName="w-[min(92vw,640px)] h-[min(82vh,480px,60vw)] sm:max-w-none"
       footer={
@@ -95,22 +97,20 @@ export const ScreenModal: React.FC<ScreenModalProps> = ({
               setTitle(e.target.value);
               if (titleError) setTitleError(false);
             }}
-            placeholder="桌面 2"
+            placeholder={defaultTitle}
           />
           {titleError && <span className="text-xs text-red-500">请输入标题</span>}
         </div>
 
         <div className="flex flex-col gap-2">
           <Label>图标</Label>
-          <div className="grid grid-cols-5 justify-start gap-2">
-            {SCREEN_ICON_OPTIONS.map(({ id, label, Icon }) => {
+          <div className="flex flex-wrap gap-2">
+            {SCREEN_ICON_OPTIONS.map(({ id, Icon }) => {
               const selected = icon === id;
               return (
                 <button
                   key={id}
                   type="button"
-                  title={label}
-                  aria-label={label}
                   onClick={() => setIcon(id)}
                   className={cn(
                     'flex h-10 w-10 items-center justify-center rounded-xl border transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500',
@@ -119,7 +119,7 @@ export const ScreenModal: React.FC<ScreenModalProps> = ({
                       : 'border-slate-200 text-slate-500 hover:border-blue-400 hover:text-slate-800 dark:border-[var(--app-dark-border)] dark:text-slate-400 dark:hover:text-slate-200'
                   )}
                 >
-                  <Icon className="h-[18px] w-[18px]" />
+                  <Icon className="h-[18px] w-[18px]" fill="currentColor" />
                 </button>
               );
             })}

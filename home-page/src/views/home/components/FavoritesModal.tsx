@@ -47,7 +47,7 @@ export const FavoritesModal: React.FC<FavoritesModalProps> = (props) => {
           onDrop={(e) => e.stopPropagation()}
           className="w-[min(92vw,150vh)] h-[min(82vh,62vw)] max-h-[90vh] flex flex-col rounded-3xl border border-[var(--app-modal-border)] bg-[var(--app-modal-surface)] backdrop-blur-2xl shadow-[0_24px_80px_rgba(0,0,0,0.18)] dark:shadow-[0_24px_80px_rgba(0,0,0,0.55)] overflow-hidden text-[var(--app-modal-text)]"
         >
-          <div className="flex items-center justify-between px-6 py-4 border-b border-[var(--app-modal-border)] shrink-0 bg-[var(--app-modal-bar)]">
+          <div className="flex items-center justify-between px-6 py-0 border-b border-[var(--app-modal-border)] shrink-0 bg-[var(--app-modal-bar)]">
             <div className="flex items-center gap-3">
               <div className="w-9 h-9 rounded-xl bg-blue-600/12 text-blue-600 dark:text-blue-400 flex items-center justify-center">
                 <Bookmark className="w-4 h-4" />

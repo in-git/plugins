@@ -43,6 +43,11 @@ export const ModalHost: React.FC<ModalHostProps> = ({ controller }) => {
     isLightSurface,
   } = controller;
 
+  const usedScreenTitles = new Set(screens.map((screen) => screen.title));
+  let nextScreenIndex = 1;
+  while (usedScreenTitles.has(`桌面${nextScreenIndex}`)) nextScreenIndex += 1;
+  const defaultScreenTitle = `桌面${nextScreenIndex}`;
+
   return (
     <AnimatePresence>
       {activeFolder && (
@@ -145,6 +150,7 @@ export const ModalHost: React.FC<ModalHostProps> = ({ controller }) => {
       <ScreenModal
         key={`screen-modal-${screenModalState.screenId ?? 'new'}`}
         isOpen={screenModalState.open}
+        defaultTitle={defaultScreenTitle}
         canDelete={
           screens.length > 1 && screens.findIndex((s) => s.id === screenModalState.screenId) > 0
         }
