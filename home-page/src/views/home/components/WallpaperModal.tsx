@@ -212,7 +212,7 @@ export const WallpaperModal: React.FC<WallpaperModalProps> = ({
         <aside className={APP_MODAL_SIDEBAR_CLASS}>
           {sidebarButton('themes', '主题配色', <Palette className="w-4 h-4" />)}
           {sidebarButton('gallery', '壁纸选择', <ImageIcon className="w-4 h-4" />)}
-          {sidebarButton('upload', '上传文件', <Upload className="w-4 h-4" />)}
+          {sidebarButton('upload', '自定义', <Upload className="w-4 h-4" />)}
         </aside>
       }
       contentClassName="flex-1 overflow-y-auto desk-scroll p-6 space-y-5"
@@ -354,7 +354,7 @@ export const WallpaperModal: React.FC<WallpaperModalProps> = ({
       {activeTab === 'upload' && (
         <div className="space-y-5">
           <div>
-            <h3 className="text-sm ">上传文件</h3>
+            <h3 className="text-sm ">自定义</h3>
             <p className="text-xs text-slate-500 dark:text-[var(--app-dark-muted)] mt-1">
               从本地选择一张图片，上传后立即应用为桌面壁纸。
             </p>
@@ -404,15 +404,15 @@ export const WallpaperModal: React.FC<WallpaperModalProps> = ({
               <div className="flex items-center justify-between text-xs">
                 <span className=" ">桌面亮度</span>
                 <span className="font-mono-tabular text-slate-500 dark:text-[var(--app-dark-muted)]">
-                  {settings.wallpaperBrightness}%
+                  {Math.min(settings.wallpaperBrightness, 100)}%
                 </span>
               </div>
               <input
                 type="range"
                 min={50}
-                max={150}
+                max={100}
                 step={1}
-                value={settings.wallpaperBrightness}
+                value={Math.min(settings.wallpaperBrightness, 100)}
                 onChange={(e) =>
                   onUpdateSettings({ wallpaperBrightness: Number(e.target.value) })
                 }

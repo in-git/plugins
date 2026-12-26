@@ -574,7 +574,7 @@ export const ProfileModal: React.FC<ProfileModalProps> = ({ isOpen, auth, sync, 
                         type="button"
                         variant="outline"
                         size="sm"
-                        disabled={submitting || configBusy}
+                        disabled={submitting || configBusy || sync.status === 'syncing'}
                         onClick={() => void handleUpload()}
                       >
                         <Upload className="w-3.5 h-3.5" />

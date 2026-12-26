@@ -54,13 +54,6 @@ export function useHomePageController() {
   const { sync } = useHomeSync({
     auth,
     latestRef,
-    screens: desktop.screens,
-    activeScreenId: desktop.activeScreenId,
-    settings,
-    themePresets,
-    bookmarks: bookmarks.bookmarks,
-    bookmarkFolders: bookmarks.bookmarkFolders,
-    trashEntries: bookmarks.trashEntries,
     setScreens: desktop.setScreens,
     setActiveScreenId: desktop.setActiveScreenId,
     setSettings,

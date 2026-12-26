@@ -133,9 +133,10 @@ export const DesktopView: React.FC<DesktopViewProps> = ({ controller, onWallpape
   const { actions } = controller;
   const { settings, isLightSurface, activeBuiltInWallpaper, isCustomImage } = controller;
   const blur = settings.wallpaperBlur;
+  const brightness = Math.min(100, Math.max(50, settings.wallpaperBrightness));
   const backdropFilter =
-    settings.wallpaperBrightness !== 100 || settings.wallpaperGrayscale > 0
-      ? `brightness(${settings.wallpaperBrightness / 100}) grayscale(${settings.wallpaperGrayscale / 100})`
+    brightness !== 100 || settings.wallpaperGrayscale > 0
+      ? `brightness(${brightness / 100}) grayscale(${settings.wallpaperGrayscale / 100})`
       : undefined;
   const videoActive =
     settings.backgroundType === 'video' && (settings.videoUrl || settings.videoCoverUrl);
