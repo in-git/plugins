@@ -1,6 +1,14 @@
 import type { ThemePreset } from '../data/themePresets';
-import type { AppSettings, DesktopItem, VirtualScreen } from '../types';
+import type {
+  AppSettings,
+  BookmarkEntry,
+  BookmarkFolderEntry,
+  DesktopItem,
+  VirtualScreen,
+} from '../types';
 import { ApiError, apiRequest } from './authApi';
+import type { TrashBookmarkEntry } from './browserBookmarks';
+import type { SyncHistory } from './syncHistoryApi';
 
 export interface RemoteHomeConfig {
   found: boolean;
@@ -9,10 +17,14 @@ export interface RemoteHomeConfig {
   activeScreenId?: string;
   settings?: Partial<AppSettings>;
   themePresets?: ThemePreset[];
+  bookmarks?: BookmarkEntry[];
+  bookmarkFolders?: BookmarkFolderEntry[];
+  trashEntries?: TrashBookmarkEntry[];
   schemaVersion?: number;
   clientUpdatedAt?: number;
   revision?: number;
   updatedAt?: string | null;
+  history?: SyncHistory;
 }
 
 export interface HomeConfigPayload {
@@ -21,9 +33,13 @@ export interface HomeConfigPayload {
   activeScreenId?: string;
   settings: AppSettings;
   themePresets?: ThemePreset[];
+  bookmarks?: BookmarkEntry[];
+  bookmarkFolders?: BookmarkFolderEntry[];
+  trashEntries?: TrashBookmarkEntry[];
   schemaVersion: number;
   clientUpdatedAt: number;
   revision: number;
+  versionLabel?: string;
 }
 
 export type HomeConfigSaveResult =
@@ -41,7 +57,7 @@ export async function saveHomeConfig(
   try {
     const config = await apiRequest<RemoteHomeConfig>(
       '/site-admin/public/home-config',
-      { method: 'PUT', body: JSON.stringify(payload) },
+      { method: 'PUT', body: JSON.stringify({ config: JSON.stringify(payload) }) },
       token
     );
     return { status: 'saved', config };

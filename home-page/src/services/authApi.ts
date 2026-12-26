@@ -36,31 +36,43 @@ export async function apiRequest<T>(
   init: RequestInit = {},
   token?: string
 ): Promise<T> {
-  const response = await fetch(apiUrl(path), {
-    ...init,
-    credentials: 'include',
-    headers: {
-      Accept: 'application/json',
-      ...(init.body ? { 'Content-Type': 'application/json' } : {}),
-      ...(token ? { Authorization: `Bearer ${token}` } : {}),
-      ...init.headers,
-    },
-  });
+  const controller = new AbortController();
+  const timeout = window.setTimeout(() => controller.abort(), 15000);
+  try {
+    const response = await fetch(apiUrl(path), {
+      ...init,
+      signal: init.signal ?? controller.signal,
+      credentials: 'include',
+      headers: {
+        Accept: 'application/json',
+        ...(init.body ? { 'Content-Type': 'application/json' } : {}),
+        ...(token ? { Authorization: `Bearer ${token}` } : {}),
+        ...init.headers,
+      },
+    });
 
-  if (!response.ok) {
-    let message = '请求失败';
-    let data: unknown = null;
-    try {
-      data = await response.json();
-      const apiMessage = (data as { error?: { message?: string } })?.error?.message;
-      if (apiMessage) message = apiMessage;
-    } catch {
-      // keep fallback message
+    if (!response.ok) {
+      let message = '请求失败';
+      let data: unknown = null;
+      try {
+        data = await response.json();
+        const apiMessage = (data as { error?: { message?: string } })?.error?.message;
+        if (apiMessage) message = apiMessage;
+      } catch {
+        // keep fallback message
+      }
+      throw new ApiError(message, response.status, data);
     }
-    throw new ApiError(message, response.status, data);
-  }
 
-  return (await response.json()) as T;
+    return (await response.json()) as T;
+  } catch (cause) {
+    if (cause instanceof DOMException && cause.name === 'AbortError') {
+      throw new ApiError('请求超时，请稍后重试', 408, null);
+    }
+    throw cause;
+  } finally {
+    window.clearTimeout(timeout);
+  }
 }
 
 export function translateAuthError(message: string): string {

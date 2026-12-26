@@ -4,7 +4,6 @@ import {
   AlertCircle,
   AlertTriangle,
   Cloud,
-  Download,
   Eye,
   EyeOff,
   History,
@@ -12,6 +11,7 @@ import {
   Lock,
   LogOut,
   Mail,
+  RefreshCw,
   Trash2,
   Upload,
   UserRound,
@@ -112,9 +112,10 @@ export const ProfileModal: React.FC<ProfileModalProps> = ({ isOpen, auth, sync, 
   const [password, setPassword] = useState('');
   const [website, setWebsite] = useState('');
   const [nickname, setNickname] = useState('');
-  const [confirmAction, setConfirmAction] = useState<'download' | 'logout' | null>(null);
+  const [confirmAction, setConfirmAction] = useState<'logout' | null>(null);
   const [configBusy, setConfigBusy] = useState(false);
   const [switchingVersionId, setSwitchingVersionId] = useState<string | null>(null);
+  const [refreshingHistory, setRefreshingHistory] = useState(false);
   const [activeTab, setActiveTab] = useState<ProfileTab>('profile');
 
   useEffect(() => {
@@ -187,6 +188,17 @@ export const ProfileModal: React.FC<ProfileModalProps> = ({ isOpen, auth, sync, 
     }
   };
 
+  const handleRefreshHistory = async () => {
+    if (refreshingHistory) return;
+    setRefreshingHistory(true);
+    try {
+      const ok = await sync.refreshHistory();
+      if (!ok) showToast('刷新记录失败');
+    } finally {
+      setRefreshingHistory(false);
+    }
+  };
+
   const handleUpload = async () => {
     if (configBusy) return;
     setConfigBusy(true);
@@ -196,17 +208,9 @@ export const ProfileModal: React.FC<ProfileModalProps> = ({ isOpen, auth, sync, 
   };
 
   const handleConfirmConfig = async () => {
-    if (!confirmAction || configBusy) return;
-    if (confirmAction === 'logout') {
-      setConfirmAction(null);
-      await handleLogout();
-      return;
-    }
-    setConfigBusy(true);
-    const ok = await sync.download();
-    setConfigBusy(false);
+    if (confirmAction !== 'logout' || configBusy) return;
     setConfirmAction(null);
-    showToast(ok ? '已下载云端配置' : '下载失败');
+    await handleLogout();
   };
 
   const loadingText = submitting
@@ -566,34 +570,34 @@ export const ProfileModal: React.FC<ProfileModalProps> = ({ isOpen, auth, sync, 
                         <Cloud className="w-3.5 h-3.5 text-slate-500 dark:text-[var(--app-dark-muted)]" />
                         云端配置
                       </div>
-                      <div className="flex items-center gap-2">
-                        <Button
-                          type="button"
-                          variant="outline"
-                          size="sm"
-                          disabled={submitting || configBusy}
-                          onClick={() => void handleUpload()}
-                        >
-                          <Upload className="w-3.5 h-3.5" />
-                          上传云端
-                        </Button>
-                        <Button
-                          type="button"
-                          variant="outline"
-                          size="sm"
-                          disabled={submitting || configBusy}
-                          onClick={() => setConfirmAction('download')}
-                        >
-                          <Download className="w-3.5 h-3.5" />
-                          云端下载
-                        </Button>
-                      </div>
+                      <Button
+                        type="button"
+                        variant="outline"
+                        size="sm"
+                        disabled={submitting || configBusy}
+                        onClick={() => void handleUpload()}
+                      >
+                        <Upload className="w-3.5 h-3.5" />
+                        上传
+                      </Button>
                     </div>
 
                     <div className="rounded-2xl border border-slate-200 dark:border-[var(--app-dark-border)] bg-slate-50/70 dark:bg-[var(--app-dark-surface-soft)] p-4 space-y-3">
-                      <div className="flex items-center gap-1.5 text-sm font-medium">
-                        <History className="w-3.5 h-3.5 text-slate-500 dark:text-[var(--app-dark-muted)]" />
-                        同步记录
+                      <div className="flex items-center justify-between gap-2">
+                        <div className="flex items-center gap-1.5 text-sm font-medium">
+                          <History className="w-3.5 h-3.5 text-slate-500 dark:text-[var(--app-dark-muted)]" />
+                          同步记录
+                        </div>
+                        <button
+                          type="button"
+                          aria-label="刷新同步记录"
+                          title="刷新"
+                          disabled={refreshingHistory}
+                          onClick={() => void handleRefreshHistory()}
+                          className="w-7 h-7 rounded-lg grid place-items-center shrink-0 text-slate-400 dark:text-[var(--app-dark-muted)] hover:text-slate-700 dark:hover:text-[var(--app-dark-text)] hover:bg-slate-200/60 dark:hover:bg-white/10 disabled:opacity-40 disabled:pointer-events-none transition-colors"
+                        >
+                          <RefreshCw className={cn('w-3.5 h-3.5', refreshingHistory && 'animate-spin')} />
+                        </button>
                       </div>
                       <div className="max-h-60 overflow-y-auto desk-scroll space-y-1 pr-0.5">
                         {sync.history.versions.length === 0 && (
@@ -621,10 +625,9 @@ export const ProfileModal: React.FC<ProfileModalProps> = ({ isOpen, auth, sync, 
                               >
                                 <span className="min-w-0 flex items-center gap-2">
                                   <span className="w-1.5 h-1.5 rounded-full bg-current shrink-0" />
-                                  <span className="text-xs font-medium truncate">{version.label}</span>
+                                  <span className="text-xs font-medium truncate">{formatVersionTime(version.createdAt)}</span>
                                 </span>
                                 <span className="flex items-center gap-2 shrink-0 text-[11px] text-slate-400 dark:text-[var(--app-dark-muted)]">
-                                  <span>{formatVersionTime(version.createdAt)}</span>
                                   {active && <span className="text-blue-600 dark:text-blue-400">当前</span>}
                                 </span>
                               </button>
@@ -665,12 +668,10 @@ export const ProfileModal: React.FC<ProfileModalProps> = ({ isOpen, auth, sync, 
               <div className="w-9 h-9 rounded-xl bg-red-500/10 text-red-600 dark:text-red-400 flex items-center justify-center shrink-0">
                 <AlertTriangle className="w-4 h-4" />
               </div>
-              <DialogTitle className="text-base font-semibold">
-                {confirmAction === 'logout' ? '退出登录' : '下载配置'}
-              </DialogTitle>
+              <DialogTitle className="text-base font-semibold">退出登录</DialogTitle>
             </div>
             <DialogDescription className="text-sm text-slate-600 dark:text-[var(--app-dark-muted)]">
-              {confirmAction === 'logout' ? '确定退出当前账号？' : '将会覆盖本地数据'}
+              确定退出当前账号？
             </DialogDescription>
             <div className="flex justify-end gap-2">
               <Button
@@ -683,7 +684,7 @@ export const ProfileModal: React.FC<ProfileModalProps> = ({ isOpen, auth, sync, 
               </Button>
               <Button
                 type="button"
-                variant={confirmAction === 'logout' ? 'destructive' : 'default'}
+                variant="destructive"
                 disabled={configBusy}
                 onClick={() => void handleConfirmConfig()}
               >

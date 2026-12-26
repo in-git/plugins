@@ -149,7 +149,7 @@ export const ToolboxModal: React.FC<ToolboxModalProps> = ({ isOpen, onClose }) =
                 暂无工具
               </div>
             ) : (
-              <div className="grid grid-cols-4 gap-4">
+              <div className="grid grid-cols-3 gap-4">
                 {sites.map((site) => (
                   <ToolCard key={site.id} site={site} />
                 ))}
