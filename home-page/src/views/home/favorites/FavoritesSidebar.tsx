@@ -61,7 +61,7 @@ export const FavoritesSidebar: React.FC<FavoritesSidebarProps> = ({ controller }
             onDragLeave={(e) => handleSidebarDragLeave(e, node.key)}
             onDrop={(e) => handleSidebarDrop(e, folderIdByPathKey.get(node.key), node.key)}
             title="拖拽到弹窗外即可添加到桌面；将收藏拖到此处可移动目录"
-            className={`group flex items-center rounded-xl text-xs font-medium transition-colors cursor-grab active:cursor-grabbing ${
+            className={`group flex items-center rounded-xl text-xs  transition-colors cursor-grab active:cursor-grabbing ${
               sidebarDropKey === node.key
                 ? 'ring-2 ring-blue-500 bg-blue-500/20 text-blue-700 dark:text-blue-300'
                 : active
@@ -126,7 +126,7 @@ export const FavoritesSidebar: React.FC<FavoritesSidebarProps> = ({ controller }
           sidebarDropKey === ALL_KEY ? 'bg-blue-500/10' : 'bg-[var(--app-modal-sidebar)]'
         }`}
       >
-        <div className="mb-2 text-xs font-medium text-slate-500 dark:text-[var(--app-dark-muted)]">
+        <div className="mb-2 text-xs  text-slate-500 dark:text-[var(--app-dark-muted)]">
           收藏目录 ({folderCount})
         </div>
 
@@ -134,7 +134,7 @@ export const FavoritesSidebar: React.FC<FavoritesSidebarProps> = ({ controller }
           <button
             type="button"
             onClick={() => setSelectedKey(ALL_KEY)}
-            className={`w-full flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-medium transition-colors ${
+            className={`w-full flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs  transition-colors ${
               sidebarDropKey === ALL_KEY
                 ? 'ring-2 ring-blue-500 bg-blue-500/20 text-blue-700 dark:text-blue-300'
                 : selectedKey === ALL_KEY
@@ -162,7 +162,7 @@ export const FavoritesSidebar: React.FC<FavoritesSidebarProps> = ({ controller }
               setDraggingBookmark(false);
               setSidebarDropKey(null);
             }}
-            className={`w-full flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-medium transition-colors ${
+            className={`w-full flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs  transition-colors ${
               selectedKey === TRASH_KEY
                 ? 'bg-blue-600 text-white'
                 : 'text-slate-600 dark:text-[var(--app-dark-muted)] hover:bg-black/5 dark:hover:bg-white/10'

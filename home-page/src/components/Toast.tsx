@@ -61,7 +61,7 @@ export const ToastHost: React.FC = () => {
           transition={{ duration: 0.16 }}
           role="status"
           aria-live="polite"
-          className="fixed bottom-8 left-1/2 -translate-x-1/2 z-[200] px-4 py-2 rounded-xl border border-slate-200/80 dark:border-[var(--app-dark-border)] bg-white/95 dark:bg-[var(--app-dark-surface-strong)] backdrop-blur-xl shadow-lg text-xs font-medium text-slate-800 dark:text-[var(--app-dark-text)] whitespace-nowrap pointer-events-none"
+          className="fixed bottom-8 left-1/2 -translate-x-1/2 z-[200] px-4 py-2 rounded-xl border border-slate-200/80 dark:border-[var(--app-dark-border)] bg-white/95 dark:bg-[var(--app-dark-surface-strong)] backdrop-blur-xl shadow-lg text-xs  text-slate-800 dark:text-[var(--app-dark-text)] whitespace-nowrap pointer-events-none"
         >
           {toast.text}
         </motion.div>

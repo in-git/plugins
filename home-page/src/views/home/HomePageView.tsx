@@ -26,7 +26,7 @@ export const HomePageView: React.FC = () => {
             alt=""
             className="absolute inset-0 h-full w-full object-cover brightness-50"
           />
-          <span className="relative text-[clamp(32px,8vw,64px)] font-medium tracking-[0.25em] text-white/90 animate-pulse drop-shadow">
+          <span className="relative text-[clamp(32px,8vw,64px)]  tracking-[0.25em] text-white/90 animate-pulse drop-shadow">
             loading
           </span>
         </div>

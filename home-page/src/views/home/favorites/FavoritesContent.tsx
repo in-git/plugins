@@ -71,7 +71,7 @@ export const FavoritesContent: React.FC<FavoritesContentProps> = ({ controller }
           <button
             type="button"
             onClick={loadMore}
-            className="px-3 py-1.5 rounded-lg text-xs font-medium text-blue-600 dark:text-blue-400 border border-slate-200 dark:border-[var(--app-dark-border)] hover:bg-blue-500/10 transition-colors"
+            className="px-3 py-1.5 rounded-lg text-xs  text-blue-600 dark:text-blue-400 border border-slate-200 dark:border-[var(--app-dark-border)] hover:bg-blue-500/10 transition-colors"
           >
             点击加载更多
           </button>
@@ -132,7 +132,7 @@ export const FavoritesContent: React.FC<FavoritesContentProps> = ({ controller }
           </div>
           <div className="min-w-0">
             <div className="flex items-center gap-2">
-              <span className="truncate text-sm font-medium">{node.name}</span>
+              <span className="truncate text-sm ">{node.name}</span>
               <span className="shrink-0 rounded-md bg-slate-100 px-1.5 py-0.5 text-xs text-slate-500 dark:bg-white/10 dark:text-[var(--app-dark-muted)]">
                 空目录
               </span>
@@ -179,7 +179,7 @@ export const FavoritesContent: React.FC<FavoritesContentProps> = ({ controller }
                   e.stopPropagation();
                   handleBookmarkClick(bm.url);
                 }}
-                className="cursor-pointer text-sm font-medium hover:text-blue-600 transition-colors truncate text-left"
+                className="cursor-pointer text-sm  hover:text-blue-600 transition-colors truncate text-left"
               >
                 {bm.title}
               </button>
@@ -323,7 +323,7 @@ export const FavoritesContent: React.FC<FavoritesContentProps> = ({ controller }
                 <div className="flex items-center gap-3 min-w-0">
                   <SiteIcon title={entry.title} url={entry.url} size="sm" />
                   <div className="min-w-0">
-                    <div className="text-sm font-medium truncate">{entry.title}</div>
+                    <div className="text-sm  truncate">{entry.title}</div>
                     <div className="text-xs text-slate-500 dark:text-[var(--app-dark-muted)] truncate mt-0.5">
                       {entry.path?.length ? entry.path.join(' / ') : '根目录'}
                       {' · '}

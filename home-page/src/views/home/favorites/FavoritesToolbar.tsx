@@ -51,7 +51,7 @@ export const FavoritesToolbar: React.FC<FavoritesToolbarProps> = ({ controller }
               type="button"
               aria-pressed={addedFilter === option.value}
               onClick={() => setAddedFilter(option.value as AddedFilter)}
-              className={`h-8 px-2.5 rounded-lg text-xs font-medium whitespace-nowrap transition-colors ${
+              className={`h-8 px-2.5 rounded-lg text-xs  whitespace-nowrap transition-colors ${
                 addedFilter === option.value
                   ? 'bg-blue-600 text-white shadow-sm'
                   : 'text-slate-500 dark:text-[var(--app-dark-muted)] hover:bg-slate-200/70 dark:hover:bg-white/10'

@@ -106,7 +106,7 @@ export const SiteEditModal: React.FC<SiteEditModalProps> = ({
         <form onSubmit={handleSubmit} className="flex-1 flex flex-col min-h-0">
           <div className="p-5 space-y-4 overflow-y-auto desk-scroll flex-1 min-h-0">
             <div>
-              <label className="block text-xs font-medium text-slate-500 dark:text-[var(--app-dark-muted)] mb-1.5">
+              <label className="block text-xs  text-slate-500 dark:text-[var(--app-dark-muted)] mb-1.5">
                 网站名称
               </label>
               <input
@@ -121,7 +121,7 @@ export const SiteEditModal: React.FC<SiteEditModalProps> = ({
             </div>
 
             <div>
-              <label className="block text-xs font-medium text-slate-500 dark:text-[var(--app-dark-muted)] mb-1.5">
+              <label className="block text-xs  text-slate-500 dark:text-[var(--app-dark-muted)] mb-1.5">
                 网页地址
               </label>
               <input
@@ -136,7 +136,7 @@ export const SiteEditModal: React.FC<SiteEditModalProps> = ({
 
             {folderOptions.length > 0 && (
               <div>
-                <label className="block text-xs font-medium text-slate-500 dark:text-[var(--app-dark-muted)] mb-1.5">
+                <label className="block text-xs  text-slate-500 dark:text-[var(--app-dark-muted)] mb-1.5">
                   存放位置
                 </label>
                 <Select
@@ -165,13 +165,13 @@ export const SiteEditModal: React.FC<SiteEditModalProps> = ({
             <button
               type="button"
               onClick={onClose}
-              className="px-4 py-2 rounded-xl text-xs font-medium text-slate-600 dark:text-[var(--app-dark-muted)] hover:bg-slate-200/70 dark:hover:bg-[var(--app-dark-surface-soft)] transition-colors"
+              className="px-4 py-2 rounded-xl text-xs  text-slate-600 dark:text-[var(--app-dark-muted)] hover:bg-slate-200/70 dark:hover:bg-[var(--app-dark-surface-soft)] transition-colors"
             >
               取消
             </button>
             <button
               type="submit"
-              className="px-4 py-2 rounded-xl text-xs font-medium bg-blue-600 text-white hover:bg-blue-700 transition-colors"
+              className="px-4 py-2 rounded-xl text-xs  bg-blue-600 text-white hover:bg-blue-700 transition-colors"
             >
               保存
             </button>

@@ -14,7 +14,7 @@ export const BehaviorTab: React.FC<BehaviorTabProps> = ({ controller }) => {
   return (
     <div className="space-y-5">
       <div className="flex items-center justify-between py-2">
-        <div className="text-sm font-medium">图标密度</div>
+        <div className="text-sm ">图标密度</div>
         <SegmentedSwitch
           options={[
             { id: 'compact', label: '紧凑' },
@@ -27,7 +27,7 @@ export const BehaviorTab: React.FC<BehaviorTabProps> = ({ controller }) => {
       </div>
 
       <div className="flex items-center justify-between py-2 border-t border-slate-200/70 dark:border-[var(--app-dark-border)]">
-        <div className="text-sm font-medium">图标大小</div>
+        <div className="text-sm ">图标大小</div>
         <SegmentedSwitch
           options={TILE_SIZE_PRESETS.map((size) => ({
             id: String(size),
@@ -39,7 +39,7 @@ export const BehaviorTab: React.FC<BehaviorTabProps> = ({ controller }) => {
       </div>
 
       <div className="flex items-center justify-between py-2 border-t border-slate-200/70 dark:border-[var(--app-dark-border)]">
-        <div className="text-sm font-medium">字体大小</div>
+        <div className="text-sm ">字体大小</div>
         <SegmentedSwitch
           options={FONT_SIZE_PRESETS.map((size) => ({
             id: String(size),
@@ -51,7 +51,7 @@ export const BehaviorTab: React.FC<BehaviorTabProps> = ({ controller }) => {
       </div>
 
       <div className="flex items-center justify-between py-2 border-t border-slate-200/70 dark:border-[var(--app-dark-border)]">
-        <div className="text-sm font-medium">显示时钟</div>
+        <div className="text-sm ">显示时钟</div>
         <button
           type="button"
           role="switch"
@@ -70,7 +70,7 @@ export const BehaviorTab: React.FC<BehaviorTabProps> = ({ controller }) => {
       </div>
 
       <div className="flex items-center justify-between py-2 border-t border-slate-200/70 dark:border-[var(--app-dark-border)]">
-        <div className="text-sm font-medium">显示搜索栏</div>
+        <div className="text-sm ">显示搜索栏</div>
         <button
           type="button"
           role="switch"
@@ -89,7 +89,7 @@ export const BehaviorTab: React.FC<BehaviorTabProps> = ({ controller }) => {
       </div>
 
       <div className="flex items-center justify-between py-2 border-t border-slate-200/70 dark:border-[var(--app-dark-border)]">
-        <div className="text-sm font-medium">新标签页打开</div>
+        <div className="text-sm ">新标签页打开</div>
         <button
           type="button"
           role="switch"

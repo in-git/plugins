@@ -33,7 +33,7 @@ export const FavoritesModal: React.FC<FavoritesModalProps> = (props) => {
         className="fixed inset-0 z-50 flex items-center justify-center bg-black/10 dark:bg-black/50 backdrop-blur-xs p-6"
       >
         {draggingBookmark && (
-          <div className="pointer-events-none absolute bottom-10 left-1/2 -translate-x-1/2 z-[60] px-4 py-2 rounded-xl bg-blue-600 text-white text-xs font-medium shadow-xl">
+          <div className="pointer-events-none absolute bottom-10 left-1/2 -translate-x-1/2 z-[60] px-4 py-2 rounded-xl bg-blue-600 text-white text-xs  shadow-xl">
             选座桌面或者侧边栏
           </div>
         )}

@@ -191,7 +191,7 @@ export const WallpaperModal: React.FC<WallpaperModalProps> = ({
         setActiveTab(id);
         setUploadStatus('idle');
       }}
-      className={`w-full flex items-center gap-2.5 px-3 py-2.5 rounded-xl text-xs font-medium transition-colors ${
+      className={`w-full flex items-center gap-2.5 px-3 py-2.5 rounded-xl text-xs  transition-colors ${
         activeTab === id
           ? 'bg-[var(--app-accent)] text-white'
           : 'text-slate-600 dark:text-[var(--app-dark-muted)] hover:bg-black/5 dark:hover:bg-white/10'
@@ -287,7 +287,7 @@ export const WallpaperModal: React.FC<WallpaperModalProps> = ({
                   )}
                 </div>
                 <div className="px-3 py-2 bg-white/95 dark:bg-[var(--app-dark-surface-strong)] flex items-center justify-between gap-2">
-                  <span className="text-xs font-medium truncate">{preset.name}</span>
+                  <span className="text-xs  truncate">{preset.name}</span>
                   <span className="flex items-center gap-1.5 shrink-0">
                     <span
                       className="w-3 h-3 rounded-full border border-white/30"
@@ -336,7 +336,7 @@ export const WallpaperModal: React.FC<WallpaperModalProps> = ({
                     type="button"
                     disabled={loadingMore}
                     onClick={() => void loadMore()}
-                    className="px-4 py-2 rounded-xl text-xs font-medium border border-slate-200 dark:border-[var(--app-dark-border)] text-slate-600 dark:text-[var(--app-dark-muted)] hover:bg-slate-100 dark:hover:bg-[var(--app-dark-surface-soft)] disabled:opacity-60 transition-colors"
+                    className="px-4 py-2 rounded-xl text-xs  border border-slate-200 dark:border-[var(--app-dark-border)] text-slate-600 dark:text-[var(--app-dark-muted)] hover:bg-slate-100 dark:hover:bg-[var(--app-dark-surface-soft)] disabled:opacity-60 transition-colors"
                   >
                     {loadingMore ? '加载中...' : loadMoreError ? '加载失败，点击重试' : '加载更多'}
                   </button>
@@ -384,7 +384,7 @@ export const WallpaperModal: React.FC<WallpaperModalProps> = ({
             <div className="w-12 h-12 rounded-2xl bg-white dark:bg-[var(--app-dark-surface-strong)] shadow-sm flex items-center justify-center">
               <Upload className="w-5 h-5 text-blue-600" />
             </div>
-            <div className="text-sm font-medium">点击选择图片，或将文件拖到此处</div>
+            <div className="text-sm ">点击选择图片，或将文件拖到此处</div>
             <div className="text-xs text-slate-500 dark:text-[var(--app-dark-muted)]">
               支持 PNG、JPG、WebP 等常见图片格式
             </div>

@@ -68,7 +68,7 @@ export function useHomeSync({
   );
   const revisionRef = useRef(0);
   const syncTimerRef = useRef<number | null>(null);
-  const syncInFlightRef = useRef(false);
+  const syncInFlightRef = useRef<string | null>(null);
   const needsPullRef = useRef(false);
   const scheduleUploadRef = useRef<() => void>(() => {});
 
@@ -136,6 +136,7 @@ export function useHomeSync({
       const { jwt, userId, loading } = state;
       if (!jwt || userId === null || loading) return;
       if (syncInFlightRef.current) return;
+      const authKey = `${userId}:${jwt}`;
       const snapshot = serializeSnapshot(state);
       if (!force && snapshot === lastSyncedSnapshotRef.current && revisionRef.current > 0) return;
 
@@ -143,7 +144,7 @@ export function useHomeSync({
         window.clearTimeout(syncTimerRef.current);
         syncTimerRef.current = null;
       }
-      syncInFlightRef.current = true;
+      syncInFlightRef.current = authKey;
       setSyncStatus('syncing');
       setSyncError(null);
       try {
@@ -170,7 +171,7 @@ export function useHomeSync({
         setSyncStatus('error');
         setSyncError(cause instanceof Error ? cause.message : '同步失败');
       } finally {
-        syncInFlightRef.current = false;
+        if (syncInFlightRef.current === authKey) syncInFlightRef.current = null;
       }
     },
     [latestRef, markSynced, buildPayload]
@@ -187,8 +188,10 @@ export function useHomeSync({
 
   const pullRemoteConfig = useCallback(async () => {
     const { jwt, userId, loading } = latestRef.current;
-    if (!jwt || userId === null || loading || syncInFlightRef.current) return;
-    syncInFlightRef.current = true;
+    if (!jwt || userId === null || loading) return;
+    const authKey = `${userId}:${jwt}`;
+    if (syncInFlightRef.current === authKey) return;
+    syncInFlightRef.current = authKey;
     let uploadStarted = false;
     setSyncStatus('syncing');
     setSyncError(null);
@@ -199,7 +202,7 @@ export function useHomeSync({
       if (!remote.found) {
         markSynced(null);
         revisionRef.current = remote.revision ?? 0;
-        syncInFlightRef.current = false;
+        syncInFlightRef.current = null;
         uploadStarted = true;
         await uploadLocalConfig(true, revisionRef.current);
         return;
@@ -228,7 +231,7 @@ export function useHomeSync({
       setSyncStatus('error');
       setSyncError(cause instanceof Error ? cause.message : '同步失败');
     } finally {
-      if (!uploadStarted) syncInFlightRef.current = false;
+      if (!uploadStarted && syncInFlightRef.current === authKey) syncInFlightRef.current = null;
     }
   }, [applyRemoteConfig, latestRef, markSynced, uploadLocalConfig]);
 
@@ -318,7 +321,8 @@ export function useHomeSync({
       window.clearTimeout(syncTimerRef.current);
       syncTimerRef.current = null;
     }
-    syncInFlightRef.current = true;
+    const authKey = `${userId}:${jwt}`;
+    syncInFlightRef.current = authKey;
     setSyncStatus('syncing');
     setSyncError(null);
     try {
@@ -346,7 +350,14 @@ export function useHomeSync({
       revisionRef.current = result.config.revision ?? 1;
       setConflictRemote(null);
       setSyncStatus('synced');
-      if (result.config.history) setSyncHistory(result.config.history);
+      if (result.config.history) {
+        const nextHistory = result.config.history;
+        setSyncHistory((current) => {
+          const activeId = current.versions[current.pointer]?.id;
+          const pointer = activeId ? nextHistory.versions.findIndex((v) => v.id === activeId) : -1;
+          return pointer >= 0 ? { ...nextHistory, pointer } : nextHistory;
+        });
+      }
       if (latestSnapshot !== uploadedSnapshot) scheduleUploadRef.current();
       return true;
     } catch (cause) {
@@ -354,7 +365,7 @@ export function useHomeSync({
       setSyncError(cause instanceof Error ? cause.message : '上传失败');
       return false;
     } finally {
-      syncInFlightRef.current = false;
+      if (syncInFlightRef.current === authKey) syncInFlightRef.current = null;
     }
   }, [latestRef, markSynced, buildPayload]);
 
@@ -365,7 +376,8 @@ export function useHomeSync({
       window.clearTimeout(syncTimerRef.current);
       syncTimerRef.current = null;
     }
-    syncInFlightRef.current = true;
+    const authKey = `${userId}:${jwt}`;
+    syncInFlightRef.current = authKey;
     setSyncStatus('syncing');
     setSyncError(null);
     try {
@@ -383,7 +395,7 @@ export function useHomeSync({
       setSyncError(cause instanceof Error ? cause.message : '下载失败');
       return false;
     } finally {
-      syncInFlightRef.current = false;
+      if (syncInFlightRef.current === authKey) syncInFlightRef.current = null;
     }
   }, [applyRemoteConfig, latestRef]);
 
@@ -411,53 +423,15 @@ export function useHomeSync({
     async (versionId: string) => {
       const index = syncHistory.versions.findIndex((version) => version.id === versionId);
       if (index < 0) return;
-      const { jwt, userId } = latestRef.current;
-      if (!jwt || userId === null) return;
       const { snapshot } = syncHistory.versions[index];
-      try {
-        const nextHistory = await syncHistoryApi.rollbackTo(jwt, versionId);
-        setSyncHistory(nextHistory);
-        const nextSettings: AppSettings = { ...DEFAULT_SETTINGS, ...(snapshot.settings ?? {}) };
-        const result = await saveHomeConfig(
-          jwt,
-          buildPayload(
-            {
-              ...latestRef.current,
-              screens: snapshot.screens,
-              activeScreenId: snapshot.activeScreenId,
-              settings: nextSettings,
-            },
-            revisionRef.current
-          )
-        );
-        if (latestRef.current.jwt !== jwt || latestRef.current.userId !== userId) return;
-        if (result.status === 'conflict') {
-          setConflictRemote(result.remote);
-          setSyncStatus('conflict');
-          return;
-        }
-        markSynced(
-          serializeSnapshot({
-            ...latestRef.current,
-            screens: snapshot.screens,
-            activeScreenId: snapshot.activeScreenId,
-            settings: nextSettings,
-          })
-        );
-        revisionRef.current = result.config.revision ?? 1;
-        setConflictRemote(null);
-        setSyncError(null);
-        setSyncStatus('synced');
-        setScreens(snapshot.screens);
-        setActiveScreenId(snapshot.activeScreenId);
-        setOpenFolderId(null);
-        setSettings(nextSettings);
-      } catch (cause) {
-        setSyncStatus('error');
-        setSyncError(cause instanceof Error ? cause.message : '还原失败');
-      }
+      const nextSettings: AppSettings = { ...DEFAULT_SETTINGS, ...(snapshot.settings ?? {}) };
+      setSyncHistory((current) => ({ ...current, pointer: index }));
+      setScreens(snapshot.screens);
+      setActiveScreenId(snapshot.activeScreenId);
+      setOpenFolderId(null);
+      setSettings(nextSettings);
     },
-    [syncHistory, latestRef, markSynced, buildPayload, setScreens, setActiveScreenId, setOpenFolderId, setSettings]
+    [syncHistory, setScreens, setActiveScreenId, setOpenFolderId, setSettings]
   );
 
   const deleteSyncVersion = useCallback(

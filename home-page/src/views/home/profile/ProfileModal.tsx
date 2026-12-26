@@ -49,7 +49,7 @@ const FIELD_ICON_CLASS =
   'pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 w-[15px] h-[15px] text-slate-400 dark:text-[var(--app-dark-muted)] group-focus-within:text-blue-500';
 
 const ERROR_ALERT_CLASS =
-  'flex items-center gap-2 px-3 py-2.5 rounded-xl border border-red-200/80 dark:border-red-500/25 bg-red-50/40 dark:bg-red-500/5 text-xs font-medium text-red-600 dark:text-red-400';
+  'flex items-center gap-2 px-3 py-2.5 rounded-xl border border-red-200/80 dark:border-red-500/25 bg-red-50/40 dark:bg-red-500/5 text-xs  text-red-600 dark:text-red-400';
 
 function formatVersionTime(timestamp: number): string {
   return new Date(timestamp).toLocaleString('zh-CN', {
@@ -269,7 +269,7 @@ export const ProfileModal: React.FC<ProfileModalProps> = ({ isOpen, auth, sync, 
                   key={tab.id}
                   type="button"
                   onClick={() => setActiveTab(tab.id)}
-                  className={`w-full flex items-center gap-2.5 px-3 py-2.5 rounded-xl text-xs font-medium transition-colors ${
+                  className={`w-full flex items-center gap-2.5 px-3 py-2.5 rounded-xl text-xs  transition-colors ${
                     activeTab === tab.id
                       ? 'bg-blue-600 text-white'
                       : 'text-slate-600 dark:text-[var(--app-dark-muted)] hover:bg-black/5 dark:hover:bg-white/10'
@@ -311,7 +311,7 @@ export const ProfileModal: React.FC<ProfileModalProps> = ({ isOpen, auth, sync, 
                       <form onSubmit={handleAuthSubmit} className="space-y-5">
                         {mode === 'register' && (
                           <label className="block space-y-2">
-                            <span className="text-xs font-medium text-slate-600 dark:text-[var(--app-dark-muted)]">
+                            <span className="text-xs  text-slate-600 dark:text-[var(--app-dark-muted)]">
                               用户名
                             </span>
                             <div className="relative group">
@@ -332,7 +332,7 @@ export const ProfileModal: React.FC<ProfileModalProps> = ({ isOpen, auth, sync, 
                         )}
 
                         <label className="block space-y-4">
-                          <span className="text-xs font-medium text-slate-600 dark:text-[var(--app-dark-muted)]">
+                          <span className="text-xs  text-slate-600 dark:text-[var(--app-dark-muted)]">
                             邮箱
                           </span>
                           <div className="relative group">
@@ -351,7 +351,7 @@ export const ProfileModal: React.FC<ProfileModalProps> = ({ isOpen, auth, sync, 
                         </label>
 
                         <label className="block space-y-2">
-                          <span className="text-xs font-medium text-slate-600 dark:text-[var(--app-dark-muted)]">
+                          <span className="text-xs  text-slate-600 dark:text-[var(--app-dark-muted)]">
                             密码
                           </span>
                           <div className="relative group">
@@ -502,7 +502,7 @@ export const ProfileModal: React.FC<ProfileModalProps> = ({ isOpen, auth, sync, 
                       </div>
                       {syncPill && (
                         <span
-                          className={`inline-flex items-center gap-1.5 h-6 px-2.5 rounded-full text-xs font-medium shrink-0 ${syncPill.className}`}
+                          className={`inline-flex items-center gap-1.5 h-6 px-2.5 rounded-full text-xs  shrink-0 ${syncPill.className}`}
                         >
                           {sync.status === 'syncing' ? (
                             <Loader2 className="w-2.5 h-2.5 animate-spin" />
@@ -517,7 +517,7 @@ export const ProfileModal: React.FC<ProfileModalProps> = ({ isOpen, auth, sync, 
                     <form onSubmit={handleProfileSubmit} className="space-y-3">
                       <div className="flex items-end gap-2">
                         <label className="block flex-1 min-w-0 space-y-1.5">
-                          <span className="text-xs font-medium text-slate-600 dark:text-[var(--app-dark-muted)]">
+                          <span className="text-xs  text-slate-600 dark:text-[var(--app-dark-muted)]">
                             昵称
                           </span>
                           <div className="relative group">
@@ -566,7 +566,7 @@ export const ProfileModal: React.FC<ProfileModalProps> = ({ isOpen, auth, sync, 
                 ) : (
                   <div className="space-y-4">
                     <div className="rounded-2xl border border-slate-200 dark:border-[var(--app-dark-border)] bg-slate-50/70 dark:bg-[var(--app-dark-surface-soft)] px-4 py-3 flex items-center justify-between gap-3">
-                      <div className="flex items-center gap-1.5 text-sm font-medium shrink-0">
+                      <div className="flex items-center gap-1.5 text-sm  shrink-0">
                         <Cloud className="w-3.5 h-3.5 text-slate-500 dark:text-[var(--app-dark-muted)]" />
                         云端配置
                       </div>
@@ -584,7 +584,7 @@ export const ProfileModal: React.FC<ProfileModalProps> = ({ isOpen, auth, sync, 
 
                     <div className="rounded-2xl border border-slate-200 dark:border-[var(--app-dark-border)] bg-slate-50/70 dark:bg-[var(--app-dark-surface-soft)] p-4 space-y-3">
                       <div className="flex items-center justify-between gap-2">
-                        <div className="flex items-center gap-1.5 text-sm font-medium">
+                        <div className="flex items-center gap-1.5 text-sm ">
                           <History className="w-3.5 h-3.5 text-slate-500 dark:text-[var(--app-dark-muted)]" />
                           同步记录
                         </div>
@@ -625,7 +625,7 @@ export const ProfileModal: React.FC<ProfileModalProps> = ({ isOpen, auth, sync, 
                               >
                                 <span className="min-w-0 flex items-center gap-2">
                                   <span className="w-1.5 h-1.5 rounded-full bg-current shrink-0" />
-                                  <span className="text-xs font-medium truncate">{formatVersionTime(version.createdAt)}</span>
+                                  <span className="text-xs  truncate">{formatVersionTime(version.createdAt)}</span>
                                 </span>
                                 <span className="flex items-center gap-2 shrink-0 text-[11px] text-slate-400 dark:text-[var(--app-dark-muted)]">
                                   {active && <span className="text-blue-600 dark:text-blue-400">当前</span>}

@@ -93,7 +93,7 @@ export const DesktopTile: React.FC<DesktopTileProps> = ({
             >
               {renderedIcon}
               {isInsideTarget && (
-                <span className="absolute -bottom-2 rounded bg-blue-600 px-1.5 py-0.5 text-xs font-medium whitespace-nowrap text-white shadow">
+                <span className="absolute -bottom-2 rounded bg-blue-600 px-1.5 py-0.5 text-xs  whitespace-nowrap text-white shadow">
                   移入文件夹
                 </span>
               )}
@@ -136,7 +136,7 @@ export const DesktopTile: React.FC<DesktopTileProps> = ({
           <button
             type="button"
             className={cn(
-              'flex w-full items-center justify-center px-1 text-center text-xs font-medium leading-snug transition-opacity duration-150 group-hover:opacity-0 group-focus-within:opacity-0',
+              'flex w-full items-center justify-center px-1 text-center text-xs  leading-snug transition-opacity duration-150 group-hover:opacity-0 group-focus-within:opacity-0',
               iconButtonCursorClass,
               labelTextClass
             )}
@@ -155,7 +155,7 @@ export const DesktopTile: React.FC<DesktopTileProps> = ({
         <button
           type="button"
           className={cn(
-            'mt-2 w-full truncate px-1 text-center text-xs font-medium leading-snug',
+            'mt-2 w-full truncate px-1 text-center text-xs  leading-snug',
             iconButtonCursorClass,
             labelTextClass
           )}

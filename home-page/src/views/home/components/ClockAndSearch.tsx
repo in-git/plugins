@@ -249,7 +249,7 @@ export const ClockAndSearch: React.FC<ClockAndSearchProps> = ({
     };
   }, [focused, hasQuickMatches]);
 
-  const matchSectionHeaderClass = `px-4 py-2 text-xs font-medium border-b ${
+  const matchSectionHeaderClass = `px-4 py-2 text-xs  border-b ${
     isLightSurface ? 'text-slate-500 border-slate-100' : 'text-slate-400 border-white/10'
   }`;
   const matchItemClass = (index: number) =>
@@ -280,7 +280,7 @@ export const ClockAndSearch: React.FC<ClockAndSearchProps> = ({
           <div className="font-mono-tabular text-6xl font-semibold tracking-tight leading-none">
             {hours}:{minutes}
           </div>
-          <div className="mt-2 text-sm font-medium tracking-wide opacity-75">
+          <div className="mt-2 text-sm  tracking-wide opacity-75">
             <span>
               {month}月{day}日
             </span>
@@ -308,7 +308,7 @@ export const ClockAndSearch: React.FC<ClockAndSearchProps> = ({
               <SelectTrigger
                 aria-label="选择搜索引擎"
                 style={{ color: searchTextColor }}
-                className="h-12 w-auto min-w-[92px] shrink-0 rounded-none border-0 bg-transparent pl-4 pr-2 text-xs font-medium opacity-90 shadow-none focus:border-0 dark:bg-transparent"
+                className="h-12 w-auto min-w-[92px] shrink-0 rounded-none border-0 bg-transparent pl-4 pr-2 text-xs  opacity-90 shadow-none focus:border-0 dark:bg-transparent"
               >
                 <SelectValue placeholder="搜索引擎" />
               </SelectTrigger>
@@ -442,7 +442,7 @@ export const ClockAndSearch: React.FC<ClockAndSearchProps> = ({
                               <FolderOpen className="w-4 h-4" />
                             </div>
                             <div className="min-w-0">
-                              <div className="text-sm font-medium truncate">{match.name}</div>
+                              <div className="text-sm  truncate">{match.name}</div>
                               <div className="text-xs opacity-60 tabular-nums">
                                 文件夹 · {match.count} 项
                               </div>
@@ -471,7 +471,7 @@ export const ClockAndSearch: React.FC<ClockAndSearchProps> = ({
                               size="sm"
                             />
                             <div className="min-w-0">
-                              <div className="text-sm font-medium truncate">{match.site.title}</div>
+                              <div className="text-sm  truncate">{match.site.title}</div>
                               <div className="text-xs opacity-60 truncate">
                                 {extractDomain(match.site.url)}
                                 {match.folderName ? ` · 位于 ${match.folderName}` : ''}
@@ -512,7 +512,7 @@ export const ClockAndSearch: React.FC<ClockAndSearchProps> = ({
                           <div className="flex items-center gap-3 min-w-0">
                             <SiteIcon title={bookmark.title} url={bookmark.url} size="sm" />
                             <div className="min-w-0">
-                              <div className="text-sm font-medium truncate">{bookmark.title}</div>
+                              <div className="text-sm  truncate">{bookmark.title}</div>
                               <div className="text-xs opacity-60 truncate">
                                 {extractDomain(bookmark.url)}
                                 {bookmark.category ? ` · ${bookmark.category}` : ''}

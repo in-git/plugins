@@ -48,10 +48,10 @@ export const ScreenBar: React.FC<ScreenBarProps> = ({
                   isLightSurface
                     ? active
                       ? 'bg-white/80 font-semibold hover:bg-white'
-                      : 'font-medium opacity-75 hover:bg-slate-900/5 hover:opacity-100'
+                      : 'font-medium opacity-75 hover:border-blue-400/40 hover:bg-blue-500/15 hover:text-slate-900 hover:opacity-100 hover:shadow-sm'
                     : active
                       ? 'bg-white/10 font-semibold hover:bg-white/15'
-                      : 'font-medium opacity-75 hover:bg-white/10 hover:opacity-100'
+                      : 'font-medium opacity-75 hover:border-blue-400/40 hover:bg-blue-500/30 hover:text-white hover:opacity-100 hover:shadow-sm'
                 )}
               >
                 <span className="flex h-4 w-4 shrink-0 items-center justify-center transition-opacity duration-150 group-hover:opacity-0 group-has-[[data-screen-edit]:focus-visible]:opacity-0">
