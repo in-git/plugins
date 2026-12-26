@@ -44,7 +44,7 @@ export const ScreenBar: React.FC<ScreenBarProps> = ({
                 onClick={() => onSelectScreen(screen.id)}
                 aria-current={active ? 'true' : undefined}
                 className={cn(
-                  'relative flex h-9 max-w-[168px] items-center gap-2 rounded-xl border border-transparent px-2.5 text-[13px] transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500',
+                  'relative flex h-9 max-w-[168px] items-center gap-2 rounded-xl border border-transparent px-2.5 text-xs transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500',
                   isLightSurface
                     ? active
                       ? 'bg-white/80 font-semibold hover:bg-white'

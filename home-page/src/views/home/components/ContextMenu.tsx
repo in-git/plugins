@@ -152,7 +152,7 @@ export const ContextMenu: React.FC<ContextMenuProps> = ({
           {folders.filter((f) => f.id !== target.item.id).length > 0 && (
             <>
               <div className="my-1 border-t border-slate-200/70 dark:border-[var(--app-dark-border)]" />
-              <div className="px-3.5 py-1 text-[11px] text-slate-400 dark:text-slate-500">
+              <div className="px-3.5 py-1 text-xs text-slate-400 dark:text-slate-500">
                 移动到文件夹
               </div>
               {folders
@@ -214,7 +214,7 @@ export const ContextMenu: React.FC<ContextMenuProps> = ({
           {folders.length > 0 && (
             <>
               <div className="my-1 border-t border-slate-200/70 dark:border-[var(--app-dark-border)]" />
-              <div className="px-3.5 py-1 text-[11px] text-slate-400 dark:text-slate-500">
+              <div className="px-3.5 py-1 text-xs text-slate-400 dark:text-slate-500">
                 移动到文件夹
               </div>
               {folders.map((folder) => (

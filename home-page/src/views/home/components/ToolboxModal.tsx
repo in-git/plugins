@@ -91,7 +91,7 @@ const ToolCard: React.FC<{ site: OfficialSite }> = ({ site }) => {
         </div>
         <span className="truncate text-sm font-semibold">{site.name}</span>
         {domain && (
-          <span className="truncate text-[11px] text-slate-400 dark:text-slate-500">{domain}</span>
+          <span className="truncate text-xs text-slate-400 dark:text-slate-500">{domain}</span>
         )}
         <p className="mt-0.5 line-clamp-2 min-h-[2.5rem] text-xs leading-relaxed text-slate-500 dark:text-[var(--app-dark-muted)]">
           {site.des || ''}

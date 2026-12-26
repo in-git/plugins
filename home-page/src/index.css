@@ -13,6 +13,9 @@
   --color-blue-800: color-mix(in srgb, var(--app-accent) 75%, black);
   --color-blue-900: color-mix(in srgb, var(--app-accent) 65%, black);
   --color-blue-950: color-mix(in srgb, var(--app-accent) 50%, black);
+  --text-xs: 14px;
+  --text-sm: 16px;
+  --text-base: 16px;
   --animate-wallpaper-in: wallpaper-in 420ms ease-out;
 }
 

@@ -126,7 +126,7 @@ export const FavoritesSidebar: React.FC<FavoritesSidebarProps> = ({ controller }
           sidebarDropKey === ALL_KEY ? 'bg-blue-500/10' : 'bg-[var(--app-modal-sidebar)]'
         }`}
       >
-        <div className="mb-2 text-[11px] font-medium text-slate-500 dark:text-[var(--app-dark-muted)]">
+        <div className="mb-2 text-xs font-medium text-slate-500 dark:text-[var(--app-dark-muted)]">
           收藏目录 ({folderCount})
         </div>
 

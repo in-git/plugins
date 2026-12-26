@@ -219,7 +219,7 @@ export const ProfileModal: React.FC<ProfileModalProps> = ({ isOpen, auth, sync, 
               </div>
               {syncPill && (
                 <span
-                  className={`inline-flex items-center gap-1.5 h-6 px-2.5 rounded-full text-[11px] font-medium shrink-0 ${syncPill.className}`}
+                  className={`inline-flex items-center gap-1.5 h-6 px-2.5 rounded-full text-xs font-medium shrink-0 ${syncPill.className}`}
                 >
                   {sync.status === 'syncing' ? (
                     <Loader2 className="w-2.5 h-2.5 animate-spin" />

@@ -62,7 +62,7 @@ export const FavoritesContent: React.FC<FavoritesContentProps> = ({ controller }
   } = controller;
 
   const renderLoadMoreHint = () => (
-    <div className="py-4 text-center text-[11px] text-slate-400 dark:text-slate-500">
+    <div className="py-4 text-center text-xs text-slate-400 dark:text-slate-500">
       {visibleCount < loadMoreTotal ? (
         <>
           <div className="mb-2">
@@ -133,7 +133,7 @@ export const FavoritesContent: React.FC<FavoritesContentProps> = ({ controller }
           <div className="min-w-0">
             <div className="flex items-center gap-2">
               <span className="truncate text-sm font-medium">{node.name}</span>
-              <span className="shrink-0 rounded-md bg-slate-100 px-1.5 py-0.5 text-[10px] text-slate-500 dark:bg-white/10 dark:text-[var(--app-dark-muted)]">
+              <span className="shrink-0 rounded-md bg-slate-100 px-1.5 py-0.5 text-xs text-slate-500 dark:bg-white/10 dark:text-[var(--app-dark-muted)]">
                 空目录
               </span>
             </div>
@@ -329,7 +329,7 @@ export const FavoritesContent: React.FC<FavoritesContentProps> = ({ controller }
                       {' · '}
                       {new Date(entry.deletedAt).toLocaleString('zh-CN')}
                     </div>
-                    <div className="text-[11px] text-slate-400 dark:text-slate-500 truncate mt-0.5">
+                    <div className="text-xs text-slate-400 dark:text-slate-500 truncate mt-0.5">
                       {extractDomain(entry.url)}
                     </div>
                   </div>

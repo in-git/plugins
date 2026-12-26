@@ -249,7 +249,7 @@ export const ClockAndSearch: React.FC<ClockAndSearchProps> = ({
     };
   }, [focused, hasQuickMatches]);
 
-  const matchSectionHeaderClass = `px-4 py-2 text-[11px] font-medium border-b ${
+  const matchSectionHeaderClass = `px-4 py-2 text-xs font-medium border-b ${
     isLightSurface ? 'text-slate-500 border-slate-100' : 'text-slate-400 border-white/10'
   }`;
   const matchItemClass = (index: number) =>
@@ -378,7 +378,7 @@ export const ClockAndSearch: React.FC<ClockAndSearchProps> = ({
             ) : (
               <span
                 style={{ color: searchTextColor }}
-                className={`hidden sm:inline-block mr-2.5 text-[11px] font-mono-tabular px-1.5 py-0.5 rounded border opacity-40 ${
+                className={`hidden sm:inline-block mr-2.5 text-xs font-mono-tabular px-1.5 py-0.5 rounded border opacity-40 ${
                   searchLight ? 'border-slate-300/80' : 'border-white/15'
                 }`}
               >

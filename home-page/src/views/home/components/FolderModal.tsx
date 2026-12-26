@@ -192,7 +192,7 @@ export const FolderModal: React.FC<FolderModalProps> = ({
                       }
                     }}
                     maxLength={24}
-                    className="px-3 py-1.5 text-lg font-semibold rounded-lg bg-slate-100 dark:bg-[var(--app-dark-surface-soft)] border border-blue-500/60 outline-none w-56"
+                    className="px-3 py-1.5 text-base font-semibold rounded-lg bg-slate-100 dark:bg-[var(--app-dark-surface-soft)] border border-blue-500/60 outline-none w-56"
                   />
                   <HintTooltip label="保存名称">
                     <button
@@ -211,7 +211,7 @@ export const FolderModal: React.FC<FolderModalProps> = ({
                     onClick={() => setEditingName(true)}
                     className="group flex items-center gap-2 text-left min-w-0 hover:opacity-80 transition-opacity"
                   >
-                    <h2 className="text-lg font-semibold tracking-tight truncate">{folder.name}</h2>
+                    <h2 className="text-base font-semibold tracking-tight truncate">{folder.name}</h2>
                     <Pencil className="w-3.5 h-3.5 opacity-0 group-hover:opacity-60 transition-opacity shrink-0" />
                   </button>
                 </HintTooltip>

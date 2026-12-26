@@ -88,7 +88,7 @@ export const SiteEditModal: React.FC<SiteEditModalProps> = ({
             </div>
             <div>
               <h2 className="text-sm font-semibold tracking-tight">编辑网页</h2>
-              <p className="text-[11px] text-slate-500 dark:text-[var(--app-dark-muted)] mt-0.5">
+              <p className="text-xs text-slate-500 dark:text-[var(--app-dark-muted)] mt-0.5">
                 {description}
               </p>
             </div>
@@ -106,7 +106,7 @@ export const SiteEditModal: React.FC<SiteEditModalProps> = ({
         <form onSubmit={handleSubmit} className="flex-1 flex flex-col min-h-0">
           <div className="p-5 space-y-4 overflow-y-auto desk-scroll flex-1 min-h-0">
             <div>
-              <label className="block text-[11px] font-medium text-slate-500 dark:text-[var(--app-dark-muted)] mb-1.5">
+              <label className="block text-xs font-medium text-slate-500 dark:text-[var(--app-dark-muted)] mb-1.5">
                 网站名称
               </label>
               <input
@@ -121,7 +121,7 @@ export const SiteEditModal: React.FC<SiteEditModalProps> = ({
             </div>
 
             <div>
-              <label className="block text-[11px] font-medium text-slate-500 dark:text-[var(--app-dark-muted)] mb-1.5">
+              <label className="block text-xs font-medium text-slate-500 dark:text-[var(--app-dark-muted)] mb-1.5">
                 网页地址
               </label>
               <input
@@ -136,7 +136,7 @@ export const SiteEditModal: React.FC<SiteEditModalProps> = ({
 
             {folderOptions.length > 0 && (
               <div>
-                <label className="block text-[11px] font-medium text-slate-500 dark:text-[var(--app-dark-muted)] mb-1.5">
+                <label className="block text-xs font-medium text-slate-500 dark:text-[var(--app-dark-muted)] mb-1.5">
                   存放位置
                 </label>
                 <Select

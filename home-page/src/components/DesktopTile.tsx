@@ -93,7 +93,7 @@ export const DesktopTile: React.FC<DesktopTileProps> = ({
             >
               {renderedIcon}
               {isInsideTarget && (
-                <span className="absolute -bottom-2 rounded bg-blue-600 px-1.5 py-0.5 text-[10px] font-medium whitespace-nowrap text-white shadow">
+                <span className="absolute -bottom-2 rounded bg-blue-600 px-1.5 py-0.5 text-xs font-medium whitespace-nowrap text-white shadow">
                   移入文件夹
                 </span>
               )}
@@ -167,7 +167,7 @@ export const DesktopTile: React.FC<DesktopTileProps> = ({
       {typeof count === 'number' && (
         <span
           className={cn(
-            'mt-0.5 text-[10px] tabular-nums leading-tight',
+            'mt-0.5 text-xs tabular-nums leading-tight',
             isLightSurface ? 'text-slate-500' : 'text-white/55'
           )}
         >
@@ -195,7 +195,7 @@ export const FolderTilePreview: React.FC<FolderTilePreviewProps> = ({
   return (
     <div className="grid h-[90%] w-[90%] grid-cols-2 grid-rows-2 gap-1 rounded-2xl border border-white/15 bg-white/12 p-1.5">
       {previewItems.length === 0 ? (
-        <div className="col-span-2 row-span-2 flex items-center justify-center text-[11px] opacity-45">
+        <div className="col-span-2 row-span-2 flex items-center justify-center text-xs opacity-45">
           空
         </div>
       ) : (
