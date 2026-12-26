@@ -7,10 +7,12 @@ import {
   Download,
   Eye,
   EyeOff,
+  History,
   Loader2,
   Lock,
   LogOut,
   Mail,
+  Trash2,
   Upload,
   UserRound,
   X,
@@ -18,7 +20,7 @@ import {
 import { cn } from '@/lib/utils';
 import brandIcon from '../../../../logo.webp';
 import { AppModal } from '../../../components';
-import { APP_MODAL_DIALOG_CLASS } from '../../../components/AppModal';
+import { APP_MODAL_DIALOG_CLASS, APP_MODAL_SIDEBAR_CLASS } from '../../../components/AppModal';
 import { showToast } from '../../../components/Toast';
 import { Button } from '../../../components/ui/button';
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from '../../../components/ui/dialog';
@@ -36,11 +38,27 @@ interface ProfileModalProps {
 
 type AuthMode = 'login' | 'register';
 
+type ProfileTab = 'cloud' | 'profile';
+
+const PROFILE_TABS: { id: ProfileTab; label: string; icon: React.ReactNode }[] = [
+  { id: 'profile', label: '个人中心', icon: <UserRound className="w-4 h-4 shrink-0" /> },
+  { id: 'cloud', label: '云端记录', icon: <Cloud className="w-4 h-4 shrink-0" /> },
+];
+
 const FIELD_ICON_CLASS =
   'pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 w-[15px] h-[15px] text-slate-400 dark:text-[var(--app-dark-muted)] group-focus-within:text-blue-500';
 
 const ERROR_ALERT_CLASS =
   'flex items-center gap-2 px-3 py-2.5 rounded-xl border border-red-200/80 dark:border-red-500/25 bg-red-50/40 dark:bg-red-500/5 text-xs font-medium text-red-600 dark:text-red-400';
+
+function formatVersionTime(timestamp: number): string {
+  return new Date(timestamp).toLocaleString('zh-CN', {
+    month: '2-digit',
+    day: '2-digit',
+    hour: '2-digit',
+    minute: '2-digit',
+  });
+}
 
 function GoogleIcon() {
   return (
@@ -94,8 +112,10 @@ export const ProfileModal: React.FC<ProfileModalProps> = ({ isOpen, auth, sync, 
   const [password, setPassword] = useState('');
   const [website, setWebsite] = useState('');
   const [nickname, setNickname] = useState('');
-  const [confirmAction, setConfirmAction] = useState<'upload' | 'download' | null>(null);
+  const [confirmAction, setConfirmAction] = useState<'download' | 'logout' | null>(null);
   const [configBusy, setConfigBusy] = useState(false);
+  const [switchingVersionId, setSwitchingVersionId] = useState<string | null>(null);
+  const [activeTab, setActiveTab] = useState<ProfileTab>('profile');
 
   useEffect(() => {
     if (!isOpen) return;
@@ -103,6 +123,7 @@ export const ProfileModal: React.FC<ProfileModalProps> = ({ isOpen, auth, sync, 
     setShowPwd(false);
     setPassword('');
     setNickname(user?.username ?? '');
+    setActiveTab('profile');
   }, [isOpen, user?.username]);
 
   useEffect(() => {
@@ -145,15 +166,47 @@ export const ProfileModal: React.FC<ProfileModalProps> = ({ isOpen, auth, sync, 
     onClose();
   };
 
+  const handleSelectVersion = async (versionId: string) => {
+    if (switchingVersionId || versionId === sync.activeVersionId) return;
+    setSwitchingVersionId(versionId);
+    try {
+      await sync.selectVersion(versionId);
+    } finally {
+      setSwitchingVersionId(null);
+    }
+  };
+
+  const handleDeleteVersion = async (versionId: string) => {
+    if (switchingVersionId) return;
+    setSwitchingVersionId(versionId);
+    try {
+      await sync.deleteVersion(versionId);
+      showToast('已删除记录');
+    } finally {
+      setSwitchingVersionId(null);
+    }
+  };
+
+  const handleUpload = async () => {
+    if (configBusy) return;
+    setConfigBusy(true);
+    const ok = await sync.upload();
+    setConfigBusy(false);
+    showToast(ok ? '已上传到云端' : '上传失败');
+  };
+
   const handleConfirmConfig = async () => {
     if (!confirmAction || configBusy) return;
-    const action = confirmAction;
+    if (confirmAction === 'logout') {
+      setConfirmAction(null);
+      await handleLogout();
+      return;
+    }
     setConfigBusy(true);
-    const ok = action === 'upload' ? await sync.upload() : await sync.download();
+    const ok = await sync.download();
     setConfigBusy(false);
     setConfirmAction(null);
-    if (ok) showToast(action === 'upload' ? '已上传到云端' : '已下载云端配置');
-    else showToast(action === 'upload' ? '上传失败' : '下载失败');
+    showToast(ok ? '已下载云端配置' : '下载失败');
   };
 
   const loadingText = submitting
@@ -175,402 +228,472 @@ export const ProfileModal: React.FC<ProfileModalProps> = ({ isOpen, auth, sync, 
             ? { className: 'bg-red-500/10 text-red-600 dark:text-red-400', label: '同步失败' }
             : null;
 
+  const submittingOverlay = submitting && (
+    <div className="absolute inset-0 z-10 flex flex-col items-center justify-center gap-2 rounded-xl bg-white/90 dark:bg-[var(--app-dark-surface-strong)]/90 backdrop-blur-[2px]">
+      <Loader2 className="w-6 h-6 animate-spin text-blue-600" />
+      <span className="text-xs text-slate-500 dark:text-[var(--app-dark-muted)]">{loadingText}</span>
+    </div>
+  );
+
   return (
     <>
-    <AppModal
-      isOpen={isOpen}
-      onClose={handleClose}
-      title="个人中心"
-      header={
-        <>
-          <img src={brandIcon} alt="文龙办公主页 Logo" className="w-7 h-7 object-contain shrink-0" />
-          <div className="min-w-0">
-            <h2 className="text-base font-semibold tracking-tight truncate">个人中心</h2>
-          </div>
-        </>
-      }
-      size="sm"
-      dialogClassName="w-[min(92vw,420px)]"
-      showHeader={!!user}
-      showCloseTrigger={!!user && !submitting && !configBusy}
-      body={
-        <div className="relative flex-1 flex min-h-0">
-          <div
-            className={cn(
-              'flex-1 overflow-y-auto desk-scroll [scrollbar-width:none] [&::-webkit-scrollbar]:hidden',
-              user ? 'p-6' : 'p-8'
-            )}
-          >
-            {!user && (
-              <button
-                type="button"
-                aria-label="关闭"
-                disabled={submitting}
-                onClick={handleClose}
-                className="absolute right-5 top-5 z-20 w-10 h-10 rounded-full flex items-center justify-center border border-[var(--app-modal-border)] bg-white/80 dark:bg-[var(--app-dark-surface-strong)] text-slate-600 dark:text-[var(--app-dark-muted)] hover:bg-slate-100 dark:hover:bg-white/10 transition-colors disabled:opacity-50"
-              >
-                <X className="w-4 h-4" />
-              </button>
-            )}
-            <div className="relative" aria-busy={submitting}>
-        {submitting && (
-          <div className="absolute inset-0 z-10 flex flex-col items-center justify-center gap-2 rounded-xl bg-white/90 dark:bg-[var(--app-dark-surface-strong)]/90 backdrop-blur-[2px]">
-            <Loader2 className="w-6 h-6 animate-spin text-blue-600" />
-            <span className="text-xs text-slate-500 dark:text-[var(--app-dark-muted)]">
-              {loadingText}
-            </span>
-          </div>
-        )}
-        {loading ? (
-          <div className="flex justify-center py-8">
-            <Loader2 className="w-5 h-5 animate-spin text-slate-400" />
-          </div>
-        ) : user ? (
-          <div className="space-y-4">
-            <div className="flex items-center gap-3">
-              <div className="w-11 h-11 rounded-full bg-blue-600 text-white flex items-center justify-center text-base font-semibold shrink-0">
-                {user.username.slice(0, 1).toUpperCase()}
-              </div>
-              <div className="flex-1 min-w-0">
-                <div className="text-sm font-semibold truncate">{user.username}</div>
-                <div className="mt-0.5 text-xs text-slate-500 dark:text-[var(--app-dark-muted)] truncate">
-                  {user.email}
-                </div>
-              </div>
-              {syncPill && (
-                <span
-                  className={`inline-flex items-center gap-1.5 h-6 px-2.5 rounded-full text-xs font-medium shrink-0 ${syncPill.className}`}
-                >
-                  {sync.status === 'syncing' ? (
-                    <Loader2 className="w-2.5 h-2.5 animate-spin" />
-                  ) : (
-                    <span className="w-1.5 h-1.5 rounded-full bg-current" />
-                  )}
-                  {syncPill.label}
-                </span>
-              )}
+      <AppModal
+        isOpen={isOpen}
+        onClose={handleClose}
+        title="个人中心"
+        header={
+          <>
+            <img src={brandIcon} alt="文龙办公主页 Logo" className="w-7 h-7 object-contain shrink-0" />
+            <div className="min-w-0">
+              <h2 className="text-base font-semibold tracking-tight truncate">个人中心</h2>
             </div>
-
-            {sync.status === 'conflict' && (
-              <div className="rounded-xl border border-amber-200/80 dark:border-amber-500/25 bg-amber-50/50 dark:bg-amber-500/10 p-3 space-y-2.5">
-                <div className="flex items-center gap-1.5 text-xs font-medium text-amber-700 dark:text-amber-400">
-                  <AlertTriangle className="w-3.5 h-3.5 shrink-0" />
-                  <span>云端与本地配置不一致</span>
-                </div>
-                <div className="grid grid-cols-2 gap-2">
-                  <Button
-                    type="button"
-                    variant="outline"
-                    disabled={submitting}
-                    onClick={() => void sync.resolveConflict('remote')}
-                  >
-                    使用云端
-                  </Button>
-                  <Button
-                    type="button"
-                    disabled={submitting}
-                    onClick={() => void sync.resolveConflict('local')}
-                  >
-                    使用本地
-                  </Button>
-                </div>
-              </div>
-            )}
-
-            {sync.status === 'error' && (
-              <div className="flex items-center justify-between gap-2 rounded-xl border border-red-200/80 dark:border-red-500/25 bg-red-50/40 dark:bg-red-500/5 px-3 py-2 text-xs text-red-600 dark:text-red-400">
-                <span className="flex items-center gap-1.5 min-w-0">
-                  <AlertCircle className="w-3.5 h-3.5 shrink-0" />
-                  <span className="truncate">{sync.error || '同步失败'}</span>
-                </span>
-                <Button
+          </>
+        }
+        size="sm"
+        dialogClassName={
+          user
+            ? 'w-[min(92vw,720px)] h-[min(80vh,560px)] sm:max-w-none'
+            : 'w-[min(92vw,420px)]'
+        }
+        showHeader={!!user}
+        showCloseTrigger={!!user && !submitting && !configBusy}
+        sidebar={
+          user ? (
+            <aside className={APP_MODAL_SIDEBAR_CLASS}>
+              {PROFILE_TABS.map((tab) => (
+                <button
+                  key={tab.id}
                   type="button"
-                  variant="outline"
-                  size="sm"
+                  onClick={() => setActiveTab(tab.id)}
+                  className={`w-full flex items-center gap-2.5 px-3 py-2.5 rounded-xl text-xs font-medium transition-colors ${
+                    activeTab === tab.id
+                      ? 'bg-blue-600 text-white'
+                      : 'text-slate-600 dark:text-[var(--app-dark-muted)] hover:bg-black/5 dark:hover:bg-white/10'
+                  }`}
+                >
+                  {tab.icon}
+                  <span>{tab.label}</span>
+                </button>
+              ))}
+            </aside>
+          ) : undefined
+        }
+        contentClassName="flex-1 overflow-y-auto desk-scroll p-6"
+        body={
+          user ? undefined : (
+            <div className="relative flex-1 flex min-h-0">
+              <div className="flex-1 overflow-y-auto desk-scroll [scrollbar-width:none] [&::-webkit-scrollbar]:hidden p-8">
+                <button
+                  type="button"
+                  aria-label="关闭"
                   disabled={submitting}
-                  onClick={() => void sync.retry()}
+                  onClick={handleClose}
+                  className="absolute right-5 top-5 z-20 w-10 h-10 rounded-full flex items-center justify-center border border-[var(--app-modal-border)] bg-white/80 dark:bg-[var(--app-dark-surface-strong)] text-slate-600 dark:text-[var(--app-dark-muted)] hover:bg-slate-100 dark:hover:bg-white/10 transition-colors disabled:opacity-50"
                 >
-                  重试
-                </Button>
+                  <X className="w-4 h-4" />
+                </button>
+                <div className="relative" aria-busy={submitting}>
+                  {submittingOverlay}
+                  {loading ? (
+                    <div className="flex justify-center py-8">
+                      <Loader2 className="w-5 h-5 animate-spin text-slate-400" />
+                    </div>
+                  ) : (
+                    <div className="space-y-6 pt-2">
+                      <div className="pl-0.5 text-4xl font-bold tracking-tight leading-none">
+                        {mode === 'login' ? '登录' : '注册'}
+                      </div>
+
+                      <form onSubmit={handleAuthSubmit} className="space-y-5">
+                        {mode === 'register' && (
+                          <label className="block space-y-2">
+                            <span className="text-xs font-medium text-slate-600 dark:text-[var(--app-dark-muted)]">
+                              用户名
+                            </span>
+                            <div className="relative group">
+                              <UserRound className={FIELD_ICON_CLASS} />
+                              <Input
+                                type="text"
+                                autoComplete="username"
+                                required
+                                minLength={3}
+                                placeholder="输入用户名"
+                                disabled={submitting}
+                                value={username}
+                                onChange={(event) => setUsername(event.target.value)}
+                                className="pl-9 pr-3"
+                              />
+                            </div>
+                          </label>
+                        )}
+
+                        <label className="block space-y-4">
+                          <span className="text-xs font-medium text-slate-600 dark:text-[var(--app-dark-muted)]">
+                            邮箱
+                          </span>
+                          <div className="relative group">
+                            <Mail className={FIELD_ICON_CLASS} />
+                            <Input
+                              type="email"
+                              autoComplete="email"
+                              required
+                              placeholder="name@example.com"
+                              disabled={submitting}
+                              value={email}
+                              onChange={(event) => setEmail(event.target.value)}
+                              className="pl-9 pr-3"
+                            />
+                          </div>
+                        </label>
+
+                        <label className="block space-y-2">
+                          <span className="text-xs font-medium text-slate-600 dark:text-[var(--app-dark-muted)]">
+                            密码
+                          </span>
+                          <div className="relative group">
+                            <Lock className={FIELD_ICON_CLASS} />
+                            <Input
+                              type={showPwd ? 'text' : 'password'}
+                              autoComplete={mode === 'login' ? 'current-password' : 'new-password'}
+                              required
+                              minLength={6}
+                              placeholder="至少 6 位字符"
+                              disabled={submitting}
+                              value={password}
+                              onChange={(event) => setPassword(event.target.value)}
+                              className="pl-9 pr-10"
+                            />
+                            <button
+                              type="button"
+                              aria-label={showPwd ? '隐藏密码' : '显示密码'}
+                              onClick={() => setShowPwd((prev) => !prev)}
+                              className="absolute right-1 top-1/2 -translate-y-1/2 w-7 h-7 rounded-lg grid place-items-center text-slate-400 dark:text-[var(--app-dark-muted)] hover:bg-slate-200/60 dark:hover:bg-[var(--app-dark-surface-soft)] hover:text-slate-700 dark:hover:text-[var(--app-dark-text)] transition-colors"
+                            >
+                              {showPwd ? (
+                                <EyeOff className="w-[15px] h-[15px]" />
+                              ) : (
+                                <Eye className="w-[15px] h-[15px]" />
+                              )}
+                            </button>
+                          </div>
+                        </label>
+
+                        {mode === 'register' && (
+                          <input
+                            type="text"
+                            name="website"
+                            tabIndex={-1}
+                            autoComplete="off"
+                            aria-hidden="true"
+                            value={website}
+                            onChange={(event) => setWebsite(event.target.value)}
+                            className="absolute left-[-9999px] h-0 w-0 opacity-0"
+                          />
+                        )}
+
+                        {error && (
+                          <div role="alert" className={ERROR_ALERT_CLASS}>
+                            <AlertCircle className="w-3.5 h-3.5 shrink-0" />
+                            <span>{translateAuthError(error)}</span>
+                          </div>
+                        )}
+
+                        <Button type="submit" className="w-full h-10 mt-4" disabled={submitting}>
+                          {submitting && <Loader2 className="w-3.5 h-3.5 animate-spin" />}
+                          {mode === 'login' ? '登录' : '注册'}
+                        </Button>
+                      </form>
+
+                      <div className="text-center text-sm text-slate-500 dark:text-[var(--app-dark-muted)]">
+                        {mode === 'login' ? '还没有账号？' : '已有账号？'}
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setMode(mode === 'login' ? 'register' : 'login');
+                            setShowPwd(false);
+                            clearError();
+                          }}
+                          className="ml-1 font-semibold text-blue-600 dark:text-blue-400 hover:text-blue-700 dark:hover:text-blue-300 transition-colors"
+                        >
+                          {mode === 'login' ? '立即注册' : '立即登录'}
+                        </button>
+                      </div>
+
+                      <div className="flex items-center gap-3 text-sm text-slate-400 dark:text-[var(--app-dark-muted)]">
+                        <span className="h-px flex-1 bg-slate-200 dark:bg-[var(--app-dark-border)]" />
+                        <span>或</span>
+                        <span className="h-px flex-1 bg-slate-200 dark:bg-[var(--app-dark-border)]" />
+                      </div>
+
+                      <div className="flex items-center justify-center gap-6">
+                        <Button
+                          type="button"
+                          variant="outline"
+                          aria-label="Google 登录"
+                          title="Google 登录"
+                          className="w-10 h-10 rounded-full p-0 flex items-center justify-center shrink-0"
+                          disabled={!providers.google || submitting}
+                          onClick={() => startOAuth('google')}
+                        >
+                          <GoogleIcon />
+                        </Button>
+                        <Button
+                          type="button"
+                          variant="outline"
+                          aria-label="GitHub 登录"
+                          title="GitHub 登录"
+                          className="w-10 h-10 rounded-full p-0 flex items-center justify-center shrink-0"
+                          disabled={!providers.github || submitting}
+                          onClick={() => startOAuth('github')}
+                        >
+                          <GitHubIcon />
+                        </Button>
+                      </div>
+                    </div>
+                  )}
+                </div>
               </div>
+            </div>
+          )
+        }
+      >
+        {user && (
+          <div className="relative space-y-4" aria-busy={submitting}>
+            {submittingOverlay}
+            {loading ? (
+              <div className="flex justify-center py-8">
+                <Loader2 className="w-5 h-5 animate-spin text-slate-400" />
+              </div>
+            ) : (
+              <>
+                {sync.status === 'error' && (
+                  <div className="flex items-center justify-between gap-2 rounded-xl border border-red-200/80 dark:border-red-500/25 bg-red-50/40 dark:bg-red-500/5 px-3 py-2 text-xs text-red-600 dark:text-red-400">
+                    <span className="flex items-center gap-1.5 min-w-0">
+                      <AlertCircle className="w-3.5 h-3.5 shrink-0" />
+                      <span className="truncate">{sync.error || '同步失败'}</span>
+                    </span>
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="sm"
+                      disabled={submitting}
+                      onClick={() => void sync.retry()}
+                    >
+                      重试
+                    </Button>
+                  </div>
+                )}
+
+                {activeTab === 'profile' ? (
+                  <div className="space-y-4">
+                    <div className="flex items-center gap-3">
+                      <div className="w-11 h-11 rounded-full bg-blue-600 text-white flex items-center justify-center text-base font-semibold shrink-0">
+                        {user.username.slice(0, 1).toUpperCase()}
+                      </div>
+                      <div className="flex-1 min-w-0">
+                        <div className="text-sm font-semibold truncate">{user.username}</div>
+                        <div className="mt-0.5 text-xs text-slate-500 dark:text-[var(--app-dark-muted)] truncate">
+                          {user.email}
+                        </div>
+                      </div>
+                      {syncPill && (
+                        <span
+                          className={`inline-flex items-center gap-1.5 h-6 px-2.5 rounded-full text-xs font-medium shrink-0 ${syncPill.className}`}
+                        >
+                          {sync.status === 'syncing' ? (
+                            <Loader2 className="w-2.5 h-2.5 animate-spin" />
+                          ) : (
+                            <span className="w-1.5 h-1.5 rounded-full bg-current" />
+                          )}
+                          {syncPill.label}
+                        </span>
+                      )}
+                    </div>
+
+                    <form onSubmit={handleProfileSubmit} className="space-y-3">
+                      <div className="flex items-end gap-2">
+                        <label className="block flex-1 min-w-0 space-y-1.5">
+                          <span className="text-xs font-medium text-slate-600 dark:text-[var(--app-dark-muted)]">
+                            昵称
+                          </span>
+                          <div className="relative group">
+                            <UserRound className={FIELD_ICON_CLASS} />
+                            <Input
+                              type="text"
+                              required
+                              minLength={2}
+                              maxLength={24}
+                              disabled={submitting}
+                              value={nickname}
+                              onChange={(event) => setNickname(event.target.value)}
+                              className="pl-9 pr-3"
+                            />
+                          </div>
+                        </label>
+                        <Button
+                          type="submit"
+                          className="h-10 px-4"
+                          disabled={submitting || !nickname.trim() || nickname.trim() === user.username}
+                        >
+                          {submitting && <Loader2 className="w-3.5 h-3.5 animate-spin" />}
+                          保存
+                        </Button>
+                      </div>
+
+                      {error && (
+                        <div role="alert" className={ERROR_ALERT_CLASS}>
+                          <AlertCircle className="w-3.5 h-3.5 shrink-0" />
+                          <span>{translateAuthError(error)}</span>
+                        </div>
+                      )}
+                    </form>
+
+                    <Button
+                      type="button"
+                      variant="outline"
+                      className="w-full h-10 text-red-600 dark:text-red-400 border-red-200 dark:border-red-500/30 hover:bg-red-500/10 dark:hover:bg-red-500/10"
+                      disabled={submitting || configBusy}
+                      onClick={() => setConfirmAction('logout')}
+                    >
+                      <LogOut className="w-3.5 h-3.5" />
+                      退出登录
+                    </Button>
+                  </div>
+                ) : (
+                  <div className="space-y-4">
+                    <div className="rounded-2xl border border-slate-200 dark:border-[var(--app-dark-border)] bg-slate-50/70 dark:bg-[var(--app-dark-surface-soft)] px-4 py-3 flex items-center justify-between gap-3">
+                      <div className="flex items-center gap-1.5 text-sm font-medium shrink-0">
+                        <Cloud className="w-3.5 h-3.5 text-slate-500 dark:text-[var(--app-dark-muted)]" />
+                        云端配置
+                      </div>
+                      <div className="flex items-center gap-2">
+                        <Button
+                          type="button"
+                          variant="outline"
+                          size="sm"
+                          disabled={submitting || configBusy}
+                          onClick={() => void handleUpload()}
+                        >
+                          <Upload className="w-3.5 h-3.5" />
+                          上传云端
+                        </Button>
+                        <Button
+                          type="button"
+                          variant="outline"
+                          size="sm"
+                          disabled={submitting || configBusy}
+                          onClick={() => setConfirmAction('download')}
+                        >
+                          <Download className="w-3.5 h-3.5" />
+                          云端下载
+                        </Button>
+                      </div>
+                    </div>
+
+                    <div className="rounded-2xl border border-slate-200 dark:border-[var(--app-dark-border)] bg-slate-50/70 dark:bg-[var(--app-dark-surface-soft)] p-4 space-y-3">
+                      <div className="flex items-center gap-1.5 text-sm font-medium">
+                        <History className="w-3.5 h-3.5 text-slate-500 dark:text-[var(--app-dark-muted)]" />
+                        同步记录
+                      </div>
+                      <div className="max-h-60 overflow-y-auto desk-scroll space-y-1 pr-0.5">
+                        {sync.history.versions.length === 0 && (
+                          <div className="py-6 text-center text-xs text-slate-400 dark:text-[var(--app-dark-muted)]">
+                            暂无记录
+                          </div>
+                        )}
+                        {[...sync.history.versions].reverse().map((version) => {
+                          const active = version.id === sync.activeVersionId;
+                          return (
+                            <div
+                              key={version.id}
+                              className={cn(
+                                'flex items-center gap-1 rounded-xl transition-colors',
+                                active
+                                  ? 'bg-blue-600/10 text-blue-700 dark:text-blue-300 ring-1 ring-blue-500/30'
+                                  : 'hover:bg-slate-200/60 dark:hover:bg-white/10 text-slate-700 dark:text-[var(--app-dark-text)]'
+                              )}
+                            >
+                              <button
+                                type="button"
+                                disabled={switchingVersionId !== null}
+                                onClick={() => void handleSelectVersion(version.id)}
+                                className="flex-1 min-w-0 flex items-center justify-between gap-2 px-3 py-2 text-left disabled:opacity-60"
+                              >
+                                <span className="min-w-0 flex items-center gap-2">
+                                  <span className="w-1.5 h-1.5 rounded-full bg-current shrink-0" />
+                                  <span className="text-xs font-medium truncate">{version.label}</span>
+                                </span>
+                                <span className="flex items-center gap-2 shrink-0 text-[11px] text-slate-400 dark:text-[var(--app-dark-muted)]">
+                                  <span>{formatVersionTime(version.createdAt)}</span>
+                                  {active && <span className="text-blue-600 dark:text-blue-400">当前</span>}
+                                </span>
+                              </button>
+                              <button
+                                type="button"
+                                aria-label="删除记录"
+                                disabled={switchingVersionId !== null}
+                                onClick={() => void handleDeleteVersion(version.id)}
+                                className="mr-1.5 w-7 h-7 rounded-lg grid place-items-center shrink-0 text-slate-400 dark:text-[var(--app-dark-muted)] hover:text-red-600 dark:hover:text-red-400 hover:bg-red-500/10 disabled:opacity-40 disabled:pointer-events-none transition-colors"
+                              >
+                                <Trash2 className="w-3.5 h-3.5" />
+                              </button>
+                            </div>
+                          );
+                        })}
+                      </div>
+                    </div>
+                  </div>
+                )}
+              </>
             )}
-
-            <form onSubmit={handleProfileSubmit} className="space-y-3">
-              <div className="flex items-end gap-2">
-                <label className="block flex-1 min-w-0 space-y-1.5">
-                  <span className="text-xs font-medium text-slate-600 dark:text-[var(--app-dark-muted)]">
-                    昵称
-                  </span>
-                  <div className="relative group">
-                    <UserRound className={FIELD_ICON_CLASS} />
-                    <Input
-                      type="text"
-                      required
-                      minLength={2}
-                      maxLength={24}
-                      disabled={submitting}
-                      value={nickname}
-                      onChange={(event) => setNickname(event.target.value)}
-                      className="pl-9 pr-3"
-                    />
-                  </div>
-                </label>
-                <Button
-                  type="submit"
-                  className="h-10 px-4"
-                  disabled={submitting || !nickname.trim() || nickname.trim() === user.username}
-                >
-                  {submitting && <Loader2 className="w-3.5 h-3.5 animate-spin" />}
-                  保存
-                </Button>
-              </div>
-
-              {error && (
-                <div role="alert" className={ERROR_ALERT_CLASS}>
-                  <AlertCircle className="w-3.5 h-3.5 shrink-0" />
-                  <span>{translateAuthError(error)}</span>
-                </div>
-              )}
-            </form>
-
-            <div className="rounded-2xl border border-slate-200 dark:border-[var(--app-dark-border)] bg-slate-50/70 dark:bg-[var(--app-dark-surface-soft)] p-4 space-y-3">
-              <div className="flex items-center gap-1.5 text-sm font-medium">
-                <Cloud className="w-3.5 h-3.5 text-slate-500 dark:text-[var(--app-dark-muted)]" />
-                云端配置
-              </div>
-              <div className="grid grid-cols-2 gap-2">
-                <Button
-                  type="button"
-                  variant="outline"
-                  className="w-full"
-                  disabled={submitting || configBusy}
-                  onClick={() => setConfirmAction('upload')}
-                >
-                  <Upload className="w-3.5 h-3.5" />
-                  上传到云端
-                </Button>
-                <Button
-                  type="button"
-                  variant="outline"
-                  className="w-full"
-                  disabled={submitting || configBusy}
-                  onClick={() => setConfirmAction('download')}
-                >
-                  <Download className="w-3.5 h-3.5" />
-                  从云端下载
-                </Button>
-              </div>
-            </div>
-
-            <Button
-              type="button"
-              variant="outline"
-              className="w-full h-10 text-red-600 dark:text-red-400 border-red-200 dark:border-red-500/30 hover:bg-red-500/10 dark:hover:bg-red-500/10"
-              disabled={submitting || configBusy}
-              onClick={() => void handleLogout()}
-            >
-              <LogOut className="w-3.5 h-3.5" />
-              退出登录
-            </Button>
-          </div>
-        ) : (
-          <div className="space-y-6 pt-2">
-            <div className="pl-0.5 text-4xl font-bold tracking-tight leading-none">
-              {mode === 'login' ? '登录' : '注册'}
-            </div>
-
-            <form onSubmit={handleAuthSubmit} className="space-y-5">
-              {mode === 'register' && (
-                <label className="block space-y-2">
-                  <span className="text-xs font-medium text-slate-600 dark:text-[var(--app-dark-muted)]">
-                    用户名
-                  </span>
-                  <div className="relative group">
-                    <UserRound className={FIELD_ICON_CLASS} />
-                    <Input
-                      type="text"
-                      autoComplete="username"
-                      required
-                      minLength={3}
-                      placeholder="输入用户名"
-                      disabled={submitting}
-                      value={username}
-                      onChange={(event) => setUsername(event.target.value)}
-                      className="pl-9 pr-3"
-                    />
-                  </div>
-                </label>
-              )}
-
-              <label className="block space-y-4">
-                <span className="text-xs font-medium text-slate-600 dark:text-[var(--app-dark-muted)]">
-                  邮箱
-                </span>
-                <div className="relative group">
-                  <Mail className={FIELD_ICON_CLASS} />
-                  <Input
-                    type="email"
-                    autoComplete="email"
-                    required
-                    placeholder="name@example.com"
-                    disabled={submitting}
-                    value={email}
-                    onChange={(event) => setEmail(event.target.value)}
-                    className="pl-9 pr-3"
-                  />
-                </div>
-              </label>
-
-              <label className="block space-y-2">
-                <span className="text-xs font-medium text-slate-600 dark:text-[var(--app-dark-muted)]">
-                  密码
-                </span>
-                <div className="relative group">
-                  <Lock className={FIELD_ICON_CLASS} />
-                  <Input
-                    type={showPwd ? 'text' : 'password'}
-                    autoComplete={mode === 'login' ? 'current-password' : 'new-password'}
-                    required
-                    minLength={6}
-                    placeholder="至少 6 位字符"
-                    disabled={submitting}
-                    value={password}
-                    onChange={(event) => setPassword(event.target.value)}
-                    className="pl-9 pr-10"
-                  />
-                  <button
-                    type="button"
-                    aria-label={showPwd ? '隐藏密码' : '显示密码'}
-                    onClick={() => setShowPwd((prev) => !prev)}
-                    className="absolute right-1 top-1/2 -translate-y-1/2 w-7 h-7 rounded-lg grid place-items-center text-slate-400 dark:text-[var(--app-dark-muted)] hover:bg-slate-200/60 dark:hover:bg-[var(--app-dark-surface-soft)] hover:text-slate-700 dark:hover:text-[var(--app-dark-text)] transition-colors"
-                  >
-                    {showPwd ? (
-                      <EyeOff className="w-[15px] h-[15px]" />
-                    ) : (
-                      <Eye className="w-[15px] h-[15px]" />
-                    )}
-                  </button>
-                </div>
-              </label>
-
-              {mode === 'register' && (
-                <input
-                  type="text"
-                  name="website"
-                  tabIndex={-1}
-                  autoComplete="off"
-                  aria-hidden="true"
-                  value={website}
-                  onChange={(event) => setWebsite(event.target.value)}
-                  className="absolute left-[-9999px] h-0 w-0 opacity-0"
-                />
-              )}
-
-              {error && (
-                <div role="alert" className={ERROR_ALERT_CLASS}>
-                  <AlertCircle className="w-3.5 h-3.5 shrink-0" />
-                  <span>{translateAuthError(error)}</span>
-                </div>
-              )}
-
-              <Button type="submit" className="w-full h-10 mt-4" disabled={submitting}>
-                {submitting && <Loader2 className="w-3.5 h-3.5 animate-spin" />}
-                {mode === 'login' ? '登录' : '注册'}
-              </Button>
-            </form>
-
-            <div className="text-center text-sm text-slate-500 dark:text-[var(--app-dark-muted)]">
-              {mode === 'login' ? '还没有账号？' : '已有账号？'}
-              <button
-                type="button"
-                onClick={() => {
-                  setMode(mode === 'login' ? 'register' : 'login');
-                  setShowPwd(false);
-                  clearError();
-                }}
-                className="ml-1 font-semibold text-blue-600 dark:text-blue-400 hover:text-blue-700 dark:hover:text-blue-300 transition-colors"
-              >
-                {mode === 'login' ? '立即注册' : '立即登录'}
-              </button>
-            </div>
-
-            <div className="flex items-center gap-3 text-sm text-slate-400 dark:text-[var(--app-dark-muted)]">
-              <span className="h-px flex-1 bg-slate-200 dark:bg-[var(--app-dark-border)]" />
-              <span>或</span>
-              <span className="h-px flex-1 bg-slate-200 dark:bg-[var(--app-dark-border)]" />
-            </div>
-
-            <div className="flex items-center justify-center gap-6">
-              <Button
-                type="button"
-                variant="outline"
-                aria-label="Google 登录"
-                title="Google 登录"
-                className="w-10 h-10 rounded-full p-0 flex items-center justify-center shrink-0"
-                disabled={!providers.google || submitting}
-                onClick={() => startOAuth('google')}
-              >
-                <GoogleIcon />
-              </Button>
-              <Button
-                type="button"
-                variant="outline"
-                aria-label="GitHub 登录"
-                title="GitHub 登录"
-                className="w-10 h-10 rounded-full p-0 flex items-center justify-center shrink-0"
-                disabled={!providers.github || submitting}
-                onClick={() => startOAuth('github')}
-              >
-                <GitHubIcon />
-              </Button>
-            </div>
           </div>
         )}
-            </div>
-          </div>
-        </div>
-      }
-      />
+      </AppModal>
 
-    <Dialog
-      open={confirmAction !== null}
-      onOpenChange={(open) => {
-        if (!open && !configBusy) setConfirmAction(null);
-      }}
-    >
-      <DialogContent
-        className={`${APP_MODAL_DIALOG_CLASS} sm:max-w-[360px]`}
-        style={{ padding: 0 }}
+      <Dialog
+        open={confirmAction !== null}
+        onOpenChange={(open) => {
+          if (!open && !configBusy) setConfirmAction(null);
+        }}
       >
-        <div className="px-6 py-5 space-y-4">
-          <div className="flex items-center gap-3">
-            <div className="w-9 h-9 rounded-xl bg-red-500/10 text-red-600 dark:text-red-400 flex items-center justify-center shrink-0">
-              <AlertTriangle className="w-4 h-4" />
+        <DialogContent
+          className={`${APP_MODAL_DIALOG_CLASS} sm:max-w-[360px]`}
+          style={{ padding: 0 }}
+        >
+          <div className="px-6 py-5 space-y-4">
+            <div className="flex items-center gap-3">
+              <div className="w-9 h-9 rounded-xl bg-red-500/10 text-red-600 dark:text-red-400 flex items-center justify-center shrink-0">
+                <AlertTriangle className="w-4 h-4" />
+              </div>
+              <DialogTitle className="text-base font-semibold">
+                {confirmAction === 'logout' ? '退出登录' : '下载配置'}
+              </DialogTitle>
             </div>
-            <DialogTitle className="text-base font-semibold">
-              {confirmAction === 'upload' ? '上传配置' : '下载配置'}
-            </DialogTitle>
+            <DialogDescription className="text-sm text-slate-600 dark:text-[var(--app-dark-muted)]">
+              {confirmAction === 'logout' ? '确定退出当前账号？' : '将会覆盖本地数据'}
+            </DialogDescription>
+            <div className="flex justify-end gap-2">
+              <Button
+                type="button"
+                variant="outline"
+                disabled={configBusy}
+                onClick={() => setConfirmAction(null)}
+              >
+                取消
+              </Button>
+              <Button
+                type="button"
+                variant={confirmAction === 'logout' ? 'destructive' : 'default'}
+                disabled={configBusy}
+                onClick={() => void handleConfirmConfig()}
+              >
+                {configBusy && <Loader2 className="w-3.5 h-3.5 animate-spin" />}
+                确认
+              </Button>
+            </div>
           </div>
-          <DialogDescription className="text-sm text-slate-600 dark:text-[var(--app-dark-muted)]">
-            {confirmAction === 'upload' ? '将会覆盖云端数据' : '将会覆盖本地数据'}
-          </DialogDescription>
-          <div className="flex justify-end gap-2">
-            <Button
-              type="button"
-              variant="outline"
-              disabled={configBusy}
-              onClick={() => setConfirmAction(null)}
-            >
-              取消
-            </Button>
-            <Button type="button" disabled={configBusy} onClick={() => void handleConfirmConfig()}>
-              {configBusy && <Loader2 className="w-3.5 h-3.5 animate-spin" />}
-              确认
-            </Button>
-          </div>
-        </div>
-      </DialogContent>
-    </Dialog>
+        </DialogContent>
+      </Dialog>
     </>
   );
 };

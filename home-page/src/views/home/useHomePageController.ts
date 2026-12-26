@@ -58,6 +58,7 @@ import {
   RemoteHomeConfig,
   saveHomeConfig,
 } from '../../services/homeConfigApi';
+import { SyncHistory, SyncSnapshot, syncHistoryApi } from '../../services/syncHistoryApi';
 import {
   fetchRemoteThemes,
   normalizeSurfaceTextColor,
@@ -73,6 +74,11 @@ export interface HomeSyncController {
   status: HomeSyncStatus;
   error: string | null;
   hasConflict: boolean;
+  history: SyncHistory;
+  activeVersionId: string | null;
+  selectVersion: (versionId: string) => Promise<void>;
+  deleteVersion: (versionId: string) => Promise<void>;
+  recordVersion: (label?: string) => Promise<void>;
   retry: () => Promise<void>;
   resolveConflict: (choice: 'remote' | 'local') => Promise<void>;
   upload: () => Promise<boolean>;
@@ -345,6 +351,7 @@ export function useHomePageController() {
     loadStored<RemoteHomeConfig | null>(STORAGE_KEYS.conflict, null) ? 'conflict' : 'idle'
   );
   const [syncError, setSyncError] = useState<string | null>(null);
+  const [syncHistory, setSyncHistory] = useState<SyncHistory>({ versions: [], pointer: -1 });
 
   const latestRef = useRef({
     screens,
@@ -660,6 +667,16 @@ export function useHomePageController() {
       revisionRef.current = result.config.revision ?? 1;
       setConflictRemote(null);
       setSyncStatus('synced');
+      setSyncHistory(
+        await syncHistoryApi.appendVersion(
+          {
+            screens: currentScreens,
+            activeScreenId: currentActiveScreenId,
+            settings: currentSettings,
+          },
+          '上传配置'
+        )
+      );
       if (latestSnapshot !== uploadedSnapshot) scheduleUploadRef.current();
       return true;
     } catch (cause) {
@@ -699,10 +716,67 @@ export function useHomePageController() {
     }
   }, [applyRemoteConfig]);
 
+  useEffect(() => {
+    if (auth.loading || !auth.user || !auth.jwt) {
+      setSyncHistory({ versions: [], pointer: -1 });
+      return;
+    }
+    let active = true;
+    void syncHistoryApi.fetchHistory().then((history) => {
+      if (active) setSyncHistory(history);
+    });
+    return () => {
+      active = false;
+    };
+  }, [auth.user?.id, auth.jwt, auth.loading]);
+
+  const selectSyncVersion = useCallback(
+    async (versionId: string) => {
+      const index = syncHistory.versions.findIndex((version) => version.id === versionId);
+      if (index < 0) return;
+      const { snapshot } = syncHistory.versions[index];
+      const nextHistory = await syncHistoryApi.rollbackTo(versionId);
+      setSyncHistory(nextHistory);
+      markSynced(
+        serializeSnapshot(snapshot.screens, snapshot.activeScreenId, snapshot.settings)
+      );
+      setScreens(snapshot.screens);
+      setActiveScreenId(snapshot.activeScreenId);
+      setOpenFolderId(null);
+      setSettings(snapshot.settings);
+    },
+    [syncHistory, markSynced]
+  );
+
+  const deleteSyncVersion = useCallback(async (versionId: string) => {
+    const nextHistory = await syncHistoryApi.deleteVersion(versionId);
+    setSyncHistory(nextHistory);
+  }, []);
+
+  const recordSyncVersion = useCallback(async (label = '保存配置') => {
+    const {
+      screens: currentScreens,
+      activeScreenId: currentActiveScreenId,
+      settings: currentSettings,
+    } = latestRef.current;
+    const snapshot: SyncSnapshot = {
+      screens: currentScreens,
+      activeScreenId: currentActiveScreenId,
+      settings: currentSettings,
+    };
+    const nextHistory = await syncHistoryApi.appendVersion(snapshot, label);
+    setSyncHistory(nextHistory);
+  }, []);
+
   const sync: HomeSyncController = {
     status: syncStatus,
     error: syncError,
     hasConflict: conflictRemote !== null,
+    history: syncHistory,
+    activeVersionId: syncHistory.versions[syncHistory.pointer]?.id ?? null,
+    selectVersion: selectSyncVersion,
+    deleteVersion: deleteSyncVersion,
+    recordVersion: recordSyncVersion,
     retry: retrySync,
     resolveConflict: resolveSyncConflict,
     upload: forceUploadConfig,
