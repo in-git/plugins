@@ -58,14 +58,6 @@ const GalleryWallpaperCard: React.FC<GalleryWallpaperCardProps> = ({
           </div>
         )}
       </div>
-      <div className="px-3 py-2 bg-white/95 dark:bg-[var(--app-dark-surface-strong)]">
-        <div className="text-xs font-medium truncate">{wp.name}</div>
-        {wp.subtitle && (
-          <div className="text-xs text-slate-500 dark:text-[var(--app-dark-muted)] truncate">
-            {wp.subtitle}
-          </div>
-        )}
-      </div>
     </button>
   );
 };

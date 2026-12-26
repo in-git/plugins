@@ -20,7 +20,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = (props) => {
       icon={<SlidersHorizontal className="w-4 h-4" />}
       sidebar={<SettingsSidebar activeTab={activeTab} onChangeTab={setActiveTab} />}
       contentClassName="flex-1 overflow-y-auto desk-scroll p-6 space-y-6"
-      dialogClassName="w-[min(92vw,560px)] h-[min(72vh,420px,60vw)] sm:max-w-none"
+      dialogClassName="w-[min(92vw,900px)] h-[min(82vh,620px,80vw)] sm:max-w-none"
     >
       {activeTab === 'behavior' && <BehaviorTab controller={controller} />}
       {activeTab === 'about' && <AboutTab />}

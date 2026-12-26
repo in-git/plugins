@@ -143,7 +143,7 @@ export const DesktopView: React.FC<DesktopViewProps> = ({ controller }) => {
       onContextMenu={actions.showDesktopContextMenu}
       className="relative w-screen h-screen overflow-hidden flex flex-col"
     >
-      <div className="absolute inset-0 -z-20 overflow-hidden bg-slate-950">
+      <div className="absolute inset-0 z-0 overflow-hidden bg-[var(--app-backdrop)]">
         <div className="absolute inset-0" style={{ filter: backdropFilter }}>
           {videoActive ? (
             settings.videoUrl ? (
@@ -184,7 +184,7 @@ export const DesktopView: React.FC<DesktopViewProps> = ({ controller }) => {
         />
       </div>
 
-      <main className="relative flex-1 flex flex-col items-center justify-start pt-[4vh] min-h-0 px-6 pb-10 overflow-y-auto desk-scroll">
+      <main className="relative z-10 flex-1 flex flex-col items-center justify-start pt-[4vh] min-h-0 px-6 pb-10 overflow-y-auto desk-scroll">
         <div className="w-full max-w-5xl flex flex-col items-center gap-6">
           <ClockAndSearch
             showClock={settings.showClock}

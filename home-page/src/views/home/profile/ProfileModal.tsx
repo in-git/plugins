@@ -13,7 +13,9 @@ import {
   Mail,
   Upload,
   UserRound,
+  X,
 } from 'lucide-react';
+import { cn } from '@/lib/utils';
 import brandIcon from '../../../../logo.webp';
 import { AppModal } from '../../../components';
 import { APP_MODAL_DIALOG_CLASS } from '../../../components/AppModal';
@@ -42,7 +44,7 @@ const ERROR_ALERT_CLASS =
 
 function GoogleIcon() {
   return (
-    <svg aria-hidden="true" viewBox="0 0 24 24" className="w-4 h-4">
+    <svg aria-hidden="true" viewBox="0 0 24 24" className="w-6 h-6">
       <path
         fill="#4285F4"
         d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92c-.26 1.37-1.04 2.53-2.21 3.31v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.09z"
@@ -65,7 +67,7 @@ function GoogleIcon() {
 
 function GitHubIcon() {
   return (
-    <svg aria-hidden="true" viewBox="0 0 24 24" fill="currentColor" className="w-4 h-4">
+    <svg aria-hidden="true" viewBox="0 0 24 24" fill="currentColor" className="w-6 h-6">
       <path d="M12 .5C5.65.5.5 5.65.5 12c0 5.08 3.29 9.39 7.86 10.91.58.11.79-.25.79-.56v-2.02c-3.2.7-3.88-1.36-3.88-1.36-.52-1.33-1.28-1.69-1.28-1.69-1.05-.72.08-.7.08-.7 1.16.08 1.77 1.19 1.77 1.19 1.03 1.77 2.7 1.26 3.36.96.1-.75.4-1.26.73-1.55-2.55-.29-5.24-1.28-5.24-5.69 0-1.26.45-2.29 1.19-3.1-.12-.29-.52-1.47.11-3.06 0 0 .97-.31 3.18 1.18a11.05 11.05 0 0 1 5.79 0c2.2-1.49 3.17-1.18 3.17-1.18.63 1.59.23 2.77.12 3.06.74.81 1.18 1.84 1.18 3.1 0 4.42-2.69 5.39-5.25 5.68.41.35.78 1.05.78 2.12v3.14c0 .31.21.68.8.56A11.51 11.51 0 0 0 23.5 12C23.5 5.65 18.35.5 12 .5z" />
     </svg>
   );
@@ -187,12 +189,30 @@ export const ProfileModal: React.FC<ProfileModalProps> = ({ isOpen, auth, sync, 
           </div>
         </>
       }
-      size="sm"
-      dialogClassName="w-[min(92vw,420px)]"
-      showCloseTrigger={!submitting && !configBusy}
-      contentClassName="p-6 overflow-y-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
-    >
-      <div className="relative" aria-busy={submitting}>
+      size={user ? 'sm' : 'md'}
+      dialogClassName={user ? 'w-[min(92vw,420px)]' : 'w-[min(92vw,520px)]'}
+      showHeader={!!user}
+      showCloseTrigger={!!user && !submitting && !configBusy}
+      body={
+        <div className="relative flex-1 flex min-h-0">
+          <div
+            className={cn(
+              'flex-1 overflow-y-auto desk-scroll [scrollbar-width:none] [&::-webkit-scrollbar]:hidden',
+              user ? 'p-6' : 'p-8'
+            )}
+          >
+            {!user && (
+              <button
+                type="button"
+                aria-label="关闭"
+                disabled={submitting}
+                onClick={handleClose}
+                className="absolute right-5 top-5 z-20 w-10 h-10 rounded-full flex items-center justify-center border border-[var(--app-modal-border)] bg-white/80 dark:bg-[var(--app-dark-surface-strong)] text-slate-600 dark:text-[var(--app-dark-muted)] hover:bg-slate-100 dark:hover:bg-white/10 transition-colors disabled:opacity-50"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            )}
+            <div className="relative" aria-busy={submitting}>
         {submitting && (
           <div className="absolute inset-0 z-10 flex flex-col items-center justify-center gap-2 rounded-xl bg-white/90 dark:bg-[var(--app-dark-surface-strong)]/90 backdrop-blur-[2px]">
             <Loader2 className="w-6 h-6 animate-spin text-blue-600" />
@@ -354,14 +374,14 @@ export const ProfileModal: React.FC<ProfileModalProps> = ({ isOpen, auth, sync, 
             </Button>
           </div>
         ) : (
-          <div className="space-y-4">
-            <div className="pl-0.5 text-2xl font-bold tracking-tight leading-none">
+          <div className="space-y-6 pt-2">
+            <div className="pl-0.5 text-4xl font-bold tracking-tight leading-none">
               {mode === 'login' ? '登录' : '注册'}
             </div>
 
-            <form onSubmit={handleAuthSubmit} className="space-y-3">
+            <form onSubmit={handleAuthSubmit} className="space-y-5">
               {mode === 'register' && (
-                <label className="block space-y-1.5">
+                <label className="block space-y-2">
                   <span className="text-xs font-medium text-slate-600 dark:text-[var(--app-dark-muted)]">
                     用户名
                   </span>
@@ -382,7 +402,7 @@ export const ProfileModal: React.FC<ProfileModalProps> = ({ isOpen, auth, sync, 
                 </label>
               )}
 
-              <label className="block space-y-1.5">
+              <label className="block space-y-2">
                 <span className="text-xs font-medium text-slate-600 dark:text-[var(--app-dark-muted)]">
                   邮箱
                 </span>
@@ -401,7 +421,7 @@ export const ProfileModal: React.FC<ProfileModalProps> = ({ isOpen, auth, sync, 
                 </div>
               </label>
 
-              <label className="block space-y-1.5">
+              <label className="block space-y-2">
                 <span className="text-xs font-medium text-slate-600 dark:text-[var(--app-dark-muted)]">
                   密码
                 </span>
@@ -459,7 +479,7 @@ export const ProfileModal: React.FC<ProfileModalProps> = ({ isOpen, auth, sync, 
               </Button>
             </form>
 
-            <div className="text-center text-xs text-slate-500 dark:text-[var(--app-dark-muted)]">
+            <div className="text-center text-sm text-slate-500 dark:text-[var(--app-dark-muted)]">
               {mode === 'login' ? '还没有账号？' : '已有账号？'}
               <button
                 type="button"
@@ -474,38 +494,43 @@ export const ProfileModal: React.FC<ProfileModalProps> = ({ isOpen, auth, sync, 
               </button>
             </div>
 
-            <div className="flex items-center gap-2.5 text-xs text-slate-400 dark:text-[var(--app-dark-muted)]">
+            <div className="flex items-center gap-3 text-sm text-slate-400 dark:text-[var(--app-dark-muted)]">
               <span className="h-px flex-1 bg-slate-200 dark:bg-[var(--app-dark-border)]" />
               <span>或</span>
               <span className="h-px flex-1 bg-slate-200 dark:bg-[var(--app-dark-border)]" />
             </div>
 
-            <div className="grid grid-cols-2 gap-2 max-[399px]:grid-cols-1">
+            <div className="flex items-center justify-center gap-6">
               <Button
                 type="button"
                 variant="outline"
-                className="w-full h-10"
+                aria-label="Google 登录"
+                title="Google 登录"
+                className="w-14 h-14 rounded-full p-0 flex items-center justify-center shrink-0"
                 disabled={!providers.google || submitting}
                 onClick={() => startOAuth('google')}
               >
                 <GoogleIcon />
-                Google 登录
               </Button>
               <Button
                 type="button"
                 variant="outline"
-                className="w-full h-10"
+                aria-label="GitHub 登录"
+                title="GitHub 登录"
+                className="w-14 h-14 rounded-full p-0 flex items-center justify-center shrink-0"
                 disabled={!providers.github || submitting}
                 onClick={() => startOAuth('github')}
               >
                 <GitHubIcon />
-                GitHub 登录
               </Button>
             </div>
           </div>
         )}
-      </div>
-    </AppModal>
+            </div>
+          </div>
+        </div>
+      }
+      />
 
     <Dialog
       open={confirmAction !== null}

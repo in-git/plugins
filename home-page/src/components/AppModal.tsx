@@ -39,6 +39,7 @@ export interface AppModalProps {
   footerClassName?: string;
   dialogClassName?: string;
   size?: AppModalSize;
+  showHeader?: boolean;
   showCloseTrigger?: boolean;
   closeLabel?: string;
   children?: React.ReactNode;
@@ -61,6 +62,7 @@ export const AppModal: React.FC<AppModalProps> = ({
   footerClassName,
   dialogClassName,
   size = 'md',
+  showHeader = true,
   showCloseTrigger = true,
   closeLabel = '关闭',
   children,
@@ -78,6 +80,7 @@ export const AppModal: React.FC<AppModalProps> = ({
       >
         <DialogTitle className="sr-only">{title || '对话框'}</DialogTitle>
 
+        {showHeader && (
         <div
           className={cn(
             'flex items-center justify-between gap-3 px-6 py-3 border-b border-[var(--app-modal-border)] shrink-0 bg-[var(--app-modal-bar)]',
@@ -117,6 +120,7 @@ export const AppModal: React.FC<AppModalProps> = ({
             </Button>
           )}
         </div>
+        )}
 
         {body ?? (
           <div className={cn('flex-1 flex min-h-0', bodyClassName)}>

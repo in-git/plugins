@@ -1,5 +1,6 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { ContextMenuTarget } from './components/ContextMenu';
+import { FONT_SIZE_PRESETS } from './settings/constants';
 import {
   DEFAULT_SETTINGS,
   DEFAULT_SYSTEM_ACTIONS,
@@ -875,6 +876,16 @@ export function useHomePageController() {
     const tileSize = Number.isFinite(raw) ? Math.min(84, Math.max(56, raw)) : 72;
     document.documentElement.style.setProperty('--tile-size', `${tileSize}px`);
   }, [settings.tileSize]);
+
+  useEffect(() => {
+    const raw = Number(settings.fontSize);
+    const fontSize = FONT_SIZE_PRESETS.includes(raw as (typeof FONT_SIZE_PRESETS)[number]) ? raw : 14;
+    const rootStyle = document.documentElement.style;
+    rootStyle.setProperty('--app-font-size', `${fontSize}px`);
+    rootStyle.setProperty('--text-xs', `${fontSize}px`);
+    rootStyle.setProperty('--text-sm', `${fontSize + 2}px`);
+    rootStyle.setProperty('--text-base', `${fontSize + 2}px`);
+  }, [settings.fontSize]);
 
   useEffect(() => {
     setCustomWallpaperBroken(false);

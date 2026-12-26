@@ -39,6 +39,7 @@ export const DEFAULT_SETTINGS: AppSettings = {
   openInNewTab: true,
   gridDensity: 'comfortable',
   tileSize: 72,
+  fontSize: 14,
   themePresetId: '',
   accentColor: '#3b82f6',
   secondaryColor: '#38bdf8',

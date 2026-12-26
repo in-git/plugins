@@ -85,6 +85,7 @@ export interface AppSettings {
   openInNewTab: boolean;
   gridDensity: GridDensity;
   tileSize: number;
+  fontSize: number;
   themePresetId: string;
   accentColor: string;
   secondaryColor: string;

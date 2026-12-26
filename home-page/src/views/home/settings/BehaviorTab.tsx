@@ -1,6 +1,6 @@
 import React from 'react';
 import { GridDensity } from '../../../types';
-import { TILE_SIZE_PRESETS } from './constants';
+import { FONT_SIZE_PRESETS, TILE_SIZE_PRESETS } from './constants';
 import { SegmentedSwitch } from './SegmentedSwitch';
 import { SettingsController } from './useSettingsController';
 
@@ -35,6 +35,18 @@ export const BehaviorTab: React.FC<BehaviorTabProps> = ({ controller }) => {
           }))}
           value={String(activeTileSize)}
           onChange={(id) => onUpdateSettings({ tileSize: Number(id) })}
+        />
+      </div>
+
+      <div className="flex items-center justify-between py-2 border-t border-slate-200/70 dark:border-[var(--app-dark-border)]">
+        <div className="text-sm font-medium">字体大小</div>
+        <SegmentedSwitch
+          options={FONT_SIZE_PRESETS.map((size) => ({
+            id: String(size),
+            label: size === 12 ? '小' : size === 14 ? '中' : '大',
+          }))}
+          value={String(settings.fontSize)}
+          onChange={(id) => onUpdateSettings({ fontSize: Number(id) })}
         />
       </div>
 
