@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { Check, Image as ImageIcon, Link2, Palette, Upload } from 'lucide-react';
+import { Check, Image as ImageIcon, Palette, Upload } from 'lucide-react';
 import { AppModal } from '../../../components';
 import { APP_MODAL_SIDEBAR_CLASS } from '../../../components/AppModal';
 import { FONT_STACKS, ThemePreset } from '../../../data/themePresets';
@@ -8,7 +8,7 @@ import { AppSettings, WallpaperOption } from '../../../types';
 import { resolveCachedWallpaperUrl, useCachedImageUrl } from '../../../utils/wallpaperCache';
 import { preloadWallpaper } from '../../../utils/wallpaperLoader';
 
-type WallpaperTab = 'themes' | 'gallery' | 'custom' | 'upload';
+type WallpaperTab = 'themes' | 'gallery' | 'upload';
 
 interface WallpaperModalProps {
   settings: AppSettings;
@@ -77,7 +77,6 @@ export const WallpaperModal: React.FC<WallpaperModalProps> = ({
   onClose,
 }) => {
   const [activeTab, setActiveTab] = useState<WallpaperTab>('themes');
-  const [customUrlInput, setCustomUrlInput] = useState(settings.customWallpaperUrl);
   const [isDragging, setIsDragging] = useState(false);
   const [uploadStatus, setUploadStatus] = useState<'idle' | 'success'>('idle');
   const fileInputRef = useRef<HTMLInputElement>(null);
@@ -158,24 +157,11 @@ export const WallpaperModal: React.FC<WallpaperModalProps> = ({
     void loadMore();
   };
 
-  const handleApplyCustomUrl = (e: React.FormEvent) => {
-    e.preventDefault();
-    const trimmed = customUrlInput.trim();
-    if (!trimmed) return;
-    onUpdateSettings({
-      wallpaperId: 'custom',
-      customWallpaperUrl: trimmed,
-      wallpaperUrl: trimmed,
-      backgroundType: 'image',
-    });
-  };
-
   const handleUploadWallpaper = (file?: File) => {
     if (!file) return;
     const reader = new FileReader();
     reader.onload = () => {
       if (typeof reader.result === 'string') {
-        setCustomUrlInput('');
         onUpdateSettings({
           wallpaperId: 'custom',
           customWallpaperUrl: reader.result,
@@ -234,7 +220,6 @@ export const WallpaperModal: React.FC<WallpaperModalProps> = ({
         <aside className={APP_MODAL_SIDEBAR_CLASS}>
           {sidebarButton('themes', '主题配色', <Palette className="w-4 h-4" />)}
           {sidebarButton('gallery', '壁纸选择', <ImageIcon className="w-4 h-4" />)}
-          {sidebarButton('custom', '自定义', <Link2 className="w-4 h-4" />)}
           {sidebarButton('upload', '上传文件', <Upload className="w-4 h-4" />)}
         </aside>
       }
@@ -374,93 +359,6 @@ export const WallpaperModal: React.FC<WallpaperModalProps> = ({
         </div>
       )}
 
-      {activeTab === 'custom' && (
-        <div className="space-y-5">
-          <div>
-            <h3 className="text-sm font-semibold">自定义壁纸</h3>
-            <p className="text-xs text-slate-500 dark:text-[var(--app-dark-muted)] mt-1">
-              粘贴图片链接，使用网络图片作为桌面壁纸。
-            </p>
-          </div>
-          <form
-            onSubmit={handleApplyCustomUrl}
-            className="p-4 rounded-2xl border border-slate-200 dark:border-[var(--app-dark-border)] bg-slate-50/70 dark:bg-[var(--app-dark-surface-soft)] space-y-3"
-          >
-            <label className="block text-xs font-medium" htmlFor="wallpaper-url">
-              图片链接
-            </label>
-            <div className="flex gap-2">
-              <input
-                id="wallpaper-url"
-                type="url"
-                value={customUrlInput}
-                onChange={(e) => setCustomUrlInput(e.target.value)}
-                placeholder="粘贴壁纸图片 URL（https://...）"
-                className="flex-1 h-10 px-3 rounded-xl border border-slate-200 dark:border-[var(--app-dark-border)] bg-white dark:bg-[var(--app-dark-surface-strong)] text-xs outline-none focus:border-blue-500"
-              />
-              <button
-                type="submit"
-                className="px-4 h-10 rounded-xl text-xs font-medium bg-slate-900 dark:bg-white text-white dark:text-slate-900 hover:opacity-90 transition-opacity whitespace-nowrap"
-              >
-                应用链接
-              </button>
-            </div>
-          </form>
-          <div className="p-4 rounded-2xl border border-slate-200 dark:border-[var(--app-dark-border)] bg-slate-50/70 dark:bg-[var(--app-dark-surface-soft)] space-y-3">
-            <div className="space-y-1.5">
-              <label className="block text-xs font-medium" htmlFor="background-type">
-                背景类型
-              </label>
-              <select
-                id="background-type"
-                value={settings.backgroundType}
-                onChange={(e) =>
-                  onUpdateSettings({
-                    backgroundType: e.target.value as AppSettings['backgroundType'],
-                  })
-                }
-                className="w-full h-10 px-3 rounded-xl border border-slate-200 dark:border-[var(--app-dark-border)] bg-white dark:bg-[var(--app-dark-surface-strong)] text-xs outline-none focus:border-[var(--app-accent)]"
-              >
-                <option value="image">图片</option>
-                <option value="gradient">渐变</option>
-                <option value="video">视频</option>
-              </select>
-            </div>
-            {(
-              [
-                { id: 'video-cover-url', label: '视频封面', key: 'videoCoverUrl', value: settings.videoCoverUrl },
-                { id: 'video-url', label: '视频 URL', key: 'videoUrl', value: settings.videoUrl },
-                { id: 'font-url', label: '字体 URL', key: 'fontUrl', value: settings.fontUrl },
-              ] as const
-            ).map((field) => (
-              <div key={field.id} className="space-y-1.5">
-                <label className="block text-xs font-medium" htmlFor={field.id}>
-                  {field.label}
-                </label>
-                <input
-                  id={field.id}
-                  type="url"
-                  value={field.value}
-                  onChange={(e) => onUpdateSettings({ [field.key]: e.target.value.trim() })}
-                  placeholder="https://..."
-                  className="w-full h-10 px-3 rounded-xl border border-slate-200 dark:border-[var(--app-dark-border)] bg-white dark:bg-[var(--app-dark-surface-strong)] text-xs outline-none focus:border-[var(--app-accent)]"
-                />
-              </div>
-            ))}
-          </div>
-          {settings.wallpaperId === 'custom' && settings.customWallpaperUrl && (
-            <div className="p-4 rounded-2xl border border-slate-200 dark:border-[var(--app-dark-border)] bg-slate-50/70 dark:bg-[var(--app-dark-surface-soft)]">
-              <div className="text-xs font-medium mb-3">当前自定义壁纸</div>
-              <img
-                src={settings.customWallpaperUrl}
-                alt="当前自定义壁纸"
-                className="w-full aspect-video object-cover rounded-xl border border-slate-200/80 dark:border-[var(--app-dark-border)]"
-              />
-            </div>
-          )}
-        </div>
-      )}
-
       {activeTab === 'upload' && (
         <div className="space-y-5">
           <div>
@@ -509,6 +407,46 @@ export const WallpaperModal: React.FC<WallpaperModalProps> = ({
           {uploadStatus === 'success' && (
             <div className="text-xs text-emerald-600 dark:text-emerald-400">图片已上传并应用为壁纸</div>
           )}
+          <div className="space-y-4 pt-2 border-t border-slate-200/70 dark:border-[var(--app-dark-border)]">
+            <div className="space-y-2">
+              <div className="flex items-center justify-between text-xs">
+                <span className="font-medium">桌面亮度</span>
+                <span className="font-mono-tabular text-slate-500 dark:text-[var(--app-dark-muted)]">
+                  {settings.wallpaperBrightness}%
+                </span>
+              </div>
+              <input
+                type="range"
+                min={50}
+                max={150}
+                step={1}
+                value={settings.wallpaperBrightness}
+                onChange={(e) =>
+                  onUpdateSettings({ wallpaperBrightness: Number(e.target.value) })
+                }
+                className="w-full accent-blue-600 cursor-pointer"
+              />
+            </div>
+            <div className="space-y-2">
+              <div className="flex items-center justify-between text-xs">
+                <span className="font-medium">灰度</span>
+                <span className="font-mono-tabular text-slate-500 dark:text-[var(--app-dark-muted)]">
+                  {settings.wallpaperGrayscale}%
+                </span>
+              </div>
+              <input
+                type="range"
+                min={0}
+                max={100}
+                step={1}
+                value={settings.wallpaperGrayscale}
+                onChange={(e) =>
+                  onUpdateSettings({ wallpaperGrayscale: Number(e.target.value) })
+                }
+                className="w-full accent-blue-600 cursor-pointer"
+              />
+            </div>
+          </div>
         </div>
       )}
     </AppModal>

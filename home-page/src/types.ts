@@ -77,6 +77,8 @@ export interface AppSettings {
   customWallpaperUrl: string;
   wallpaperBlur: number;
   wallpaperDim: number;
+  wallpaperBrightness: number;
+  wallpaperGrayscale: number;
   showClock: boolean;
   showSearchBar: boolean;
   searchEngine: SearchEngineId;

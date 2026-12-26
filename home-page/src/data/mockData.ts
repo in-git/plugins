@@ -31,6 +31,8 @@ export const DEFAULT_SETTINGS: AppSettings = {
   customWallpaperUrl: '',
   wallpaperBlur: 0,
   wallpaperDim: 22,
+  wallpaperBrightness: 100,
+  wallpaperGrayscale: 0,
   showClock: true,
   showSearchBar: true,
   searchEngine: 'bing',

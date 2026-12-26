@@ -125,6 +125,10 @@ export const DesktopView: React.FC<DesktopViewProps> = ({ controller }) => {
   const { actions } = controller;
   const { settings, isLightSurface, activeBuiltInWallpaper, isCustomImage } = controller;
   const blur = settings.wallpaperBlur;
+  const backdropFilter =
+    settings.wallpaperBrightness !== 100 || settings.wallpaperGrayscale > 0
+      ? `brightness(${settings.wallpaperBrightness / 100}) grayscale(${settings.wallpaperGrayscale / 100})`
+      : undefined;
   const videoActive =
     settings.backgroundType === 'video' && (settings.videoUrl || settings.videoCoverUrl);
   const imageTarget: BackdropLayer = isCustomImage
@@ -140,35 +144,37 @@ export const DesktopView: React.FC<DesktopViewProps> = ({ controller }) => {
       className="relative w-screen h-screen overflow-hidden flex flex-col"
     >
       <div className="absolute inset-0 -z-20 overflow-hidden bg-slate-950">
-        {videoActive ? (
-          settings.videoUrl ? (
-            <video
-              className="w-full h-full object-cover"
-              src={settings.videoUrl}
-              poster={settings.videoCoverUrl || undefined}
-              autoPlay
-              muted
-              loop
-              playsInline
-              style={{
-                filter: blur > 0 ? `blur(${blur}px)` : undefined,
-              }}
-            />
+        <div className="absolute inset-0" style={{ filter: backdropFilter }}>
+          {videoActive ? (
+            settings.videoUrl ? (
+              <video
+                className="w-full h-full object-cover"
+                src={settings.videoUrl}
+                poster={settings.videoCoverUrl || undefined}
+                autoPlay
+                muted
+                loop
+                playsInline
+                style={{
+                  filter: blur > 0 ? `blur(${blur}px)` : undefined,
+                }}
+              />
+            ) : (
+              <img
+                className="w-full h-full object-cover"
+                src={settings.videoCoverUrl}
+                alt=""
+                referrerPolicy="no-referrer"
+              />
+            )
           ) : (
-            <img
-              className="w-full h-full object-cover"
-              src={settings.videoCoverUrl}
-              alt=""
-              referrerPolicy="no-referrer"
+            <WallpaperBackdrop
+              target={imageTarget}
+              alt={isCustomImage ? '桌面壁纸' : activeBuiltInWallpaper.name}
+              onError={isCustomImage ? () => controller.setCustomWallpaperBroken(true) : undefined}
             />
-          )
-        ) : (
-          <WallpaperBackdrop
-            target={imageTarget}
-            alt={isCustomImage ? '桌面壁纸' : activeBuiltInWallpaper.name}
-            onError={isCustomImage ? () => controller.setCustomWallpaperBroken(true) : undefined}
-          />
-        )}
+          )}
+        </div>
 
         <div
           className="absolute inset-0 pointer-events-none"
