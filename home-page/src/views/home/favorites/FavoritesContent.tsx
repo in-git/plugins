@@ -1,4 +1,5 @@
 import React from 'react';
+import { useDraggable, useDroppable } from '@dnd-kit/react';
 import {
   ArrowUpRight,
   Check,
@@ -13,14 +14,94 @@ import { SiteIcon } from '../../../components/SiteIcon';
 import { DesktopTile } from '../../../components/DesktopTile';
 import { extractDomain } from '../../../utils/url';
 import { BookmarkEntry } from '../../../types';
-import { ALL_KEY, TRASH_KEY, TREE_SEP } from './constants';
+import { ALL_KEY, TRASH_KEY } from './constants';
 import { FavoriteActionButton } from './FavoriteActionButton';
 import { BookmarkTreeNode } from './types';
 import { FavoritesController } from './useFavoritesController';
+import {
+  encodeFavoritesDragId,
+  FAVORITES_CONTENT_BOOKMARK_DRAG_PREFIX,
+  FAVORITES_CONTENT_FOLDER_DRAG_PREFIX,
+  FavoritesDropTarget,
+  getFavoritesDropIndicatorClass,
+} from './utils';
 
 interface FavoritesContentProps {
   controller: FavoritesController;
 }
+
+interface DraggableFolderItemProps {
+  nodeKey: string;
+  layout: 'list' | 'grid';
+  dropTarget: FavoritesDropTarget | null;
+  title?: string;
+  className: string;
+  onClick?: () => void;
+  children: React.ReactNode;
+}
+
+const DraggableFolderItem: React.FC<DraggableFolderItemProps> = ({
+  nodeKey,
+  layout,
+  dropTarget,
+  title,
+  className,
+  onClick,
+  children,
+}) => {
+  const id = encodeFavoritesDragId(FAVORITES_CONTENT_FOLDER_DRAG_PREFIX, nodeKey);
+  const { ref: draggableRef, isDragging } = useDraggable({ id });
+  const { ref: droppableRef } = useDroppable({ id });
+
+  return (
+    <div
+      ref={(node) => {
+        draggableRef(node);
+        droppableRef(node);
+      }}
+      data-favorites-drop-key={nodeKey}
+      data-favorites-drop-layout={layout}
+      title={title}
+      onClick={onClick}
+      className={`${className} ${getFavoritesDropIndicatorClass(dropTarget, nodeKey)} ${
+        isDragging ? 'opacity-60' : ''
+      }`}
+    >
+      {children}
+    </div>
+  );
+};
+
+interface DraggableBookmarkItemProps {
+  bookmarkId: string;
+  title?: string;
+  className: string;
+  onClick?: () => void;
+  children: React.ReactNode;
+}
+
+const DraggableBookmarkItem: React.FC<DraggableBookmarkItemProps> = ({
+  bookmarkId,
+  title,
+  className,
+  onClick,
+  children,
+}) => {
+  const { ref: draggableRef, isDragging } = useDraggable({
+    id: encodeFavoritesDragId(FAVORITES_CONTENT_BOOKMARK_DRAG_PREFIX, bookmarkId),
+  });
+
+  return (
+    <div
+      ref={draggableRef}
+      title={title}
+      onClick={onClick}
+      className={`${className} ${isDragging ? 'opacity-60' : ''}`}
+    >
+      {children}
+    </div>
+  );
+};
 
 export const FavoritesContent: React.FC<FavoritesContentProps> = ({ controller }) => {
   const {
@@ -38,8 +119,7 @@ export const FavoritesContent: React.FC<FavoritesContentProps> = ({ controller }
     loadMoreTotal,
     contentTotal,
     isBookmarkAdded,
-    folderIdByPathKey,
-    sidebarDropKey,
+    dropTarget,
     dragEndAtRef,
     listScrollRef,
     onReloadBookmarks,
@@ -50,12 +130,6 @@ export const FavoritesContent: React.FC<FavoritesContentProps> = ({ controller }
     handleBookmarkClick,
     addFolderToDesktop,
     openFolder,
-    handleDragEnded,
-    handleFolderDragStart,
-    handleBookmarkDragStart,
-    handleSidebarDragOver,
-    handleSidebarDragLeave,
-    handleSidebarDrop,
     setBookmarkToEdit,
     setBookmarkToDelete,
     setEntryToDelete,
@@ -113,19 +187,14 @@ export const FavoritesContent: React.FC<FavoritesContentProps> = ({ controller }
 
   const renderFolderList = () =>
     visibleFolders.map((node) => (
-      <div
+      <DraggableFolderItem
         key={`folder-${node.key}`}
-        draggable
+        nodeKey={node.key}
+        layout="list"
+        dropTarget={dropTarget}
         title="点击打开目录，拖拽到弹窗外即可添加到桌面"
         onClick={() => openFolder(node)}
-        onDragStart={(e) => handleFolderDragStart(e, node)}
-        onDragEnd={handleDragEnded}
-        onDragOver={(e) => handleSidebarDragOver(e, node.key)}
-        onDragLeave={(e) => handleSidebarDragLeave(e, node.key)}
-        onDrop={(e) => handleSidebarDrop(e, folderIdByPathKey.get(node.key), node.key)}
-        className={`group flex items-center justify-between gap-3 py-3.5 px-1 cursor-pointer active:cursor-grabbing rounded-xl ${
-          sidebarDropKey === node.key ? 'ring-2 ring-blue-500 bg-blue-500/10' : ''
-        }`}
+        className="group flex items-center justify-between gap-3 py-3.5 px-1 cursor-pointer active:cursor-grabbing rounded-xl"
       >
         <div className="flex items-center gap-3 min-w-0">
           <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-amber-500/12 text-amber-600 dark:text-amber-400">
@@ -139,7 +208,7 @@ export const FavoritesContent: React.FC<FavoritesContentProps> = ({ controller }
               </span>
             </div>
             <div className="mt-1 truncate text-xs text-slate-500 dark:text-[var(--app-dark-muted)]">
-              {node.key.split(TREE_SEP).join(' / ')}
+              {node.path.join(' / ')}
             </div>
           </div>
         </div>
@@ -158,22 +227,20 @@ export const FavoritesContent: React.FC<FavoritesContentProps> = ({ controller }
             onClick={() => addFolderToDesktop(node)}
           />
         </div>
-      </div>
+      </DraggableFolderItem>
     ));
 
   const renderBookmarkList = () =>
     visibleBookmarks.map((bm) => (
-      <div
+      <DraggableBookmarkItem
         key={bm.id}
-        draggable
+        bookmarkId={bm.id}
         title={
           isBookmarkAdded(bm)
             ? '已添加，点击打开链接'
             : '点击打开链接，拖拽到弹窗外即可添加到桌面'
         }
         onClick={() => handleBookmarkClick(bm.url)}
-        onDragStart={(e) => handleBookmarkDragStart(e, bm)}
-        onDragEnd={handleDragEnded}
         className="group flex items-center justify-between gap-3 py-3.5 px-1 cursor-pointer active:cursor-grabbing"
       >
         <div className="flex items-center gap-3 min-w-0">
@@ -207,28 +274,23 @@ export const FavoritesContent: React.FC<FavoritesContentProps> = ({ controller }
         >
           {renderBookmarkActions(bm)}
         </div>
-      </div>
+      </DraggableBookmarkItem>
     ));
 
   const renderFolderGrid = () =>
     visibleFolders.map((node: BookmarkTreeNode) => (
-      <div
+      <DraggableFolderItem
         key={`folder-${node.key}`}
-        draggable
-        onDragStart={(e) => handleFolderDragStart(e, node)}
-        onDragEnd={handleDragEnded}
-        onDragOver={(e) => handleSidebarDragOver(e, node.key)}
-        onDragLeave={(e) => handleSidebarDragLeave(e, node.key)}
-        onDrop={(e) => handleSidebarDrop(e, folderIdByPathKey.get(node.key), node.key)}
-        className={`cursor-pointer ${
-          sidebarDropKey === node.key ? 'rounded-xl ring-2 ring-blue-500 bg-blue-500/10' : ''
-        }`}
+        nodeKey={node.key}
+        layout="grid"
+        dropTarget={dropTarget}
+        className="cursor-pointer rounded-xl"
       >
         <DesktopTile
           title={node.name}
           count={node.count > 0 ? node.count : undefined}
           isLightSurface={isLightSurface}
-          tooltip={`${node.key.split(TREE_SEP).join(' / ')} — ${node.count === 0 ? '空目录' : `${node.count} 项`}`}
+          tooltip={`${node.path.join(' / ')} — ${node.count === 0 ? '空目录' : `${node.count} 项`}`}
           onOpen={() => openFolder(node)}
           icon={<Folder className="h-1/2 w-1/2 text-amber-500" />}
           actions={
@@ -250,7 +312,7 @@ export const FavoritesContent: React.FC<FavoritesContentProps> = ({ controller }
             </>
           }
         />
-      </div>
+      </DraggableFolderItem>
     ));
 
   const renderBookmarkGrid = () => (
@@ -259,13 +321,7 @@ export const FavoritesContent: React.FC<FavoritesContentProps> = ({ controller }
       {visibleBookmarks.map((bm) => {
         const added = isBookmarkAdded(bm);
         return (
-          <div
-            key={bm.id}
-            draggable
-            onDragStart={(e) => handleBookmarkDragStart(e, bm)}
-            onDragEnd={handleDragEnded}
-            className="cursor-pointer"
-          >
+          <DraggableBookmarkItem key={bm.id} bookmarkId={bm.id} className="cursor-pointer">
             <DesktopTile
               title={bm.title}
               isLightSurface={isLightSurface}
@@ -309,7 +365,7 @@ export const FavoritesContent: React.FC<FavoritesContentProps> = ({ controller }
                 </>
               }
             />
-          </div>
+          </DraggableBookmarkItem>
         );
       })}
     </div>

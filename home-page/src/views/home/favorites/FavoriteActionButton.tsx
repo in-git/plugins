@@ -23,6 +23,7 @@ export const FavoriteActionButton: React.FC<FavoriteActionButtonProps> = ({
   <HintTooltip label={label} side="top">
     <Button
       type="button"
+      data-no-drag
       size="icon-sm"
       variant="ghost"
       aria-label={label}

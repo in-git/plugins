@@ -8,9 +8,17 @@ const SEED_FLAG_KEY = 'wenlong_home_browser_bookmark_seed_v1';
 const TRASH_STORAGE_KEY = 'wenlong_home_bookmark_trash_v2';
 const TEST_FOLDER_NAME = '文龙主页测试收藏';
 
+export interface BrowserBookmarkTreeNode {
+  id: string;
+  name: string;
+  parentId?: string;
+  children: BrowserBookmarkTreeNode[];
+}
+
 export interface BrowserBookmarksData {
   bookmarks: BookmarkEntry[];
   folders: BookmarkFolderEntry[];
+  tree: BrowserBookmarkTreeNode[];
 }
 
 export interface TrashBookmarkEntry extends BookmarkEntry {
@@ -204,14 +212,25 @@ function setSeedFlag(): void {
   }
 }
 
+function toBrowserTree(nodes: BookmarkNode[], parentId?: string): BrowserBookmarkTreeNode[] {
+  return nodes
+    .filter((node) => !node.url)
+    .map((node) => ({
+      id: String(node.id),
+      name: node.title || '未命名文件夹',
+      parentId,
+      children: toBrowserTree(node.children || [], String(node.id)),
+    }));
+}
+
 export async function readBrowserBookmarks(): Promise<BrowserBookmarksData> {
   const api = getBookmarksApi();
-  if (!api) return { bookmarks: [], folders: [] };
+  if (!api) return { bookmarks: [], folders: [], tree: [] };
   const tree = await getTree(api);
   const userRoots = tree.flatMap((node) => node.children || []);
   const bookmarks = flattenBookmarks(userRoots, []);
   const folders = flattenBookmarkFolders(userRoots, []);
-  return { bookmarks, folders };
+  return { bookmarks, folders, tree: toBrowserTree(userRoots) };
 }
 
 async function seedTestBookmarksIfEmpty(api: BookmarksApi): Promise<void> {
@@ -246,13 +265,13 @@ async function seedTestBookmarksIfEmpty(api: BookmarksApi): Promise<void> {
 
 export async function ensureBrowserBookmarksReady(): Promise<BrowserBookmarksData> {
   const api = getBookmarksApi();
-  if (!api) return { bookmarks: [], folders: [] };
+  if (!api) return { bookmarks: [], folders: [], tree: [] };
 
   try {
     await seedTestBookmarksIfEmpty(api);
     return await readBrowserBookmarks();
   } catch {
-    return { bookmarks: [], folders: [] };
+    return { bookmarks: [], folders: [], tree: [] };
   }
 }
 
@@ -304,6 +323,41 @@ export async function moveBrowserBookmark(id: string, targetFolderId: string | n
   }
 
   await moveNode(api, id, { parentId });
+}
+
+export async function reorderBrowserBookmark(
+  id: string,
+  targetId: string,
+  position: 'before' | 'after'
+): Promise<void> {
+  const api = getBookmarksApi();
+  if (!api) throw new Error('当前环境不支持浏览器收藏夹 API');
+
+  const tree = await getTree(api);
+  const findParent = (nodes: BookmarkNode[], childId: string): BookmarkNode | null => {
+    for (const node of nodes) {
+      if (node.id === childId) return null;
+      if ((node.children || []).some((child) => child.id === childId)) return node;
+      const found = findParent(node.children || [], childId);
+      if (found) return found;
+    }
+    return null;
+  };
+
+  const parent = findParent(tree, id);
+  const targetParent = findParent(tree, targetId);
+  if (!parent || !targetParent || parent.id !== targetParent.id) return;
+
+  const siblings = parent.children || [];
+  const fromIndex = siblings.findIndex((node) => node.id === id);
+  const targetIndex = siblings.findIndex((node) => node.id === targetId);
+  if (fromIndex < 0 || targetIndex < 0 || fromIndex === targetIndex) return;
+
+  let index = position === 'before' ? targetIndex : targetIndex + 1;
+  if (fromIndex < index) index -= 1;
+  if (index === fromIndex) return;
+
+  await moveNode(api, id, { parentId: parent.id, index });
 }
 
 export async function clearTestBookmarks(): Promise<void> {
@@ -407,7 +461,11 @@ export async function restoreBookmarkFromTrash(id: string): Promise<boolean> {
 
   try {
     const tree = await getTree(api);
-    const parentId = await ensureFolderPath(api, tree, record.path || []);
+    const originalFolder = record.parentId ? findNodeById(tree, record.parentId) : null;
+    const parentId =
+      originalFolder && !originalFolder.url
+        ? originalFolder.id
+        : await ensureFolderPath(api, tree, record.path || []);
     await createNode(api, {
       parentId,
       title: record.title,
@@ -424,7 +482,13 @@ export function subscribeBrowserBookmarks(listener: () => void): () => void {
   const api = getBookmarksApi();
   if (!api) return () => undefined;
 
-  const events = [api.onCreated, api.onRemoved, api.onChanged, api.onMoved];
+  const events = [
+    api.onCreated,
+    api.onRemoved,
+    api.onChanged,
+    api.onMoved,
+    api.onChildrenReordered,
+  ];
   events.forEach((event) => event.addListener(listener));
   return () => {
     events.forEach((event) => event.removeListener(listener));

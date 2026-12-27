@@ -20,6 +20,7 @@ import {
 } from '../../../utils/desktopTree';
 import { createId, getDeterministicColor, normalizeUrl } from '../../../utils/url';
 import {
+  DEFAULT_SCREEN_ID,
   LEGACY_STORAGE_KEYS,
   STORAGE_KEYS,
   clearStored,
@@ -359,6 +360,22 @@ export function useHomeDesktop({ openFolderId, setOpenFolderId }: UseHomeDesktop
     [screens, persistScreens, setOpenFolderId]
   );
 
+  const reorderScreens = useCallback(
+    (draggedId: string, targetId: string, position: 'before' | 'after') => {
+      if (draggedId === targetId) return;
+      const from = screens.findIndex((screen) => screen.id === draggedId);
+      if (from === -1) return;
+      const next = [...screens];
+      const [dragged] = next.splice(from, 1);
+      const target = next.findIndex((screen) => screen.id === targetId);
+      if (target === -1) return;
+      next.splice(position === 'after' ? target + 1 : target, 0, dragged);
+      if (!persistScreens(next, activeScreenIdRef.current)) return;
+      setScreens(next);
+    },
+    [screens, persistScreens]
+  );
+
   const saveScreen = useCallback(
     ({
       screenId,
@@ -404,7 +421,7 @@ export function useHomeDesktop({ openFolderId, setOpenFolderId }: UseHomeDesktop
   const deleteScreen = useCallback(
     (id: string) => {
       const currentActiveScreenId = activeScreenIdRef.current;
-      if (screens.length <= 1 || id === screens[0]?.id) return;
+      if (screens.length <= 1 || id === DEFAULT_SCREEN_ID) return;
       const target = screens.find((screen) => screen.id === id);
       if (!target) return;
       const next = screens.filter((screen) => screen.id !== id);
@@ -449,6 +466,7 @@ export function useHomeDesktop({ openFolderId, setOpenFolderId }: UseHomeDesktop
       handleAddBookmarkToDesktop,
       handleAddBookmarkFolderToDesktop,
       selectScreen,
+      reorderScreens,
       saveScreen,
       deleteScreen,
     },

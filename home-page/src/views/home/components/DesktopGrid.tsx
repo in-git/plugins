@@ -8,6 +8,13 @@ import {
   Wrench,
 } from 'lucide-react';
 import {
+  DragDropProvider,
+  PointerSensor,
+  useDraggable,
+  useDroppable,
+} from '@dnd-kit/react';
+import { PointerActivationConstraints } from '@dnd-kit/dom';
+import {
   DesktopItem,
   GridDensity,
   SystemActionItem,
@@ -33,9 +40,7 @@ interface DesktopGridProps {
 type DropTarget = {
   id: string;
   mode: 'before' | 'after' | 'inside';
-} | null;
-
-const LONG_PRESS_MS = 450;
+};
 
 const DENSITY_GRID: Record<GridDensity, string> = {
   compact: 'grid-cols-6 xl:grid-cols-8 gap-x-4 gap-y-5',
@@ -69,6 +74,119 @@ const ACTION_VISUALS: Record<
   },
 };
 
+const DESKTOP_SENSORS = [
+  PointerSensor.configure({
+    activationConstraints: [
+      new PointerActivationConstraints.Delay({ value: 450, tolerance: 8 }),
+      new PointerActivationConstraints.Distance({ value: 8 }),
+    ],
+    preventActivation: (event) =>
+      Boolean((event.target as HTMLElement | null)?.closest('[data-no-drag]')),
+  }),
+];
+
+const resolveDropTarget = (
+  sourceId: string | null,
+  target: { id: string | number; element?: Element } | null | undefined,
+  clientX: number,
+  items: DesktopItem[],
+): DropTarget | null => {
+  if (!sourceId || !target || !target.element) return null;
+  const targetId = String(target.id);
+  if (sourceId === targetId) return null;
+
+  const sourceItem = items.find((it) => it.id === sourceId);
+  const targetItem = items.find((it) => it.id === targetId);
+  if (!sourceItem || !targetItem) return null;
+
+  const rect = target.element.getBoundingClientRect();
+  if (rect.width === 0) return null;
+  const relX = (clientX - rect.left) / rect.width;
+  const canDropIntoFolder =
+    (sourceItem.type === 'site' || sourceItem.type === 'folder') &&
+    targetItem.type === 'folder' &&
+    relX > 0.15 &&
+    relX < 0.85;
+
+  return canDropIntoFolder
+    ? { id: targetId, mode: 'inside' }
+    : { id: targetId, mode: relX < 0.5 ? 'before' : 'after' };
+};
+
+const renderActionIcon = (item: SystemActionItem) => {
+  const { Icon, bgClass } = ACTION_VISUALS[item.action];
+  return (
+    <div
+      className={`w-[90%] h-[90%] rounded-2xl flex items-center justify-center shadow-sm ${bgClass}`}
+    >
+      <Icon className="w-[42%] h-[42%] stroke-[1.9]" />
+    </div>
+  );
+};
+
+interface DraggableTileProps {
+  item: DesktopItem;
+  isLightSurface: boolean;
+  dropMode: DropTarget['mode'] | undefined;
+  onClick: () => void;
+  onContextMenu: (e: React.MouseEvent) => void;
+  onMoreClick: (e: React.MouseEvent<HTMLButtonElement>) => void;
+}
+
+const DraggableTile: React.FC<DraggableTileProps> = ({
+  item,
+  isLightSurface,
+  dropMode,
+  onClick,
+  onContextMenu,
+  onMoreClick,
+}) => {
+  const { ref: draggableRef, isDragging } = useDraggable({ id: item.id });
+  const { ref: droppableRef, isDropTarget } = useDroppable({ id: item.id });
+  const itemLabel = item.type === 'folder' ? item.name : item.title;
+  const hint = isDropTarget ? dropMode : undefined;
+
+  return (
+    <motion.div
+      layout={!isDragging}
+      transition={{ type: 'spring', stiffness: 460, damping: 34 }}
+      ref={(node) => {
+        draggableRef(node);
+        droppableRef(node);
+      }}
+      className="relative"
+    >
+      <DesktopTile
+        title={itemLabel}
+        count={item.type === 'folder' ? item.items.length : undefined}
+        isLightSurface={isLightSurface}
+        isInsideTarget={hint === 'inside'}
+        onOpen={onClick}
+        onContextMenu={onContextMenu}
+        tooltip={item.type === 'site' ? item.title : itemLabel}
+        onMore={item.type !== 'action' ? onMoreClick : undefined}
+        icon={
+          item.type === 'folder' ? (
+            <FolderTilePreview folder={item} isLightSurface={isLightSurface} />
+          ) : item.type === 'action' ? (
+            renderActionIcon(item)
+          ) : undefined
+        }
+        site={item.type === 'site' ? item : undefined}
+        indicators={
+          hint === 'before' || hint === 'after' ? (
+            <span
+              className={`absolute top-2 bottom-7 w-1 rounded-full bg-blue-500 shadow-[0_0_8px_rgba(59,130,246,0.75)] pointer-events-none z-20 ${
+                hint === 'before' ? '-left-2.5' : '-right-2.5'
+              }`}
+            />
+          ) : undefined
+        }
+      />
+    </motion.div>
+  );
+};
+
 export const DesktopGrid: React.FC<DesktopGridProps> = ({
   items,
   density,
@@ -81,130 +199,32 @@ export const DesktopGrid: React.FC<DesktopGridProps> = ({
   onContextMenuItem,
   onMoreClickItem,
 }) => {
-  const [draggedId, setDraggedId] = useState<string | null>(null);
-  const [dropTarget, setDropTarget] = useState<DropTarget>(null);
-  const draggedIdRef = useRef<string | null>(null);
+  const [dropTarget, setDropTarget] = useState<DropTarget | null>(null);
+  const dropTargetRef = useRef<DropTarget | null>(null);
   const suppressClickRef = useRef(false);
-
-  const pressTimerRef = useRef<number | null>(null);
   const suppressTimerRef = useRef<number | null>(null);
-  const dropTargetRef = useRef<DropTarget>(null);
-
-  const clearPressTimer = () => {
-    if (pressTimerRef.current !== null) {
-      window.clearTimeout(pressTimerRef.current);
-      pressTimerRef.current = null;
-    }
-  };
+  const itemsRef = useRef(items);
+  itemsRef.current = items;
 
   useEffect(
     () => () => {
-      if (pressTimerRef.current !== null) window.clearTimeout(pressTimerRef.current);
       if (suppressTimerRef.current !== null) window.clearTimeout(suppressTimerRef.current);
     },
     [],
   );
 
-  const finishPointerDrag = (commit: boolean) => {
-    const sourceId = draggedIdRef.current;
-    const target = dropTargetRef.current;
+  const updateDropTarget = (next: DropTarget | null) => {
+    dropTargetRef.current = next;
+    setDropTarget(next);
+  };
 
-    if (commit && sourceId && target?.id && sourceId !== target.id) {
-      const targetItem = items.find((it) => it.id === target.id) || null;
-      if (target.mode === 'inside' && targetItem?.type === 'folder') {
-        onMoveItemToFolder(sourceId, target.id);
-      } else {
-        onReorderItems(sourceId, target.id, target.mode === 'after' ? 'after' : 'before');
-      }
-    }
-
-    clearPressTimer();
-    draggedIdRef.current = null;
-    dropTargetRef.current = null;
-    setDraggedId(null);
-    setDropTarget(null);
-
+  const suppressNextClick = () => {
+    suppressClickRef.current = true;
     if (suppressTimerRef.current !== null) window.clearTimeout(suppressTimerRef.current);
     suppressTimerRef.current = window.setTimeout(() => {
       suppressClickRef.current = false;
       suppressTimerRef.current = null;
     }, 200);
-  };
-
-  const handlePointerDown = (e: React.PointerEvent, item: DesktopItem) => {
-    if (e.button !== 0) return;
-    if ((e.target as HTMLElement).closest('[data-no-drag]')) return;
-    clearPressTimer();
-    if (suppressTimerRef.current !== null) {
-      window.clearTimeout(suppressTimerRef.current);
-      suppressTimerRef.current = null;
-    }
-    suppressClickRef.current = false;
-    dropTargetRef.current = null;
-
-    const target = e.currentTarget as HTMLElement;
-    const pointerId = e.pointerId;
-    pressTimerRef.current = window.setTimeout(() => {
-      if (!target.isConnected) return;
-      suppressClickRef.current = true;
-      draggedIdRef.current = item.id;
-      dropTargetRef.current = null;
-      setDraggedId(item.id);
-      setDropTarget(null);
-      target.setPointerCapture?.(pointerId);
-      pressTimerRef.current = null;
-    }, LONG_PRESS_MS);
-  };
-
-  const handlePointerMove = (e: React.PointerEvent) => {
-    const sourceId = draggedIdRef.current;
-    if (!sourceId) return;
-    e.preventDefault();
-
-    const element = document.elementFromPoint(e.clientX, e.clientY);
-    const tile = element?.closest('[data-tile-id]') as HTMLElement | null;
-    const targetId = tile?.dataset.tileId;
-    if (!targetId || targetId === sourceId) {
-      dropTargetRef.current = null;
-      setDropTarget(null);
-      return;
-    }
-
-    const targetItem = items.find((it) => it.id === targetId) || null;
-    if (!targetItem) {
-      dropTargetRef.current = null;
-      setDropTarget(null);
-      return;
-    }
-
-    const rect = tile!.getBoundingClientRect();
-    const relX = (e.clientX - rect.left) / rect.width;
-    const sourceItem = items.find((it) => it.id === sourceId) || null;
-    const canDropIntoFolder =
-      (sourceItem?.type === 'site' || sourceItem?.type === 'folder') &&
-      targetItem.type === 'folder' &&
-      relX > 0.15 &&
-      relX < 0.85;
-    const next: DropTarget = canDropIntoFolder
-      ? { id: targetId, mode: 'inside' }
-      : { id: targetId, mode: relX < 0.5 ? 'before' : 'after' };
-
-    dropTargetRef.current = next;
-    setDropTarget(next);
-  };
-
-  const handlePointerUp = (e: React.PointerEvent) => {
-    if (e.currentTarget.hasPointerCapture?.(e.pointerId)) {
-      e.currentTarget.releasePointerCapture(e.pointerId);
-    }
-    finishPointerDrag(true);
-  };
-
-  const handlePointerCancel = (e: React.PointerEvent) => {
-    if (e.currentTarget.hasPointerCapture?.(e.pointerId)) {
-      e.currentTarget.releasePointerCapture(e.pointerId);
-    }
-    finishPointerDrag(false);
   };
 
   const handleOpenSite = (site: WebSiteItem) => {
@@ -230,78 +250,71 @@ export const DesktopGrid: React.FC<DesktopGridProps> = ({
     }
   };
 
-  const renderActionIcon = (item: SystemActionItem) => {
-    const { Icon, bgClass } = ACTION_VISUALS[item.action];
-    return (
-      <div
-        className={`w-[90%] h-[90%]  rounded-2xl flex items-center justify-center shadow-sm ${bgClass}`}
-      >
-        <Icon className="w-[42%] h-[42%] stroke-[1.9]" />
-      </div>
-    );
-  };
-
   return (
-    <div className="w-full max-w-5xl mx-auto px-6">
-      <div className={`grid ${DENSITY_GRID[density]} items-start justify-items-center`}>
-        {items.map((item, index) => {
-          const isDragging = draggedId === item.id;
-          const isTarget = dropTarget?.id === item.id;
-          const isInsideTarget = isTarget && dropTarget?.mode === 'inside';
-          const itemLabel = item.type === 'folder' ? item.name : item.title;
+    <DragDropProvider
+      sensors={DESKTOP_SENSORS}
+      onDragStart={() => {
+        suppressNextClick();
+      }}
+      onDragMove={(event) => {
+        const sourceId =
+          event.operation.source?.id != null ? String(event.operation.source.id) : null;
+        const native = event.nativeEvent as MouseEvent | null;
+        const clientX =
+          native && typeof native.clientX === 'number'
+            ? native.clientX
+            : event.operation.position.current.x;
+        updateDropTarget(
+          resolveDropTarget(sourceId, event.operation.target, clientX, itemsRef.current),
+        );
+      }}
+      onDragEnd={(event) => {
+        const sourceId =
+          event.operation.source?.id != null ? String(event.operation.source.id) : null;
+        const target = event.canceled
+          ? null
+          : event.nativeEvent instanceof PointerEvent
+            ? resolveDropTarget(
+                sourceId,
+                event.operation.target,
+                event.nativeEvent.clientX,
+                itemsRef.current,
+              )
+            : dropTargetRef.current;
 
-          return (
-            <motion.div
+        if (sourceId && target && sourceId !== target.id) {
+          if (target.mode === 'inside') {
+            onMoveItemToFolder(sourceId, target.id);
+          } else {
+            onReorderItems(sourceId, target.id, target.mode === 'after' ? 'after' : 'before');
+          }
+        }
+
+        suppressNextClick();
+        updateDropTarget(null);
+      }}
+    >
+      <div className="w-full max-w-5xl mx-auto px-6">
+        <div className={`grid ${DENSITY_GRID[density]} items-start justify-items-center`}>
+          {items.map((item, index) => (
+            <DraggableTile
               key={item.id || `desktop-item-${index}`}
-              layout
-              transition={{ type: 'spring', stiffness: 460, damping: 34 }}
-              data-tile-id={item.id}
-              onPointerDown={(e) => handlePointerDown(e, item)}
-              onPointerMove={handlePointerMove}
-              onPointerUp={handlePointerUp}
-              onPointerCancel={handlePointerCancel}
+              item={item}
+              isLightSurface={isLightSurface}
+              dropMode={dropTarget?.id === item.id ? dropTarget.mode : undefined}
+              onClick={() => handleItemClick(item)}
               onContextMenu={(e) => {
                 if (item.type === 'action') return;
                 e.preventDefault();
                 e.stopPropagation();
                 onContextMenuItem(e, item);
               }}
-              className={`relative transition-opacity duration-150 ${
-                isDragging ? 'cursor-grabbing opacity-35 scale-95' : 'cursor-pointer opacity-100'
-              }`}
-            >
-              <DesktopTile
-                title={itemLabel}
-                count={item.type === 'folder' ? item.items.length : undefined}
-                isLightSurface={isLightSurface}
-                isInsideTarget={isInsideTarget}
-                onOpen={() => handleItemClick(item)}
-                tooltip={item.type === 'site' ? item.title : itemLabel}
-                onMore={item.type !== 'action' ? (e) => onMoreClickItem(e, item) : undefined}
-                icon={
-                  item.type === 'folder'
-                    ? <FolderTilePreview folder={item} isLightSurface={isLightSurface} />
-                    : item.type === 'action'
-                      ? renderActionIcon(item)
-                      : undefined
-                }
-                site={item.type === 'site' ? item : undefined}
-                indicators={
-                  <>
-                    {isTarget && dropTarget?.mode === 'before' && (
-                      <div className="absolute -left-2.5 top-2 bottom-7 w-1 rounded-full bg-blue-500 shadow-[0_0_8px_rgba(59,130,246,0.75)] pointer-events-none z-20" />
-                    )}
-                    {isTarget && dropTarget?.mode === 'after' && (
-                      <div className="absolute -right-2.5 top-2 bottom-7 w-1 rounded-full bg-blue-500 shadow-[0_0_8px_rgba(59,130,246,0.75)] pointer-events-none z-20" />
-                    )}
-                  </>
-                }
-              />
-            </motion.div>
-          );
-        })}
+              onMoreClick={(e) => onMoreClickItem(e, item)}
+            />
+          ))}
+        </div>
       </div>
-
-    </div>
+    </DragDropProvider>
   );
 };
+

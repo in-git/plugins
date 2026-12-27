@@ -11,8 +11,10 @@ import {
   renameBrowserFolder,
   removeBookmarkFromTrash,
   removeBrowserBookmark,
+  reorderBrowserBookmark,
   restoreBookmarkFromTrash,
   subscribeBrowserBookmarks,
+  BrowserBookmarkTreeNode,
   TrashBookmarkEntry,
   updateBrowserBookmark,
 } from '../../../services/browserBookmarks';
@@ -21,6 +23,7 @@ import { BookmarkEntry, BookmarkFolderEntry } from '../../../types';
 export function useHomeBookmarks() {
   const [bookmarks, setBookmarks] = useState<BookmarkEntry[]>([]);
   const [bookmarkFolders, setBookmarkFolders] = useState<BookmarkFolderEntry[]>([]);
+  const [browserBookmarkTree, setBrowserBookmarkTree] = useState<BrowserBookmarkTreeNode[]>([]);
   const [bookmarksLoading, setBookmarksLoading] = useState(true);
   const [bookmarksError, setBookmarksError] = useState<string | null>(null);
   const [trashEntries, setTrashEntries] = useState<TrashBookmarkEntry[]>(() =>
@@ -39,6 +42,7 @@ export function useHomeBookmarks() {
       const data = await ensureBrowserBookmarksReady();
       setBookmarks(data.bookmarks);
       setBookmarkFolders(data.folders);
+      setBrowserBookmarkTree(data.tree);
       setTrashEntries(getBookmarkTrashEntries());
       setBookmarksError(null);
     } catch {
@@ -55,6 +59,7 @@ export function useHomeBookmarks() {
         .then((data) => {
           setBookmarks(data.bookmarks);
           setBookmarkFolders(data.folders);
+          setBrowserBookmarkTree(data.tree);
           setTrashEntries(getBookmarkTrashEntries());
         })
         .catch(() => setBookmarksError('同步浏览器收藏夹失败。'));
@@ -130,6 +135,18 @@ export function useHomeBookmarks() {
     [reloadBookmarks, showToast]
   );
 
+  const handleReorderBrowserFolder = useCallback(
+    async (id: string, targetId: string, position: 'before' | 'after') => {
+      try {
+        await reorderBrowserBookmark(id, targetId, position);
+        await reloadBookmarks();
+      } catch {
+        showToast('调整文件夹顺序失败，请检查浏览器收藏夹权限。');
+      }
+    },
+    [reloadBookmarks, showToast]
+  );
+
   const handleRestoreBookmark = useCallback(
     async (id: string) => {
       try {
@@ -155,6 +172,7 @@ export function useHomeBookmarks() {
   return {
     bookmarks,
     bookmarkFolders,
+    browserBookmarkTree,
     bookmarksLoading,
     bookmarksError,
     trashEntries,
@@ -164,6 +182,7 @@ export function useHomeBookmarks() {
       handleMoveBookmarkToFolder,
       handleCreateBrowserFolder,
       handleRenameBrowserFolder,
+      handleReorderBrowserFolder,
       handleRestoreBookmark,
       handleDeleteBookmarkPermanently,
       reloadBookmarks,

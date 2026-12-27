@@ -225,6 +225,7 @@ export const DesktopView: React.FC<DesktopViewProps> = ({ controller }) => {
             activeScreenId={controller.activeScreenId}
             isLightSurface={isLightSurface}
             onSelectScreen={actions.selectScreen}
+            onReorderScreens={actions.reorderScreens}
             onCreateScreen={() => actions.openScreenModal(null)}
             onEditScreen={actions.openScreenModal}
           />

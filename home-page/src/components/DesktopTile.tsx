@@ -15,6 +15,7 @@ export interface DesktopTileProps {
   isLightSurface: boolean;
   isInsideTarget?: boolean;
   onOpen: () => void;
+  onContextMenu?: (e: React.MouseEvent) => void;
   tooltip?: string;
   onMore?: (e: React.MouseEvent<HTMLButtonElement>) => void;
   moreLabel?: string;
@@ -35,6 +36,7 @@ export const DesktopTile: React.FC<DesktopTileProps> = ({
   isLightSurface,
   isInsideTarget = false,
   onOpen,
+  onContextMenu,
   tooltip,
   onMore,
   moreLabel = '更多操作',
@@ -70,6 +72,7 @@ export const DesktopTile: React.FC<DesktopTileProps> = ({
   return (
     <div
       onClick={onOpen}
+      onContextMenu={onContextMenu}
       className={cn(
         'group relative flex w-24 select-none flex-col items-center cursor-pointer',
         className
@@ -92,11 +95,6 @@ export const DesktopTile: React.FC<DesktopTileProps> = ({
               )}
             >
               {renderedIcon}
-              {isInsideTarget && (
-                <span className="absolute -bottom-2 rounded bg-blue-600 px-1.5 py-0.5 text-xs  whitespace-nowrap text-white shadow">
-                  移入文件夹
-                </span>
-              )}
             </button>
           );
           return tooltip ? (

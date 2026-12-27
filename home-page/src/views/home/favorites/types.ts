@@ -4,7 +4,7 @@ import {
   DesktopItem,
   FolderItem,
 } from '../../../types';
-import { TrashBookmarkEntry } from '../../../services/browserBookmarks';
+import { BrowserBookmarkTreeNode, TrashBookmarkEntry } from '../../../services/browserBookmarks';
 
 export type FavoritesViewMode = 'list' | 'grid';
 export type FavoritesModalSize = 'small' | 'medium' | 'large';
@@ -13,17 +13,16 @@ export type AddedFilter = 'all' | 'added' | 'not-added';
 export interface BookmarkTreeNode {
   key: string;
   name: string;
+  path: string[];
+  parentId?: string;
   count: number;
   children: BookmarkTreeNode[];
 }
 
-export type MutableTreeNode = BookmarkTreeNode & {
-  childMap: Map<string, MutableTreeNode>;
-};
-
 export interface FavoritesModalProps {
   bookmarks: BookmarkEntry[];
   bookmarkFolders: BookmarkFolderEntry[];
+  browserBookmarkTree: BrowserBookmarkTreeNode[];
   trashEntries: TrashBookmarkEntry[];
   desktopItems: DesktopItem[];
   isLightSurface: boolean;
@@ -39,6 +38,7 @@ export interface FavoritesModalProps {
   onMoveBookmark: (id: string, targetFolderId: string | null) => void | Promise<void>;
   onCreateFolder: (title: string, parentId: string | null) => void | Promise<void>;
   onRenameFolder: (id: string, title: string) => void | Promise<void>;
+  onReorderFolder: (id: string, targetId: string, position: 'before' | 'after') => void | Promise<void>;
   onRestoreTrashEntry: (id: string) => void | Promise<void>;
   onDeleteTrashEntryPermanently: (id: string) => void;
 }

@@ -1,14 +1,36 @@
 import React from 'react';
 import { motion } from 'motion/react';
+import { DragDropProvider, PointerSensor } from '@dnd-kit/react';
+import { PointerActivationConstraints } from '@dnd-kit/dom';
 import { Bookmark, Maximize2, Minimize2, Square, X } from 'lucide-react';
 import { Button, HintTooltip } from '../../../components/ui';
 import { FavoritesContent } from '../favorites/FavoritesContent';
 import { FavoritesDialogs } from '../favorites/FavoritesDialogs';
 import { FavoritesSidebar } from '../favorites/FavoritesSidebar';
 import { FavoritesToolbar } from '../favorites/FavoritesToolbar';
-import { BOOKMARK_DND_MIME, BOOKMARK_FOLDER_DND_MIME } from '../favorites/constants';
 import { FavoritesModalProps, FavoritesModalSize } from '../favorites/types';
 import { useFavoritesController } from '../favorites/useFavoritesController';
+
+const FAVORITES_SENSORS = [
+  PointerSensor.configure({
+    activationConstraints: [new PointerActivationConstraints.Distance({ value: 6 })],
+    preventActivation: (event) =>
+      Boolean((event.target as HTMLElement | null)?.closest('[data-no-drag]')),
+  }),
+];
+
+interface FavoritesDragEventLike {
+  nativeEvent?: Event;
+  operation: { position: { current: { x: number; y: number } } };
+}
+
+const getDragCoordinates = (event: FavoritesDragEventLike) => {
+  const native = event.nativeEvent as MouseEvent | undefined;
+  if (native && typeof native.clientX === 'number' && typeof native.clientY === 'number') {
+    return { x: native.clientX, y: native.clientY };
+  }
+  return { x: event.operation.position.current.x, y: event.operation.position.current.y };
+};
 
 export const MODAL_SIZE_CLASSES: Record<FavoritesModalSize, string> = {
   small: 'w-[min(68vw,860px)] h-[min(62vh,560px)]',
@@ -24,25 +46,41 @@ export const MODAL_SIZE_META: Record<FavoritesModalSize, { label: string; icon: 
 
 export const FavoritesModal: React.FC<FavoritesModalProps> = (props) => {
   const controller = useFavoritesController(props);
-  const { onClose, draggingBookmark, handleOverlayDrop, modalSize, cycleModalSize } = controller;
+  const {
+    onClose,
+    draggingBookmark,
+    modalRef,
+    dragEndAtRef,
+    handleFavoritesDragStart,
+    handleFavoritesDragMove,
+    handleFavoritesDragEnd,
+    modalSize,
+    cycleModalSize,
+  } = controller;
   const sizeMeta = MODAL_SIZE_META[modalSize];
 
   return (
-    <>
+    <DragDropProvider
+      sensors={FAVORITES_SENSORS}
+      onDragStart={handleFavoritesDragStart}
+      onDragMove={(event) => {
+        const { x, y } = getDragCoordinates(event);
+        handleFavoritesDragMove(x, y);
+      }}
+      onDragEnd={(event) => {
+        const sourceId = event.operation.source?.id != null ? String(event.operation.source.id) : null;
+        const { x, y } = getDragCoordinates(event);
+        handleFavoritesDragEnd(sourceId, x, y, event.canceled);
+      }}
+    >
       <motion.div
         initial={{ opacity: 0 }}
         animate={{ opacity: 1 }}
         exit={{ opacity: 0 }}
         transition={{ duration: 0.16 }}
-        onClick={onClose}
-        onDragOver={(e) => {
-          const types = Array.from(e.dataTransfer.types);
-          if (types.includes(BOOKMARK_DND_MIME) || types.includes(BOOKMARK_FOLDER_DND_MIME)) {
-            e.preventDefault();
-            e.dataTransfer.dropEffect = 'copy';
-          }
+        onClick={() => {
+          if (Date.now() - dragEndAtRef.current >= 250) onClose();
         }}
-        onDrop={handleOverlayDrop}
         className="fixed inset-0 z-50 flex items-center justify-center bg-black/10 dark:bg-black/50 backdrop-blur-xs p-6"
       >
         {draggingBookmark && (
@@ -51,13 +89,12 @@ export const FavoritesModal: React.FC<FavoritesModalProps> = (props) => {
           </div>
         )}
         <motion.div
+          ref={modalRef}
           initial={{ opacity: 0, scale: 0.96, y: 10 }}
           animate={{ opacity: 1, scale: 1, y: 0 }}
           exit={{ opacity: 0, scale: 0.96, y: 6 }}
           transition={{ duration: 0.18, ease: [0.16, 1, 0.3, 1] }}
           onClick={(e) => e.stopPropagation()}
-          onDragOver={(e) => e.stopPropagation()}
-          onDrop={(e) => e.stopPropagation()}
           className={`${MODAL_SIZE_CLASSES[modalSize]} transition-[width,height] duration-200 ease-out flex flex-col rounded-3xl border border-[var(--app-modal-border)] bg-[var(--app-modal-surface)] backdrop-blur-2xl shadow-[0_24px_80px_rgba(0,0,0,0.18)] dark:shadow-[0_24px_80px_rgba(0,0,0,0.55)] overflow-hidden text-[var(--app-modal-text)]`}
         >
           <div className="flex items-center justify-between px-6 py-2 border-b border-[var(--app-modal-border)] shrink-0 bg-[var(--app-modal-bar)]">
@@ -70,7 +107,7 @@ export const FavoritesModal: React.FC<FavoritesModalProps> = (props) => {
               </div>
             </div>
             <div className="flex items-center gap-1">
-              <HintTooltip label={`${sizeMeta.label} · 点击切换`} side="bottom">
+              <HintTooltip label={`${sizeMeta.label} `} side="bottom">
                 <Button
                   size="icon-sm"
                   variant="ghost"
@@ -104,6 +141,6 @@ export const FavoritesModal: React.FC<FavoritesModalProps> = (props) => {
       </motion.div>
 
       <FavoritesDialogs controller={controller} />
-    </>
+    </DragDropProvider>
   );
 };

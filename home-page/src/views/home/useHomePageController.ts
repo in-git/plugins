@@ -115,6 +115,7 @@ export function useHomePageController() {
     themePresets,
     bookmarks: bookmarks.bookmarks,
     bookmarkFolders: bookmarks.bookmarkFolders,
+    browserBookmarkTree: bookmarks.browserBookmarkTree,
     bookmarksLoading: bookmarks.bookmarksLoading,
     bookmarksError: bookmarks.bookmarksError,
     contextMenu: modals.contextMenu,

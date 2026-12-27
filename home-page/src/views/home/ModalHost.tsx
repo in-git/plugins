@@ -9,6 +9,7 @@ import { SettingsModal } from './components/SettingsModal';
 import { SiteEditModal } from './components/SiteEditModal';
 import { ToolboxModal } from './components/ToolboxModal';
 import { WallpaperModal } from './components/WallpaperModal';
+import { DEFAULT_SCREEN_ID } from './controller/homeControllerShared';
 import { HomePageController } from './useHomePageController';
 
 interface ModalHostProps {
@@ -21,6 +22,7 @@ export const ModalHost: React.FC<ModalHostProps> = ({ controller }) => {
     settings,
     bookmarks,
     bookmarkFolders,
+    browserBookmarkTree,
     bookmarksLoading,
     bookmarksError,
     desktopItems,
@@ -72,6 +74,7 @@ export const ModalHost: React.FC<ModalHostProps> = ({ controller }) => {
           key="favorites-modal"
           bookmarks={bookmarks}
           bookmarkFolders={bookmarkFolders}
+          browserBookmarkTree={browserBookmarkTree}
           trashEntries={trashEntries}
           desktopItems={desktopItems}
           isLightSurface={isLightSurface}
@@ -87,6 +90,7 @@ export const ModalHost: React.FC<ModalHostProps> = ({ controller }) => {
           onMoveBookmark={actions.handleMoveBookmarkToFolder}
           onCreateFolder={actions.handleCreateBrowserFolder}
           onRenameFolder={actions.handleRenameBrowserFolder}
+          onReorderFolder={actions.handleReorderBrowserFolder}
           onRestoreTrashEntry={actions.handleRestoreBookmark}
           onDeleteTrashEntryPermanently={actions.handleDeleteBookmarkPermanently}
         />
@@ -154,7 +158,7 @@ export const ModalHost: React.FC<ModalHostProps> = ({ controller }) => {
         isOpen={screenModalState.open}
         defaultTitle={defaultScreenTitle}
         canDelete={
-          screens.length > 1 && screens.findIndex((s) => s.id === screenModalState.screenId) > 0
+          screens.length > 1 && screenModalState.screenId !== DEFAULT_SCREEN_ID
         }
         screen={
           screenModalState.screenId
