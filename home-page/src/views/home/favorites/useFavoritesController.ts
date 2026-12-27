@@ -13,7 +13,6 @@ import {
 import {
   buildBookmarkTree,
   buildDesktopFolder,
-  collectEmptyFolderNodes,
   collectFolderNodes,
   countTreeNodes,
   indexBookmarkTree,
@@ -109,7 +108,21 @@ export function useFavoritesController({
     collectUrls(desktopItems);
     return urls;
   }, [desktopItems]);
+  const addedFolderIds = useMemo(() => {
+    const ids = new Set<string>();
+    const collectIds = (items: DesktopItem[]) => {
+      for (const item of items) {
+        if (item.type === 'folder') {
+          if (item.sourceFolderId) ids.add(item.sourceFolderId);
+          collectIds(item.items);
+        }
+      }
+    };
+    collectIds(desktopItems);
+    return ids;
+  }, [desktopItems]);
   const isBookmarkAdded = (bm: BookmarkEntry) => addedBookmarkUrls.has(normalizeUrl(bm.url));
+  const isFolderAdded = (key: string) => addedFolderIds.has(key);
 
   useEffect(() => {
     setExpandedKeys((prev) =>
@@ -184,7 +197,7 @@ export function useFavoritesController({
     if (selectedKey === TRASH_KEY) return [];
     const q = searchQuery.trim().toLowerCase();
     const candidates = isAllView
-      ? collectEmptyFolderNodes(bookmarkTree)
+      ? collectFolderNodes(bookmarkTree)
       : currentFolder
         ? isSearching
           ? collectFolderNodes(currentFolder.children)
@@ -272,9 +285,8 @@ export function useFavoritesController({
     }
   };
 
-  const addFolderToDesktop = (node: BookmarkTreeNode) => {
+  const addFolderToDesktop = (node: BookmarkTreeNode) =>
     onAddFolderToDesktop(buildDesktopFolder(bookmarks, node));
-  };
 
   const openFolder = (node: BookmarkTreeNode) => {
     if (Date.now() - dragEndAtRef.current < 250) return;
@@ -313,7 +325,7 @@ export function useFavoritesController({
     ) {
       if (source.type === 'folder') {
         const node = folderById.get(source.key);
-        if (node) addFolderToDesktop(node);
+        if (node && !isFolderAdded(source.key)) addFolderToDesktop(node);
       } else {
         const bm = bookmarks.find((item) => item.id === source.key);
         if (bm && !isBookmarkAdded(bm)) onAddToDesktop(bm, null);
@@ -330,7 +342,15 @@ export function useFavoritesController({
 
     const sourceParent = getParentKey(source.key);
     const targetParent = getParentKey(target.key);
+    const sourceIsFolder = folderById.has(source.key);
     const targetIsFolder = folderById.has(target.key);
+
+    if (sourceIsFolder !== targetIsFolder) {
+      if (!sourceIsFolder && sourceParent !== target.key) {
+        void onMoveBookmark(source.key, target.key);
+      }
+      return;
+    }
 
     if (sourceParent === targetParent) {
       const orderedKeys = [
@@ -353,11 +373,9 @@ export function useFavoritesController({
         if (cursor === source.key) return;
         cursor = folderById.get(cursor)?.parentId;
       }
-      void onMoveBookmark(source.key, target.key);
-      return;
     }
 
-    void onMoveBookmark(source.key, targetParent ?? null);
+    void onMoveBookmark(source.key, targetIsFolder ? target.key : targetParent ?? null);
   };
 
   const lockBookmarks = () => setBookmarksLocked(true);
@@ -453,6 +471,7 @@ export function useFavoritesController({
     folderById,
     folderCount,
     isBookmarkAdded,
+    isFolderAdded,
     visibleFolders,
     visibleBookmarks,
     visibleTrash,

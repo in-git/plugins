@@ -158,13 +158,18 @@ export const DesktopView: React.FC<DesktopViewProps> = ({ controller }) => {
   const registerDragHandoff = useCallback((fn: DesktopDragHandoff | null) => {
     desktopDragHandoffRef.current = fn;
   }, []);
-  const handoffBookmarkToDesktop = useCallback(
-    (bm: import('../../types').BookmarkEntry, clientX: number, clientY: number, pointerId: number) => {
-      const itemId = actions.handleAddBookmarkToDesktop(bm, null);
-      actions.closeFavorites();
+  const handoffDesktopItem = useCallback(
+    (
+      itemId: string,
+      clientX: number,
+      clientY: number,
+      pointerId: number,
+      closeModal: () => void,
+    ) => {
+      closeModal();
       desktopDragHandoffRef.current?.(itemId, clientX, clientY, pointerId);
     },
-    [actions],
+    [],
   );
 
   return (
@@ -277,7 +282,7 @@ export const DesktopView: React.FC<DesktopViewProps> = ({ controller }) => {
         />
       )}
 
-      <ModalHost controller={controller} onHandoffBookmarkToDesktop={handoffBookmarkToDesktop} />
+      <ModalHost controller={controller} onHandoffDesktopItem={handoffDesktopItem} />
     </div>
   );
 };

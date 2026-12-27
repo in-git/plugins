@@ -603,6 +603,11 @@ export async function moveBrowserBookmark(id: string, targetFolderId: string | n
         bm.id === id ? { ...bm, parentId: targetFolderId ?? undefined } : bm
       );
     }
+    for (const [parentKey, list] of Object.entries(store.order || {})) {
+      const remaining = list.filter((itemId) => itemId !== id);
+      if (remaining.length > 0) store.order[parentKey] = remaining;
+      else delete store.order[parentKey];
+    }
     syncWebFavoritesBookmarkPaths(store);
     syncWebFavoritesOrder(store);
     writeWebFavoritesStore(store);

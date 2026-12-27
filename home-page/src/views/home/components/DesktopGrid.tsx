@@ -9,6 +9,7 @@ import {
 } from 'lucide-react';
 import {
   DragDropProvider,
+  DragOverlay,
   PointerSensor,
   useDragDropManager,
   useDraggable,
@@ -23,6 +24,7 @@ import {
   WebSiteItem,
 } from '../../../types';
 import { DesktopTile, FolderTilePreview } from '../../../components/DesktopTile';
+import { SiteIcon } from '../../../components/SiteIcon';
 import { normalizeUrl } from '../../../utils/url';
 
 export type DesktopDragHandoff = (
@@ -133,6 +135,27 @@ const renderActionIcon = (item: SystemActionItem) => {
   );
 };
 
+const DragMirror: React.FC<{ item: DesktopItem; isLightSurface: boolean }> = ({
+  item,
+  isLightSurface,
+}) => {
+  const label = item.type === 'folder' ? item.name : item.title;
+  const icon =
+    item.type === 'site' ? (
+      <SiteIcon title={item.title} url={item.url} size="lg" />
+    ) : item.type === 'folder' ? (
+      <FolderTilePreview folder={item} isLightSurface={isLightSurface} />
+    ) : (
+      renderActionIcon(item)
+    );
+  return (
+    <div className="w-full h-full flex flex-col items-center justify-center gap-1 rounded-xl border border-blue-500/30 bg-transparent shadow-xl px-1 pointer-events-none">
+      <div className="w-14 h-14 flex items-center justify-center">{icon}</div>
+      <span className="w-full text-center text-[11px] truncate">{label}</span>
+    </div>
+  );
+};
+
 interface DraggableTileProps {
   item: DesktopItem;
   isLightSurface: boolean;
@@ -163,7 +186,7 @@ const DraggableTile: React.FC<DraggableTileProps> = ({
         draggableRef(node);
         droppableRef(node);
       }}
-      className="relative"
+      className={`relative ${isDragging ? 'opacity-40' : ''}`}
     >
       <DesktopTile
         title={itemLabel}
@@ -226,7 +249,8 @@ const DragHandoffBridge: React.FC<{
               clientY: y,
             }),
           );
-        fire('pointerdown', clientX - 10, clientY);
+        const rect = element.getBoundingClientRect();
+        fire('pointerdown', rect.left + rect.width / 2, rect.top + rect.height / 2);
         fire('pointermove', clientX, clientY);
       };
       requestAnimationFrame(attempt);
@@ -367,6 +391,12 @@ export const DesktopGrid: React.FC<DesktopGridProps> = ({
           ))}
         </div>
       </div>
+      <DragOverlay>
+        {(source) => {
+          const item = itemsRef.current.find((it) => it.id === String(source.id));
+          return item ? <DragMirror item={item} isLightSurface={isLightSurface} /> : null;
+        }}
+      </DragOverlay>
     </DragDropProvider>
   );
 };

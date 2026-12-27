@@ -17,6 +17,7 @@ export interface FolderItem {
   name: string;
   items: Array<WebSiteItem | FolderItem>;
   createdAt: number;
+  sourceFolderId?: string;
 }
 
 export interface SystemActionItem {

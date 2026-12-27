@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useCallback } from 'react';
 import { AnimatePresence } from 'motion/react';
 import { FavoritesModal } from './components/FavoritesModal';
 import { FolderCreateModal } from './components/FolderCreateModal';
@@ -9,23 +9,23 @@ import { SettingsModal } from './components/SettingsModal';
 import { SiteEditModal } from './components/SiteEditModal';
 import { ToolboxModal } from './components/ToolboxModal';
 import { WallpaperModal } from './components/WallpaperModal';
-import { BookmarkEntry } from '../../types';
 import { DEFAULT_SCREEN_ID } from './controller/homeControllerShared';
 import { HomePageController } from './useHomePageController';
 
 interface ModalHostProps {
   controller: HomePageController;
-  onHandoffBookmarkToDesktop?: (
-    bookmark: BookmarkEntry,
+  onHandoffDesktopItem?: (
+    itemId: string,
     clientX: number,
     clientY: number,
     pointerId: number,
+    closeModal: () => void,
   ) => void;
 }
 
 export const ModalHost: React.FC<ModalHostProps> = ({
   controller,
-  onHandoffBookmarkToDesktop,
+  onHandoffDesktopItem,
 }) => {
   const { actions } = controller;
   const {
@@ -55,6 +55,17 @@ export const ModalHost: React.FC<ModalHostProps> = ({
     isLightSurface,
   } = controller;
 
+  const handoffFavoritesItem = useCallback(
+    (itemId: string, clientX: number, clientY: number, pointerId: number) =>
+      onHandoffDesktopItem?.(itemId, clientX, clientY, pointerId, actions.closeFavorites),
+    [onHandoffDesktopItem, actions.closeFavorites]
+  );
+  const handoffFolderItem = useCallback(
+    (itemId: string, clientX: number, clientY: number, pointerId: number) =>
+      onHandoffDesktopItem?.(itemId, clientX, clientY, pointerId, actions.closeFolder),
+    [onHandoffDesktopItem, actions.closeFolder]
+  );
+
   const usedScreenTitles = new Set(screens.map((screen) => screen.title));
   let nextScreenIndex = 1;
   while (usedScreenTitles.has(`桌面${nextScreenIndex}`)) nextScreenIndex += 1;
@@ -75,6 +86,7 @@ export const ModalHost: React.FC<ModalHostProps> = ({
           onReorderInFolder={actions.handleReorderInFolder}
           onMoveItemIntoFolder={actions.handleMoveItemToFolder}
           onMoveItemOutToDesktop={actions.handleMoveItemOutToDesktop}
+          onHandoffDesktopItem={handoffFolderItem}
           onDeleteItemInFolder={actions.handleDeleteItemInFolder}
         />
       )}
@@ -94,7 +106,7 @@ export const ModalHost: React.FC<ModalHostProps> = ({
           onClose={actions.closeFavorites}
           onReloadBookmarks={actions.reloadBookmarks}
           onAddToDesktop={actions.handleAddBookmarkToDesktop}
-          onHandoffBookmarkToDesktop={onHandoffBookmarkToDesktop}
+          onHandoffDesktopItem={handoffFavoritesItem}
           onAddFolderToDesktop={actions.handleAddBookmarkFolderToDesktop}
           onDeleteBookmark={actions.handleDeleteBookmark}
           onEditBookmark={actions.handleUpdateBookmark}

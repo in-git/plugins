@@ -63,8 +63,11 @@ export const FavoritesModal: React.FC<FavoritesModalProps> = (props) => {
     folderById,
     bookmarks,
     isBookmarkAdded,
+    isFolderAdded,
+    onAddToDesktop,
+    addFolderToDesktop,
   } = controller;
-  const { onHandoffBookmarkToDesktop } = props;
+  const { onHandoffDesktopItem } = props;
   const managerRef = useRef<FavoritesManager>(null);
   const handedOffRef = useRef(false);
   const setManager = useCallback((manager: FavoritesManager) => {
@@ -82,7 +85,7 @@ export const FavoritesModal: React.FC<FavoritesModalProps> = (props) => {
     const label = folder?.name ?? bookmark?.title;
     if (!label) return null;
     return (
-      <div className="flex items-center gap-2.5 max-w-[280px] px-3 py-2 rounded-xl border border-blue-500/30 bg-[var(--app-modal-surface)] shadow-xl text-sm">
+      <div className="flex items-center gap-2.5 max-w-[280px] px-3 py-2 rounded-xl border border-blue-500/30 bg-transparent shadow-xl text-sm">
         {bookmark ? (
           <SiteIcon title={bookmark.title} url={bookmark.url} size="sm" />
         ) : (
@@ -100,20 +103,28 @@ export const FavoritesModal: React.FC<FavoritesModalProps> = (props) => {
         handedOffRef.current = false;
       }}
       onDragMove={(event) => {
-        if (handedOffRef.current || !onHandoffBookmarkToDesktop) return;
+        if (handedOffRef.current || !onHandoffDesktopItem) return;
         const sourceId = event.operation.source?.id != null ? String(event.operation.source.id) : null;
         const parsed = sourceId ? parseFavoritesDragId(sourceId) : null;
-        if (parsed?.type !== 'bookmark') return;
+        if (parsed?.type !== 'bookmark' && parsed?.type !== 'folder') return;
         const native = event.nativeEvent as PointerEvent | undefined;
         const x = native?.clientX ?? event.operation.position.current.x;
         const y = native?.clientY ?? event.operation.position.current.y;
         const rect = modalRef.current?.getBoundingClientRect();
         if (!rect || x >= rect.left && x <= rect.right && y >= rect.top && y <= rect.bottom) return;
-        const bm = bookmarks.find((item) => item.id === parsed.key);
-        if (!bm || isBookmarkAdded(bm)) return;
+        let itemId: string | null = null;
+        if (parsed.type === 'bookmark') {
+          const bm = bookmarks.find((item) => item.id === parsed.key);
+          if (!bm || isBookmarkAdded(bm)) return;
+          itemId = onAddToDesktop(bm, null);
+        } else {
+          const node = folderById.get(parsed.key);
+          if (!node || isFolderAdded(parsed.key)) return;
+          itemId = addFolderToDesktop(node);
+        }
         handedOffRef.current = true;
         managerRef.current?.actions.stop({ canceled: true });
-        onHandoffBookmarkToDesktop(bm, x, y, native?.pointerId ?? 1);
+        onHandoffDesktopItem(itemId, x, y, native?.pointerId ?? 1);
       }}
       onDragEnd={(event) => {
         if (handedOffRef.current) {

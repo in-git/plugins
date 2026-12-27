@@ -31,14 +31,14 @@ export interface FavoritesModalProps {
   bookmarksError: string | null;
   onClose: () => void;
   onReloadBookmarks: () => void;
-  onAddToDesktop: (bookmark: BookmarkEntry, targetFolderId: string | null) => void;
-  onHandoffBookmarkToDesktop?: (
-    bookmark: BookmarkEntry,
+  onAddToDesktop: (bookmark: BookmarkEntry, targetFolderId: string | null) => string;
+  onHandoffDesktopItem?: (
+    itemId: string,
     clientX: number,
     clientY: number,
     pointerId: number,
   ) => void;
-  onAddFolderToDesktop: (folder: FolderItem) => void;
+  onAddFolderToDesktop: (folder: FolderItem) => string;
   onDeleteBookmark: (id: string) => void | Promise<void>;
   onEditBookmark: (id: string, title: string, url: string) => void | Promise<void>;
   onMoveBookmark: (id: string, targetFolderId: string | null) => void | Promise<void>;

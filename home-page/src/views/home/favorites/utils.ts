@@ -16,6 +16,14 @@ const MODAL_SIZE_ORDER: FavoritesModalSize[] = ['small', 'medium', 'large'];
 export const FAVORITES_SIDEBAR_DRAG_PREFIX = 'favorites-sidebar:';
 export const FAVORITES_CONTENT_FOLDER_DRAG_PREFIX = 'favorites-content-folder:';
 export const FAVORITES_CONTENT_BOOKMARK_DRAG_PREFIX = 'favorites-content-bookmark:';
+export const FAVORITES_FOLDER_DROP_PREFIX = 'favorites-content-folder-drop:';
+
+export const FAVORITES_DRAG_TYPE_FOLDER = 'favorites-folder';
+export const FAVORITES_DRAG_TYPE_BOOKMARK = 'favorites-bookmark';
+
+export function getFavoritesSortGroup(parentKey: string, kind: 'folder' | 'bookmark'): string {
+  return `${parentKey || 'favorites-root'}:${kind}`;
+}
 
 export type FavoritesDragSource =
   | { type: 'folder'; key: string }
@@ -35,6 +43,9 @@ export function parseFavoritesDragId(id: string | number): FavoritesDragSource |
   }
   if (raw.startsWith(FAVORITES_CONTENT_BOOKMARK_DRAG_PREFIX)) {
     return { type: 'bookmark', key: raw.slice(FAVORITES_CONTENT_BOOKMARK_DRAG_PREFIX.length) };
+  }
+  if (raw.startsWith(FAVORITES_FOLDER_DROP_PREFIX)) {
+    return { type: 'folder', key: raw.slice(FAVORITES_FOLDER_DROP_PREFIX.length) };
   }
   return null;
 }
@@ -139,13 +150,6 @@ export function countTreeNodes(nodes: BookmarkTreeNode[]): number {
   return nodes.reduce((total, node) => total + 1 + countTreeNodes(node.children), 0);
 }
 
-export function collectEmptyFolderNodes(nodes: BookmarkTreeNode[]): BookmarkTreeNode[] {
-  return nodes.flatMap((node) => [
-    ...(node.count === 0 ? [node] : []),
-    ...collectEmptyFolderNodes(node.children),
-  ]);
-}
-
 export function collectFolderNodes(nodes: BookmarkTreeNode[]): BookmarkTreeNode[] {
   return nodes.flatMap((node) => [node, ...collectFolderNodes(node.children)]);
 }
@@ -167,6 +171,7 @@ export function buildDesktopFolder(
     type: 'folder',
     name: folderNode.name,
     createdAt: Date.now(),
+    sourceFolderId: folderNode.key,
     items: [
       ...folderNode.children.map(build),
       ...(bookmarksByParent.get(folderNode.key) || []).map((bm): WebSiteItem => ({

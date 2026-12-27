@@ -347,6 +347,7 @@ export function useHomeDesktop({ openFolderId, setOpenFolderId }: UseHomeDesktop
     (folder: FolderItem) => {
       setDesktopItems((prev) => [...prev, folder]);
       showToast('添加成功');
+      return folder.id;
     },
     [setDesktopItems, showToast]
   );

@@ -2,6 +2,7 @@ import React from 'react';
 import { useDraggable, useDroppable } from '@dnd-kit/react';
 import {
   Bookmark,
+  Check,
   ChevronDown,
   ChevronRight,
   Folder,
@@ -15,6 +16,7 @@ import { BookmarkTreeNode } from './types';
 import { FavoritesController } from './useFavoritesController';
 import {
   encodeFavoritesDragId,
+  FAVORITES_DRAG_TYPE_FOLDER,
   FAVORITES_SIDEBAR_DRAG_PREFIX,
 } from './utils';
 
@@ -40,7 +42,10 @@ const DraggableTreeRow: React.FC<DraggableTreeRowProps> = ({
   children,
 }) => {
   const id = encodeFavoritesDragId(FAVORITES_SIDEBAR_DRAG_PREFIX, nodeKey);
-  const { ref: draggableRef, isDragging } = useDraggable({ id });
+  const { ref: draggableRef, isDragging } = useDraggable({
+    id,
+    type: FAVORITES_DRAG_TYPE_FOLDER,
+  });
   const { ref: droppableRef, isDropTarget } = useDroppable({ id, disabled: droppableDisabled });
 
   return (
@@ -104,6 +109,7 @@ export const FavoritesSidebar: React.FC<FavoritesSidebarProps> = ({ controller }
     handleResizeMove,
     handleResizeEnd,
     addFolderToDesktop,
+    isFolderAdded,
   } = controller;
 
   const renderTreeNodes = (nodes: BookmarkTreeNode[], depth: number): React.ReactNode =>
@@ -111,6 +117,7 @@ export const FavoritesSidebar: React.FC<FavoritesSidebarProps> = ({ controller }
       const expanded = expandedKeys.has(node.key);
       const hasChildren = node.children.length > 0;
       const active = selectedKey === node.key;
+      const added = isFolderAdded(node.key);
 
       return (
         <div key={node.key}>
@@ -166,22 +173,25 @@ export const FavoritesSidebar: React.FC<FavoritesSidebarProps> = ({ controller }
                 <Pencil className="w-3.5 h-3.5" />
               </button>
             </HintTooltip>
-            <HintTooltip label="添加到桌面" side="top">
+            <HintTooltip label={added ? '已添加' : '添加到桌面'} side="top">
               <button
                 type="button"
                 data-no-drag
-                aria-label="添加到桌面"
+                aria-label={added ? '已添加' : '添加到桌面'}
+                disabled={added}
                 onClick={(e) => {
                   e.stopPropagation();
                   addFolderToDesktop(node);
                 }}
                 className={`mr-1.5 p-1 rounded-md opacity-0 transition-all group-hover:opacity-100 focus-visible:opacity-100 ${
-                  active
-                    ? 'text-white/90 hover:bg-white/15'
-                    : 'text-slate-400 hover:bg-slate-200 dark:hover:bg-[var(--app-dark-surface-soft)] hover:text-blue-600 dark:hover:text-blue-400'
+                  added
+                    ? 'cursor-not-allowed text-green-600 dark:text-green-400'
+                    : active
+                      ? 'text-white/90 hover:bg-white/15'
+                      : 'text-slate-400 hover:bg-slate-200 dark:hover:bg-[var(--app-dark-surface-soft)] hover:text-blue-600 dark:hover:text-blue-400'
                 }`}
               >
-                <Plus className="w-3.5 h-3.5" />
+                {added ? <Check className="w-3.5 h-3.5" /> : <Plus className="w-3.5 h-3.5" />}
               </button>
             </HintTooltip>
           </DraggableTreeRow>

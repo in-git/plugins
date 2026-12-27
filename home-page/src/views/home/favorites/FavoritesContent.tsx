@@ -1,4 +1,5 @@
 import React, { useMemo } from 'react';
+import { useDroppable } from '@dnd-kit/react';
 import { useSortable } from '@dnd-kit/react/sortable';
 import {
   ArrowUpRight,
@@ -22,6 +23,10 @@ import {
   encodeFavoritesDragId,
   FAVORITES_CONTENT_BOOKMARK_DRAG_PREFIX,
   FAVORITES_CONTENT_FOLDER_DRAG_PREFIX,
+  FAVORITES_DRAG_TYPE_BOOKMARK,
+  FAVORITES_DRAG_TYPE_FOLDER,
+  FAVORITES_FOLDER_DROP_PREFIX,
+  getFavoritesSortGroup,
 } from './utils';
 
 interface FavoritesContentProps {
@@ -53,20 +58,36 @@ const DraggableFolderItem: React.FC<DraggableFolderItemProps> = ({
   children,
 }) => {
   const id = encodeFavoritesDragId(FAVORITES_CONTENT_FOLDER_DRAG_PREFIX, nodeKey);
-  const { ref, isDragging, isDropTarget } = useSortable({
+  const dropId = encodeFavoritesDragId(FAVORITES_FOLDER_DROP_PREFIX, nodeKey);
+  const {
+    ref: sortableRef,
+    isDragging,
+    isDropTarget: isSortTarget,
+  } = useSortable({
     id,
     index,
-    group,
+    group: getFavoritesSortGroup(group, 'folder'),
+    type: FAVORITES_DRAG_TYPE_FOLDER,
+    accept: FAVORITES_DRAG_TYPE_FOLDER,
     disabled: { droppable: droppableDisabled },
   });
+  const { ref: containerRef, isDropTarget: isContainerTarget } = useDroppable({
+    id: dropId,
+    accept: FAVORITES_DRAG_TYPE_BOOKMARK,
+    disabled: droppableDisabled,
+  });
+  const highlighted = !droppableDisabled && (isSortTarget || isContainerTarget);
 
   return (
     <div
-      ref={ref}
+      ref={(node) => {
+        sortableRef(node);
+        containerRef(node);
+      }}
       title={title}
       onClick={onClick}
       className={`${className} transition-colors ${isDragging ? 'opacity-50' : ''} ${
-        isDropTarget && !droppableDisabled ? 'bg-blue-500/10' : ''
+        highlighted ? 'bg-blue-500/10' : ''
       }`}
     >
       {children}
@@ -92,7 +113,9 @@ const DraggableBookmarkItem: React.FC<DraggableBookmarkItemProps> = ({
   const { ref, isDragging, isDropTarget } = useSortable({
     id,
     index,
-    group,
+    group: getFavoritesSortGroup(group, 'bookmark'),
+    type: FAVORITES_DRAG_TYPE_BOOKMARK,
+    accept: FAVORITES_DRAG_TYPE_BOOKMARK,
     disabled: { droppable: droppableDisabled },
   });
 
@@ -128,6 +151,7 @@ export const FavoritesContent: React.FC<FavoritesContentProps> = ({ controller }
     loadMoreTotal,
     contentTotal,
     isBookmarkAdded,
+    isFolderAdded,
     dragEndAtRef,
     listScrollRef,
     onReloadBookmarks,
@@ -207,57 +231,61 @@ export const FavoritesContent: React.FC<FavoritesContentProps> = ({ controller }
   };
 
   const renderFolderList = () =>
-    visibleFolders.map((node, index) => (
-      <DraggableFolderItem
-        key={`folder-${node.key}`}
-        nodeKey={node.key}
-        index={index}
-        group={getSortGroup(node.key)}
-        droppableDisabled={bookmarksLocked}
-        title="点击打开目录，拖拽到弹窗外即可添加到桌面"
-        onClick={() => openFolder(node)}
-        className="group relative flex items-center justify-between gap-3 py-3.5 px-1 cursor-grab active:cursor-grabbing rounded-xl"
-      >
-        <div className="flex items-center gap-3 min-w-0">
-          <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-amber-500/12 text-amber-600 dark:text-amber-400">
-            <Folder className="h-4 w-4" />
-          </div>
-          <div className="min-w-0">
-            <div className="flex items-center gap-2">
-              <span className="truncate text-sm ">{node.name}</span>
-              <span className="shrink-0 rounded-md bg-slate-100 px-1.5 py-0.5 text-xs text-slate-500 dark:bg-white/10 dark:text-[var(--app-dark-muted)]">
-                {node.count === 0 ? '空目录' : `${node.count} 项`}
-              </span>
+    visibleFolders.map((node, index) => {
+      const added = isFolderAdded(node.key);
+      return (
+        <DraggableFolderItem
+          key={`folder-${node.key}`}
+          nodeKey={node.key}
+          index={index}
+          group={getSortGroup(node.key)}
+          droppableDisabled={bookmarksLocked}
+          title="点击打开目录，拖拽到弹窗外即可添加到桌面"
+          onClick={() => openFolder(node)}
+          className="group relative flex items-center justify-between gap-3 py-3.5 px-1 cursor-grab active:cursor-grabbing rounded-xl"
+        >
+          <div className="flex items-center gap-3 min-w-0">
+            <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-amber-500/12 text-amber-600 dark:text-amber-400">
+              <Folder className="h-4 w-4" />
             </div>
-            <div className="mt-1 truncate text-xs text-slate-500 dark:text-[var(--app-dark-muted)]">
-              {node.path.join(' / ')}
+            <div className="min-w-0">
+              <div className="flex items-center gap-2">
+                <span className="truncate text-sm ">{node.name}</span>
+                <span className="shrink-0 rounded-md bg-slate-100 px-1.5 py-0.5 text-xs text-slate-500 dark:bg-white/10 dark:text-[var(--app-dark-muted)]">
+                  {node.count === 0 ? '空目录' : `${node.count} 项`}
+                </span>
+              </div>
+              <div className="mt-1 truncate text-xs text-slate-500 dark:text-[var(--app-dark-muted)]">
+                {node.path.join(' / ')}
+              </div>
             </div>
           </div>
-        </div>
-        <div onClick={(e) => e.stopPropagation()}>
-          <FavoriteActionButton
-            label={bookmarksLocked ? '请先解锁' : '重命名文件夹'}
-            icon={<Pencil className="w-3.5 h-3.5" />}
-            disabled={bookmarksLocked}
-            onClick={() => setFolderToRename(node)}
-          />
-          <FavoriteActionButton
-            label="添加到桌面"
-            aria-label={`将目录 ${node.name} 添加到桌面`}
-            icon={<Plus className="h-3.5 w-3.5" />}
-            tone="primary"
-            onClick={() => addFolderToDesktop(node)}
-          />
-        </div>
-      </DraggableFolderItem>
-    ));
+          <div onClick={(e) => e.stopPropagation()}>
+            <FavoriteActionButton
+              label={bookmarksLocked ? '请先解锁' : '重命名文件夹'}
+              icon={<Pencil className="w-3.5 h-3.5" />}
+              disabled={bookmarksLocked}
+              onClick={() => setFolderToRename(node)}
+            />
+            <FavoriteActionButton
+              label={added ? '已添加' : '添加到桌面'}
+              aria-label={added ? `目录 ${node.name} 已添加` : `将目录 ${node.name} 添加到桌面`}
+              icon={added ? <Check className="h-3.5 w-3.5" /> : <Plus className="h-3.5 w-3.5" />}
+              tone={added ? 'success' : 'primary'}
+              disabled={added}
+              onClick={() => addFolderToDesktop(node)}
+            />
+          </div>
+        </DraggableFolderItem>
+      );
+    });
 
   const renderBookmarkList = () =>
     visibleBookmarks.map((bm, index) => (
       <DraggableBookmarkItem
         key={bm.id}
         bookmarkId={bm.id}
-        index={visibleFolders.length + index}
+        index={index}
         group={getSortGroup(bm.id)}
         droppableDisabled={bookmarksLocked}
         title={
@@ -303,43 +331,56 @@ export const FavoritesContent: React.FC<FavoritesContentProps> = ({ controller }
     ));
 
   const renderFolderGrid = () =>
-    visibleFolders.map((node: BookmarkTreeNode, index) => (
-      <DraggableFolderItem
-        key={`folder-${node.key}`}
-        nodeKey={node.key}
-        index={index}
-        group={getSortGroup(node.key)}
-        droppableDisabled={bookmarksLocked}
-        className="relative cursor-grab active:cursor-grabbing rounded-xl"
-      >
-        <DesktopTile
-          title={node.name}
-          count={node.count > 0 ? node.count : undefined}
-          isLightSurface={isLightSurface}
-          tooltip={`${node.path.join(' / ')} — ${node.count === 0 ? '空目录' : `${node.count} 项`}`}
-          onOpen={() => openFolder(node)}
-          icon={<Folder className="h-1/2 w-1/2 text-amber-500" />}
-          actions={
-            <>
-              <FavoriteActionButton
-                className="h-6 w-6 rounded-lg"
-                label={bookmarksLocked ? '请先解锁' : '重命名文件夹'}
-                icon={<Pencil className="h-3.5 w-3.5" />}
-                disabled={bookmarksLocked}
-                onClick={() => setFolderToRename(node)}
-              />
-              <FavoriteActionButton
-                className="h-6 w-6 rounded-lg"
-                label="添加到桌面"
-                icon={<Plus className="h-3.5 w-3.5" />}
-                tone="primary"
-                onClick={() => addFolderToDesktop(node)}
-              />
-            </>
-          }
-        />
-      </DraggableFolderItem>
-    ));
+    visibleFolders.map((node: BookmarkTreeNode, index) => {
+      const added = isFolderAdded(node.key);
+      return (
+        <DraggableFolderItem
+          key={`folder-${node.key}`}
+          nodeKey={node.key}
+          index={index}
+          group={getSortGroup(node.key)}
+          droppableDisabled={bookmarksLocked}
+          className="relative cursor-grab active:cursor-grabbing rounded-xl"
+        >
+          <DesktopTile
+            title={node.name}
+            count={node.count > 0 ? node.count : undefined}
+            isLightSurface={isLightSurface}
+            tooltip={`${node.path.join(' / ')} — ${node.count === 0 ? '空目录' : `${node.count} 项`}`}
+            onOpen={() => openFolder(node)}
+            icon={<Folder className="h-1/2 w-1/2 text-amber-500" />}
+            indicators={
+              added ? (
+                <HintTooltip label="已添加">
+                  <span className="absolute -right-1 -top-1 z-10 flex h-5 w-5 items-center justify-center rounded-full bg-green-500 text-white shadow-sm">
+                    <Check className="h-3 w-3" strokeWidth={3} />
+                  </span>
+                </HintTooltip>
+              ) : undefined
+            }
+            actions={
+              <>
+                <FavoriteActionButton
+                  className="h-6 w-6 rounded-lg"
+                  label={bookmarksLocked ? '请先解锁' : '重命名文件夹'}
+                  icon={<Pencil className="h-3.5 w-3.5" />}
+                  disabled={bookmarksLocked}
+                  onClick={() => setFolderToRename(node)}
+                />
+                <FavoriteActionButton
+                  className="h-6 w-6 rounded-lg"
+                  label={added ? '已添加' : '添加到桌面'}
+                  icon={added ? <Check className="h-3.5 w-3.5" /> : <Plus className="h-3.5 w-3.5" />}
+                  tone={added ? 'success' : 'primary'}
+                  disabled={added}
+                  onClick={() => addFolderToDesktop(node)}
+                />
+              </>
+            }
+          />
+        </DraggableFolderItem>
+      );
+    });
 
   const renderBookmarkGrid = () => (
     <div className="grid grid-cols-[repeat(auto-fill,minmax(96px,1fr))] gap-x-8 gap-y-10 justify-items-center py-4">
@@ -350,7 +391,7 @@ export const FavoritesContent: React.FC<FavoritesContentProps> = ({ controller }
           <DraggableBookmarkItem
             key={bm.id}
             bookmarkId={bm.id}
-            index={visibleFolders.length + index}
+            index={index}
             group={getSortGroup(bm.id)}
             droppableDisabled={bookmarksLocked}
             className="relative cursor-grab active:cursor-grabbing"

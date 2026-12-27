@@ -1,4 +1,4 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { motion } from 'motion/react';
 import {
   Check,
@@ -10,7 +10,9 @@ import {
 } from 'lucide-react';
 import {
   DragDropProvider,
+  DragOverlay,
   PointerSensor,
+  useDragDropManager,
   useDraggable,
   useDroppable,
 } from '@dnd-kit/react';
@@ -19,6 +21,7 @@ import { FolderItem, WebSiteItem } from '../../../types';
 import { normalizeUrl } from '../../../utils/url';
 import { ItemTileActionButton } from '../../../components/ItemTileCard';
 import { DesktopTile, FolderTilePreview } from '../../../components/DesktopTile';
+import { SiteIcon } from '../../../components/SiteIcon';
 import { Button, HintTooltip } from '../../../components/ui';
 import { FavoritesModalSize } from '../favorites/types';
 import { loadModalSize, nextModalSize, saveModalSize } from '../favorites/utils';
@@ -61,6 +64,38 @@ const resolveDropTarget = (
   return { id: targetId, mode: relX < 0.5 ? 'before' : 'after' };
 };
 
+type FolderDragManager = ReturnType<typeof useDragDropManager>;
+
+const DragManagerBridge: React.FC<{ onManager: (manager: FolderDragManager) => void }> = ({
+  onManager,
+}) => {
+  const manager = useDragDropManager();
+  useEffect(() => {
+    onManager(manager);
+    return () => onManager(null);
+  }, [manager, onManager]);
+  return null;
+};
+
+const DragMirror: React.FC<{ entry: FolderEntry; isLightSurface: boolean }> = ({
+  entry,
+  isLightSurface,
+}) => {
+  const label = entry.type === 'folder' ? entry.name : entry.title;
+  return (
+    <div className="w-full h-full flex flex-col items-center justify-center gap-1 rounded-xl border border-blue-500/30 bg-transparent shadow-xl px-1 pointer-events-none">
+      <div className="w-14 h-14 flex items-center justify-center">
+        {entry.type === 'site' ? (
+          <SiteIcon title={entry.title} url={entry.url} size="lg" />
+        ) : (
+          <FolderTilePreview folder={entry} isLightSurface={isLightSurface} />
+        )}
+      </div>
+      <span className="w-full text-center text-[11px] truncate">{label}</span>
+    </div>
+  );
+};
+
 const hitTestFolderItem = (clientX: number, clientY: number) => {
   const node = document
     .elementFromPoint(clientX, clientY)
@@ -84,6 +119,12 @@ interface FolderModalProps {
   ) => void;
   onMoveItemIntoFolder: (itemId: string, targetFolderId: string) => void;
   onMoveItemOutToDesktop: (itemId: string) => void;
+  onHandoffDesktopItem?: (
+    itemId: string,
+    clientX: number,
+    clientY: number,
+    pointerId: number,
+  ) => void;
   onDeleteItemInFolder: (folderId: string, itemId: string) => void;
 }
 
@@ -102,7 +143,7 @@ const DraggableFolderItem: React.FC<DraggableFolderItemProps> = ({
   onMoveOut,
   onDelete,
 }) => {
-  const { ref: draggableRef } = useDraggable({ id: entry.id });
+  const { ref: draggableRef, isDragging } = useDraggable({ id: entry.id });
   const { ref: droppableRef } = useDroppable({ id: entry.id });
 
   return (
@@ -112,7 +153,7 @@ const DraggableFolderItem: React.FC<DraggableFolderItemProps> = ({
         droppableRef(node);
       }}
       data-folder-item-id={entry.id}
-      className="group relative"
+      className={`group relative ${isDragging ? 'opacity-40' : ''}`}
     >
       <DesktopTile
         title={entry.type === 'folder' ? entry.name : entry.title}
@@ -162,6 +203,7 @@ export const FolderModal: React.FC<FolderModalProps> = ({
   onReorderInFolder,
   onMoveItemIntoFolder,
   onMoveItemOutToDesktop,
+  onHandoffDesktopItem,
   onDeleteItemInFolder,
 }) => {
   const [modalSize, setModalSize] = useState<FavoritesModalSize>(loadModalSize);
@@ -173,6 +215,11 @@ export const FolderModal: React.FC<FolderModalProps> = ({
   const modalRef = useRef<HTMLDivElement>(null);
   const folderRef = useRef(folder);
   folderRef.current = folder;
+  const managerRef = useRef<FolderDragManager>(null);
+  const handedOffRef = useRef(false);
+  const setManager = useCallback((manager: FolderDragManager) => {
+    managerRef.current = manager;
+  }, []);
 
   const suppressNextClick = () => {
     suppressClickRef.current = true;
@@ -249,15 +296,20 @@ export const FolderModal: React.FC<FolderModalProps> = ({
     }
   };
 
-  const isOutsideModal = (clientX: number, clientY: number) => {
+  const isInsideModal = (clientX: number, clientY: number) => {
     const rect = modalRef.current?.getBoundingClientRect();
-    return (
-      !rect ||
-      clientX < rect.left ||
-      clientX > rect.right ||
-      clientY < rect.top ||
-      clientY > rect.bottom
+    return Boolean(
+      rect &&
+        clientX >= rect.left &&
+        clientX <= rect.right &&
+        clientY >= rect.top &&
+        clientY <= rect.bottom
     );
+  };
+
+  const renderDragOverlay = (source: { id: string | number }) => {
+    const entry = folderRef.current.items.find((it) => it.id === String(source.id));
+    return entry ? <DragMirror entry={entry} isLightSurface={isLightSurface} /> : null;
   };
 
   const sizeMeta = MODAL_SIZE_META[modalSize];
@@ -266,9 +318,28 @@ export const FolderModal: React.FC<FolderModalProps> = ({
     <DragDropProvider
       sensors={FOLDER_SENSORS}
       onDragStart={() => {
+        handedOffRef.current = false;
         suppressNextClick();
       }}
+      onDragMove={(event) => {
+        if (handedOffRef.current || !onHandoffDesktopItem) return;
+        const sourceId =
+          event.operation.source?.id != null ? String(event.operation.source.id) : null;
+        if (!sourceId) return;
+        const native = event.nativeEvent as PointerEvent | undefined;
+        const x = native?.clientX ?? event.operation.position.current.x;
+        const y = native?.clientY ?? event.operation.position.current.y;
+        if (isInsideModal(x, y)) return;
+        handedOffRef.current = true;
+        managerRef.current?.actions.stop({ canceled: true });
+        onMoveItemOutToDesktop(sourceId);
+        onHandoffDesktopItem(sourceId, x, y, native?.pointerId ?? 1);
+      }}
       onDragEnd={(event) => {
+        if (handedOffRef.current) {
+          handedOffRef.current = false;
+          return;
+        }
         const sourceId =
           event.operation.source?.id != null ? String(event.operation.source.id) : null;
         const native = event.nativeEvent as MouseEvent | null;
@@ -282,7 +353,7 @@ export const FolderModal: React.FC<FolderModalProps> = ({
           : event.operation.position.current.y;
 
         if (!event.canceled && sourceId) {
-          if (hasCoordinates && isOutsideModal(native.clientX, native.clientY)) {
+          if (hasCoordinates && !isInsideModal(native.clientX, native.clientY)) {
             onMoveItemOutToDesktop(sourceId);
           } else {
             const target = resolveDropTarget(
@@ -309,6 +380,7 @@ export const FolderModal: React.FC<FolderModalProps> = ({
         suppressNextClick();
       }}
     >
+      <DragManagerBridge onManager={setManager} />
       <motion.div
         initial={{ opacity: 0 }}
         animate={{ opacity: 1 }}
@@ -327,31 +399,6 @@ export const FolderModal: React.FC<FolderModalProps> = ({
           className={`${MODAL_SIZE_CLASSES[modalSize]} transition-[width,height] duration-200 ease-out rounded-3xl border border-[var(--app-modal-border)] bg-[var(--app-modal-surface)] backdrop-blur-2xl shadow-[0_24px_80px_rgba(0,0,0,0.18)] dark:shadow-[0_24px_80px_rgba(0,0,0,0.55)] overflow-hidden text-[var(--app-modal-text)] flex flex-col`}
         >
           <div className="px-6 py-4 border-b border-[var(--app-modal-border)] shrink-0 bg-[var(--app-modal-bar)]">
-            {breadcrumbs.length > 1 && (
-              <div className="flex items-center gap-1 text-xs text-slate-500 dark:text-[var(--app-dark-muted)] mb-3 overflow-x-auto">
-                {breadcrumbs.map((crumb, idx) => {
-                  const isLast = idx === breadcrumbs.length - 1;
-                  return (
-                    <React.Fragment key={crumb.id}>
-                      {idx > 0 && <ChevronRight className="w-3.5 h-3.5 opacity-60 shrink-0" />}
-                      <button
-                        type="button"
-                        disabled={isLast}
-                        onClick={() => onSelectFolder(crumb.id)}
-                        className={`truncate max-w-[160px] ${
-                          isLast
-                            ? '  text-slate-800 dark:text-[var(--app-dark-text)] cursor-default'
-                            : 'hover:text-blue-600 transition-colors'
-                        }`}
-                      >
-                        {crumb.name}
-                      </button>
-                    </React.Fragment>
-                  );
-                })}
-              </div>
-            )}
-
             <div className="flex items-center justify-between">
               <div className="flex items-center gap-3 min-w-0">
                 {editingName ? (
@@ -394,7 +441,7 @@ export const FolderModal: React.FC<FolderModalProps> = ({
                   </HintTooltip>
                 )}
                 <span className="text-xs text-slate-500 dark:text-[var(--app-dark-muted)] tabular-nums shrink-0">
-                  · {folder.items.length} 项
+                  {folder.items.length} 项
                 </span>
               </div>
 
@@ -423,6 +470,33 @@ export const FolderModal: React.FC<FolderModalProps> = ({
             </div>
           </div>
 
+          {breadcrumbs.length > 1 && (
+            <div className="px-6 py-2 border-b border-[var(--app-modal-border)] shrink-0 bg-[var(--app-modal-bar)]">
+              <div className="flex items-center gap-1 text-xs text-slate-500 dark:text-[var(--app-dark-muted)] overflow-x-auto">
+                {breadcrumbs.map((crumb, idx) => {
+                  const isLast = idx === breadcrumbs.length - 1;
+                  return (
+                    <React.Fragment key={crumb.id}>
+                      {idx > 0 && <ChevronRight className="w-3.5 h-3.5 opacity-60 shrink-0" />}
+                      <button
+                        type="button"
+                        disabled={isLast}
+                        onClick={() => onSelectFolder(crumb.id)}
+                        className={`truncate max-w-[160px] ${
+                          isLast
+                            ? '  text-slate-800 dark:text-[var(--app-dark-text)] cursor-default'
+                            : 'hover:text-blue-600 transition-colors'
+                        }`}
+                      >
+                        {crumb.name}
+                      </button>
+                    </React.Fragment>
+                  );
+                })}
+              </div>
+            </div>
+          )}
+
           <div className="flex-1 min-h-0 overflow-y-auto desk-scroll p-6">
             {folder.items.length === 0 ? (
               <div className="py-20 text-center">
@@ -447,6 +521,7 @@ export const FolderModal: React.FC<FolderModalProps> = ({
           </div>
         </motion.div>
       </motion.div>
+      <DragOverlay>{(source) => renderDragOverlay(source)}</DragOverlay>
     </DragDropProvider>
   );
 };
