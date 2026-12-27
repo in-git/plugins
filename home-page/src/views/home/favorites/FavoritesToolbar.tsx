@@ -12,7 +12,6 @@ import {
   X,
 } from 'lucide-react';
 import { Button, HintTooltip } from '../../../components/ui';
-import { ALL_KEY, CLOUD_KEY } from './constants';
 import { AddedFilter } from './types';
 import { FavoritesController } from './useFavoritesController';
 
@@ -23,6 +22,7 @@ interface FavoritesToolbarProps {
 export const FavoritesToolbar: React.FC<FavoritesToolbarProps> = ({ controller }) => {
   const {
     mode,
+    rootKey,
     addedFilter,
     setAddedFilter,
     searchQuery,
@@ -94,8 +94,6 @@ export const FavoritesToolbar: React.FC<FavoritesToolbarProps> = ({ controller }
             </HintTooltip>
           )}
         </div>
-        {mode === 'local' && (
-          <>
         <HintTooltip
           label={viewMode === 'grid' ? '切换列表' : '切换网格'}
           side="bottom"
@@ -114,6 +112,8 @@ export const FavoritesToolbar: React.FC<FavoritesToolbarProps> = ({ controller }
             )}
           </Button>
         </HintTooltip>
+        {mode === 'local' && (
+          <>
         <HintTooltip label="刷新" side="bottom">
           <Button
             size="icon-sm"
@@ -169,10 +169,10 @@ export const FavoritesToolbar: React.FC<FavoritesToolbarProps> = ({ controller }
           </HintTooltip>
           <button
             type="button"
-            onClick={() => setSelectedKey(ALL_KEY)}
+            onClick={() => setSelectedKey(rootKey)}
             className="shrink-0 rounded-md px-1.5 py-1 text-slate-500 transition-colors hover:bg-slate-200/70 dark:text-[var(--app-dark-muted)] dark:hover:bg-white/10"
           >
-            全部收藏
+            {mode === 'cloud' ? '云端收藏夹' : '全部收藏'}
           </button>
           {breadcrumbs.map((crumb, index) => {
             const last = index === breadcrumbs.length - 1;
@@ -194,19 +194,20 @@ export const FavoritesToolbar: React.FC<FavoritesToolbarProps> = ({ controller }
               </React.Fragment>
             );
           })}
-          <HintTooltip label={bookmarksLocked ? '请先解锁' : '新建文件夹'} side="bottom">
-            <Button
-              size="sm"
-              variant="ghost"
-              aria-label="新建浏览器文件夹"
-              disabled={bookmarksLocked || selectedKey === CLOUD_KEY}
-              onClick={() => setNewBrowserFolderOpen(true)}
-              className="ml-auto shrink-0 gap-1 text-slate-500 dark:text-[var(--app-dark-muted)]"
-            >
-              <FolderPlus className="w-3.5 h-3.5" />
-              
-            </Button>
-          </HintTooltip>
+          {mode === 'local' && (
+            <HintTooltip label={bookmarksLocked ? '请先解锁' : '新建文件夹'} side="bottom">
+              <Button
+                size="sm"
+                variant="ghost"
+                aria-label="新建浏览器文件夹"
+                disabled={bookmarksLocked}
+                onClick={() => setNewBrowserFolderOpen(true)}
+                className="ml-auto shrink-0 gap-1 text-slate-500 dark:text-[var(--app-dark-muted)]"
+              >
+                <FolderPlus className="w-3.5 h-3.5" />
+              </Button>
+            </HintTooltip>
+          )}
         </div>
       )}
     </div>

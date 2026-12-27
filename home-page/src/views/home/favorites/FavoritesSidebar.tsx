@@ -5,13 +5,14 @@ import {
   Check,
   ChevronDown,
   ChevronRight,
+  Cloud,
   Folder,
   Pencil,
   Plus,
   Trash2,
 } from 'lucide-react';
 import { HintTooltip } from '../../../components/ui';
-import { ALL_KEY, TRASH_KEY } from './constants';
+import { TRASH_KEY } from './constants';
 import { BookmarkTreeNode } from './types';
 import { FavoritesController } from './useFavoritesController';
 import {
@@ -23,8 +24,6 @@ import {
 interface FavoritesSidebarProps {
   controller: FavoritesController;
 }
-
-const ROOT_DROP_ID = encodeFavoritesDragId(FAVORITES_SIDEBAR_DRAG_PREFIX, ALL_KEY);
 
 interface DraggableTreeRowProps {
   nodeKey: string;
@@ -65,12 +64,17 @@ const DraggableTreeRow: React.FC<DraggableTreeRowProps> = ({
 };
 
 const RootDropButton: React.FC<{
+  rootKey: string;
   active: boolean;
   count: number;
   dropDisabled: boolean;
+  isCloud: boolean;
   onClick: () => void;
-}> = ({ active, count, dropDisabled, onClick }) => {
-  const { ref, isDropTarget } = useDroppable({ id: ROOT_DROP_ID, disabled: dropDisabled });
+}> = ({ rootKey, active, count, dropDisabled, isCloud, onClick }) => {
+  const { ref, isDropTarget } = useDroppable({
+    id: encodeFavoritesDragId(FAVORITES_SIDEBAR_DRAG_PREFIX, rootKey),
+    disabled: dropDisabled,
+  });
 
   return (
     <button
@@ -85,7 +89,11 @@ const RootDropButton: React.FC<{
             : 'text-slate-600 dark:text-[var(--app-dark-muted)] hover:bg-black/5 dark:hover:bg-white/10'
       }`}
     >
-      <Bookmark className="w-3.5 h-3.5 shrink-0 opacity-75" />
+      {isCloud ? (
+        <Cloud className="w-3.5 h-3.5 shrink-0 opacity-75" />
+      ) : (
+        <Bookmark className="w-3.5 h-3.5 shrink-0 opacity-75" />
+      )}
       <span className="truncate text-left">全部收藏 ({count})</span>
     </button>
   );
@@ -93,6 +101,8 @@ const RootDropButton: React.FC<{
 
 export const FavoritesSidebar: React.FC<FavoritesSidebarProps> = ({ controller }) => {
   const {
+    mode,
+    rootKey,
     bookmarks,
     trashEntries,
     bookmarkTree,
@@ -110,6 +120,7 @@ export const FavoritesSidebar: React.FC<FavoritesSidebarProps> = ({ controller }
     addFolderToDesktop,
     isFolderAdded,
   } = controller;
+  const isCloud = mode === 'cloud';
 
   const renderTreeNodes = (nodes: BookmarkTreeNode[], depth: number): React.ReactNode =>
     nodes.map((node) => {
@@ -123,7 +134,7 @@ export const FavoritesSidebar: React.FC<FavoritesSidebarProps> = ({ controller }
           <DraggableTreeRow
             nodeKey={node.key}
             style={{ paddingLeft: 8 + depth * 14 }}
-            droppableDisabled={bookmarksLocked}
+            droppableDisabled={bookmarksLocked || isCloud}
             className={`group flex items-center rounded-xl text-xs  transition-colors ${
               active
                 ? 'bg-blue-600 text-white'
@@ -153,25 +164,27 @@ export const FavoritesSidebar: React.FC<FavoritesSidebarProps> = ({ controller }
                 {node.name} ({node.count})
               </span>
             </button>
-            <HintTooltip label={bookmarksLocked ? '请先解锁' : '重命名文件夹'} side="top">
-              <button
-                type="button"
-                data-no-drag
-                aria-label="重命名文件夹"
-                disabled={bookmarksLocked}
-                onClick={(e) => {
-                  e.stopPropagation();
-                  setFolderToRename(node);
-                }}
-                className={`mr-0.5 p-1 rounded-md opacity-0 transition-all group-hover:opacity-100 focus-visible:opacity-100 ${
-                  active
-                    ? 'text-white/90 hover:bg-white/15'
-                    : 'text-slate-400 hover:bg-slate-200 dark:hover:bg-[var(--app-dark-surface-soft)] hover:text-blue-600 dark:hover:text-blue-400'
-                }`}
-              >
-                <Pencil className="w-3.5 h-3.5" />
-              </button>
-            </HintTooltip>
+            {!isCloud && (
+              <HintTooltip label={bookmarksLocked ? '请先解锁' : '重命名文件夹'} side="top">
+                <button
+                  type="button"
+                  data-no-drag
+                  aria-label="重命名文件夹"
+                  disabled={bookmarksLocked}
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    setFolderToRename(node);
+                  }}
+                  className={`mr-0.5 p-1 rounded-md opacity-0 transition-all group-hover:opacity-100 focus-visible:opacity-100 ${
+                    active
+                      ? 'text-white/90 hover:bg-white/15'
+                      : 'text-slate-400 hover:bg-slate-200 dark:hover:bg-[var(--app-dark-surface-soft)] hover:text-blue-600 dark:hover:text-blue-400'
+                  }`}
+                >
+                  <Pencil className="w-3.5 h-3.5" />
+                </button>
+              </HintTooltip>
+            )}
             <HintTooltip label={added ? '已添加' : '添加到桌面'} side="top">
               <button
                 type="button"
@@ -207,25 +220,31 @@ export const FavoritesSidebar: React.FC<FavoritesSidebarProps> = ({ controller }
       >
         <div className="space-y-1">
           <RootDropButton
-            active={selectedKey === ALL_KEY}
+            rootKey={rootKey}
+            active={selectedKey === rootKey}
             count={bookmarks.length}
-            dropDisabled={bookmarksLocked}
-            onClick={() => setSelectedKey(ALL_KEY)}
+            dropDisabled={bookmarksLocked || isCloud}
+            isCloud={isCloud}
+            onClick={() => setSelectedKey(rootKey)}
           />
           {renderTreeNodes(bookmarkTree, 0)}
-          <div className="my-1 border-t border-slate-200/70 dark:border-[var(--app-dark-border)]" />
-          <button
-            type="button"
-            onClick={() => setSelectedKey(TRASH_KEY)}
-            className={`w-full flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs  transition-colors ${
-              selectedKey === TRASH_KEY
-                ? 'bg-blue-600 text-white'
-                : 'text-slate-600 dark:text-[var(--app-dark-muted)] hover:bg-black/5 dark:hover:bg-white/10'
-            }`}
-          >
-            <Trash2 className="w-3.5 h-3.5 shrink-0 opacity-75" />
-            <span className="truncate text-left">回收站 ({trashEntries.length})</span>
-          </button>
+          {!isCloud && (
+            <>
+              <div className="my-1 border-t border-slate-200/70 dark:border-[var(--app-dark-border)]" />
+              <button
+                type="button"
+                onClick={() => setSelectedKey(TRASH_KEY)}
+                className={`w-full flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs  transition-colors ${
+                  selectedKey === TRASH_KEY
+                    ? 'bg-blue-600 text-white'
+                    : 'text-slate-600 dark:text-[var(--app-dark-muted)] hover:bg-black/5 dark:hover:bg-white/10'
+                }`}
+              >
+                <Trash2 className="w-3.5 h-3.5 shrink-0 opacity-75" />
+                <span className="truncate text-left">回收站 ({trashEntries.length})</span>
+              </button>
+            </>
+          )}
         </div>
       </aside>
 

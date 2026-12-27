@@ -1,0 +1,35 @@
+import type { SiteInfo } from '@/types/content';
+
+export const siteInfo: SiteInfo = {
+  name: '文龙办公主页',
+  description: '简洁高效的 Edge 新标签页扩展，把常用网站整理成清爽的办公桌面。',
+  keywords: [
+    '文龙办公主页',
+    'Edge新标签页',
+    '浏览器主页',
+    '桌面文件夹',
+    '收藏夹管理',
+    '分屏工作区',
+    '壁纸切换',
+    '吴文龙',
+  ],
+  logo: '/logo.webp',
+  author: '吴文龙',
+  version: '1.0.102',
+  url: process.env.NEXT_PUBLIC_SITE_URL || 'https://mx2d.cn/home-page',
+  webAppUrl: 'https://mx2d.cn/home-page/app/',
+  githubUrl: 'https://github.com/in-git',
+  bilibiliUrl: 'https://space.bilibili.com/3706965849016893',
+  bilibiliIcon: '/icons/bilibili.ico',
+  icp: '湘ICP备2025104168号-2',
+  icpUrl: 'https://beian.miit.gov.cn/',
+  icpIcon: '/icons/miit.png',
+  copyright: '© 2026 文龙办公主页',
+  nav: [
+    { label: '首页', href: '#top' },
+    { label: '桌面整理', href: '#skill' },
+    { label: '收藏搜索', href: '#delivery' },
+    { label: '壁纸主题', href: '#creative' },
+  ],
+  navCta: { label: '安装扩展', href: '#download' },
+};
