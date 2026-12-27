@@ -42,6 +42,7 @@ export function useFavoritesController({
   bookmarks,
   browserBookmarkTree,
   cloudBookmarks,
+  mode,
   trashEntries,
   desktopItems,
   isLightSurface,
@@ -61,7 +62,9 @@ export function useFavoritesController({
   onRestoreTrashEntry,
   onDeleteTrashEntryPermanently,
 }: FavoritesModalProps) {
-  const [selectedKey, setSelectedKey] = useState<string>(ALL_KEY);
+  const [selectedKey, setSelectedKey] = useState<string>(
+    mode === 'cloud' ? CLOUD_KEY : ALL_KEY
+  );
   const [expandedKeys, setExpandedKeys] = useState<Set<string>>(() => new Set());
   const [cloudExpandedKeys, setCloudExpandedKeys] = useState<Set<string>>(() => new Set());
   const [searchQuery, setSearchQuery] = useState('');
@@ -356,7 +359,9 @@ export function useFavoritesController({
   };
 
   const addFolderToDesktop = (node: BookmarkTreeNode) =>
-    onAddFolderToDesktop(buildDesktopFolder([...bookmarks, ...cloudData.bookmarks], node));
+    onAddFolderToDesktop(
+      buildDesktopFolder(mode === 'cloud' ? cloudData.bookmarks : bookmarks, node)
+    );
 
   const openFolder = (node: BookmarkTreeNode) => {
     if (Date.now() - dragEndAtRef.current < 250) return;
@@ -514,6 +519,7 @@ export function useFavoritesController({
   };
 
   return {
+    mode,
     bookmarks: allBookmarks,
     cloudRoot: cloudData.root,
     cloudBookmarks: cloudData.bookmarks,

@@ -33,6 +33,7 @@ type IconComponent = React.ComponentType<{
   className?: string;
   style?: React.CSSProperties;
   fill?: string;
+  strokeWidth?: number;
 }>;
 
 export const SCREEN_ICON_OPTIONS: Array<{ id: string; Icon: IconComponent }> = [
@@ -92,10 +93,8 @@ export function normalizeScreenIcon(icon: string | undefined): string {
 
 export const ScreenIcon: React.FC<{
   icon: string;
-  isLightSurface?: boolean;
   className?: string;
-  color?: string;
-}> = ({ icon, isLightSurface = false, className, color }) => {
+}> = ({ icon, className }) => {
   if (isImageScreenIcon(icon)) {
     return (
       <img
@@ -106,16 +105,12 @@ export const ScreenIcon: React.FC<{
     );
   }
   const Icon = ICON_MAP.get(icon) ?? Monitor;
-  const iconColor =
-    color ??
-    (isLightSurface
-      ? 'var(--app-accent)'
-      : 'color-mix(in srgb, var(--app-accent) 76%, white)');
   return (
     <Icon
       className={cn('h-4 w-4 shrink-0', className)}
-      style={{ color: iconColor }}
-      fill="currentColor"
+      style={{ color: '#000000' }}
+      fill="#ffffff"
+      strokeWidth={1.75}
     />
   );
 };

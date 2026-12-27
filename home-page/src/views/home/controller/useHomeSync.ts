@@ -1,5 +1,5 @@
 import { Dispatch, SetStateAction, useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { DEFAULT_SETTINGS } from '../../../data/mockData';
+import { CLOUD_FAVORITES_MOCK, DEFAULT_SETTINGS } from '../../../data/mockData';
 import { ThemePreset, mergeThemePresets } from '../../../data/themePresets';
 import { HomeConfigPayload, RemoteHomeConfig, fetchHomeConfig, getClientMeta, saveHomeConfig } from '../../../services/homeConfigApi';
 import {
@@ -359,7 +359,7 @@ export function useHomeSync({
         return bookmarks;
       }
     }
-    return null;
+    return CLOUD_FAVORITES_MOCK;
   }, [syncHistory.versions]);
 
   const refreshSyncHistory = useCallback(async () => {

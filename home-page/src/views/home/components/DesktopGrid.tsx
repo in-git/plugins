@@ -2,6 +2,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import { motion } from 'motion/react';
 import {
   Bookmark,
+  Cloud,
   Image as ImageIcon,
   SlidersHorizontal,
   UserRound,
@@ -66,6 +67,10 @@ const ACTION_VISUALS: Record<
   favorites: {
     Icon: Bookmark,
     bgClass: 'bg-blue-600 text-white',
+  },
+  'cloud-favorites': {
+    Icon: Cloud,
+    bgClass: 'bg-sky-600 text-white',
   },
   toolbox: {
     Icon: Wrench,

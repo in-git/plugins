@@ -22,6 +22,7 @@ interface FavoritesToolbarProps {
 
 export const FavoritesToolbar: React.FC<FavoritesToolbarProps> = ({ controller }) => {
   const {
+    mode,
     addedFilter,
     setAddedFilter,
     searchQuery,
@@ -93,6 +94,8 @@ export const FavoritesToolbar: React.FC<FavoritesToolbarProps> = ({ controller }
             </HintTooltip>
           )}
         </div>
+        {mode === 'local' && (
+          <>
         <HintTooltip
           label={viewMode === 'grid' ? '切换列表' : '切换网格'}
           side="bottom"
@@ -148,6 +151,8 @@ export const FavoritesToolbar: React.FC<FavoritesToolbarProps> = ({ controller }
             )}
           </Button>
         </HintTooltip>
+          </>
+        )}
       </div>
       {breadcrumbs.length > 0 && (
         <div className="mt-3 flex items-center gap-1 text-xs min-w-0">

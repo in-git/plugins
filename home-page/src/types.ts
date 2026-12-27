@@ -1,6 +1,12 @@
 import type { AppFontFamily, SurfaceMode } from './data/themePresets';
 
-export type SystemActionKind = 'favorites' | 'toolbox' | 'settings' | 'wallpaper' | 'profile';
+export type SystemActionKind =
+  | 'favorites'
+  | 'cloud-favorites'
+  | 'toolbox'
+  | 'settings'
+  | 'wallpaper'
+  | 'profile';
 
 export interface WebSiteItem {
   id: string;

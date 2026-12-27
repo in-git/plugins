@@ -110,11 +110,7 @@ const DraggableScreen: React.FC<DraggableScreenProps> = ({
         )}
       >
         <span className="flex h-4 w-4 shrink-0 items-center justify-center">
-          <ScreenIcon
-            icon={screen.icon}
-            isLightSurface={isLightSurface}
-            color={screenBarBackground(isLightSurface)}
-          />
+          <ScreenIcon icon={screen.icon} />
         </span>
         <span className="min-w-0 flex-1 truncate text-left">{screen.title}</span>
       </button>

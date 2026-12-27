@@ -25,6 +25,7 @@ export interface FavoritesModalProps {
   bookmarkFolders: BookmarkFolderEntry[];
   browserBookmarkTree: BrowserBookmarkTreeNode[];
   cloudBookmarks?: CloudBookmarksData | null;
+  mode: 'local' | 'cloud';
   trashEntries: TrashBookmarkEntry[];
   desktopItems: DesktopItem[];
   isLightSurface: boolean;

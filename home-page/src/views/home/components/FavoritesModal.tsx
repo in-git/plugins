@@ -7,7 +7,7 @@ import {
   useDragDropManager,
 } from '@dnd-kit/react';
 import { PointerActivationConstraints } from '@dnd-kit/dom';
-import { Bookmark, Folder, Maximize2, Minimize2, Square, X } from 'lucide-react';
+import { Bookmark, Cloud, Folder, Maximize2, Minimize2, Square, X } from 'lucide-react';
 import { SiteIcon } from '../../../components/SiteIcon';
 import { Button, HintTooltip } from '../../../components/ui';
 import { FavoritesContent } from '../favorites/FavoritesContent';
@@ -54,6 +54,7 @@ const DragManagerBridge: React.FC<{ onManager: (manager: FavoritesManager) => vo
 export const FavoritesModal: React.FC<FavoritesModalProps> = (props) => {
   const controller = useFavoritesController(props);
   const {
+    mode,
     onClose,
     modalRef,
     dragEndAtRef,
@@ -162,10 +163,12 @@ export const FavoritesModal: React.FC<FavoritesModalProps> = (props) => {
           <div className="flex items-center justify-between px-6 py-2 border-b border-[var(--app-modal-border)] shrink-0 bg-[var(--app-modal-bar)]">
             <div className="flex items-center gap-3">
               <div className="w-9 h-9 rounded-xl bg-blue-600/12 text-blue-600 dark:text-blue-400 flex items-center justify-center">
-                <Bookmark className="w-4 h-4" />
+                {mode === 'cloud' ? <Cloud className="w-4 h-4" /> : <Bookmark className="w-4 h-4" />}
               </div>
               <div>
-                <h2 className="text-base  tracking-tight">收藏夹</h2>
+                <h2 className="text-base  tracking-tight">
+                  {mode === 'cloud' ? '云端收藏夹' : '收藏夹'}
+                </h2>
               </div>
             </div>
             <div className="flex items-center gap-1">
@@ -183,7 +186,7 @@ export const FavoritesModal: React.FC<FavoritesModalProps> = (props) => {
               <Button
                 size="icon-sm"
                 variant="ghost"
-                aria-label="关闭收藏夹"
+                aria-label={mode === 'cloud' ? '关闭云端收藏夹' : '关闭收藏夹'}
                 onClick={onClose}
                 className="text-slate-500 dark:text-[var(--app-dark-muted)]"
               >
@@ -193,7 +196,7 @@ export const FavoritesModal: React.FC<FavoritesModalProps> = (props) => {
           </div>
 
           <div className="flex-1 flex min-h-0">
-            <FavoritesSidebar controller={controller} />
+            {mode === 'local' && <FavoritesSidebar controller={controller} />}
             <div className="flex-1 flex flex-col min-w-0">
               <FavoritesToolbar controller={controller} />
               <FavoritesContent controller={controller} />

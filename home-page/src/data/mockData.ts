@@ -1,4 +1,5 @@
 import type { BrowserBookmarkTreeNode, TrashBookmarkEntry } from '../services/browserBookmarks';
+import type { CloudBookmarksData } from '../services/syncHistoryApi';
 import { AppSettings, BookmarkEntry, DesktopItem, SearchEngineId, SystemActionItem } from '../types';
 
 export const SEARCH_ENGINES: Record<
@@ -63,6 +64,13 @@ export const DEFAULT_SYSTEM_ACTIONS: SystemActionItem[] = [
     action: 'favorites',
     title: '收藏夹',
     createdAt: 1700000000100,
+  },
+  {
+    id: 'action-cloud-favorites',
+    type: 'action',
+    action: 'cloud-favorites',
+    title: '云端收藏夹',
+    createdAt: 1700000000120,
   },
   {
     id: 'action-toolbox',
@@ -177,5 +185,37 @@ export const WEB_FAVORITES_MOCK: {
       ...webBookmark('web-t-2', '临时测试页', 'https://temp.example.com', undefined, [], '临时页面', '2026-01-20'),
       deletedAt: Date.now() - 3600000,
     },
+  ],
+};
+
+export const CLOUD_FAVORITES_MOCK: CloudBookmarksData = {
+  tree: WEB_FAVORITES_MOCK.tree,
+  bookmarks: [
+    webBookmark('cloud-b-1', 'Google', 'https://www.google.com', undefined, [], '常用搜索入口', '2026-01-04'),
+    webBookmark('cloud-b-2', 'Bing', 'https://www.bing.com', undefined, [], '常用搜索入口', '2026-01-05'),
+    webBookmark('cloud-b-3', 'Vue 3 文档', 'https://vuejs.org', 'web-f-dev', ['工作资源', '开发文档'], '渐进式前端框架', '2026-01-06'),
+    webBookmark('cloud-b-4', 'Next.js', 'https://nextjs.org', 'web-f-dev', ['工作资源', '开发文档'], 'React 全栈框架', '2026-01-14'),
+    webBookmark('cloud-b-5', 'Svelte', 'https://svelte.dev', 'web-f-dev', ['工作资源', '开发文档'], '编译型前端框架', '2026-01-22'),
+    webBookmark('cloud-b-6', 'Nuxt', 'https://nuxt.com', 'web-f-dev', ['工作资源', '开发文档'], 'Vue 全栈框架', '2026-02-02'),
+    webBookmark('cloud-b-7', 'Vitest', 'https://vitest.dev', 'web-f-dev', ['工作资源', '开发文档'], '单元测试框架', '2026-02-11'),
+    webBookmark('cloud-b-8', 'Playwright', 'https://playwright.dev', 'web-f-dev', ['工作资源', '开发文档'], '端到端自动化测试', '2026-02-18'),
+    webBookmark('cloud-b-9', 'Chrome 开发者文档', 'https://developer.chrome.com', 'web-f-dev', ['工作资源', '开发文档'], 'Web 平台与扩展开发文档', '2026-02-25'),
+    webBookmark('cloud-b-10', 'Behance', 'https://www.behance.net', 'web-f-design', ['工作资源', '设计参考'], '创意作品社区', '2026-03-04'),
+    webBookmark('cloud-b-11', 'Pinterest', 'https://www.pinterest.com', 'web-f-design', ['工作资源', '设计参考'], '视觉灵感收集', '2026-03-12'),
+    webBookmark('cloud-b-12', 'Unsplash', 'https://unsplash.com', 'web-f-design', ['工作资源', '设计参考'], '免费高清图片', '2026-03-19'),
+    webBookmark('cloud-b-13', 'Google Fonts', 'https://fonts.google.com', 'web-f-design', ['工作资源', '设计参考'], '免费字体库', '2026-03-27'),
+    webBookmark('cloud-b-14', 'Motion', 'https://motion.dev', 'web-f-design', ['工作资源', '设计参考'], '动画与交互库', '2026-04-03'),
+    webBookmark('cloud-b-15', 'Framer', 'https://www.framer.com', 'web-f-design', ['工作资源', '设计参考'], '设计与原型工具', '2026-04-09'),
+    webBookmark('cloud-b-16', 'GSAP', 'https://gsap.com', 'web-f-design', ['工作资源', '设计参考'], '高性能动画引擎', '2026-04-15'),
+    webBookmark('cloud-b-17', 'Lucide Icons', 'https://lucide.dev', 'web-f-design', ['工作资源', '设计参考'], '开源线性图标库', '2026-04-21'),
+    webBookmark('cloud-b-18', '腾讯会议', 'https://meeting.tencent.com', 'web-f-tools', ['效率工具'], '在线视频会议', '2026-04-28'),
+    webBookmark('cloud-b-19', '企业微信', 'https://work.weixin.qq.com', 'web-f-tools', ['效率工具'], '企业沟通平台', '2026-05-05'),
+    webBookmark('cloud-b-20', '语雀', 'https://www.yuque.com', 'web-f-tools', ['效率工具'], '知识库与文档协作', '2026-05-12'),
+    webBookmark('cloud-b-21', 'Linear', 'https://linear.app', 'web-f-tools', ['效率工具'], '项目与任务管理', '2026-05-19'),
+    webBookmark('cloud-b-22', '掘金小册', 'https://juejin.cn/book', 'web-f-reading', ['资讯阅读'], '前端专题课程', '2026-05-26'),
+    webBookmark('cloud-b-23', 'InfoQ', 'https://www.infoq.cn', 'web-f-reading', ['资讯阅读'], '技术架构资讯', '2026-06-02'),
+    webBookmark('cloud-b-24', 'V2EX', 'https://www.v2ex.com', 'web-f-reading', ['资讯阅读'], '创意与开发者社区', '2026-06-09'),
+    webBookmark('cloud-b-25', 'Spotify', 'https://open.spotify.com', 'web-f-media', ['影音娱乐'], '在线音乐与播客', '2026-06-16'),
+    webBookmark('cloud-b-26', 'TED', 'https://www.ted.com', 'web-f-media', ['影音娱乐'], '演讲与知识视频', '2026-06-23'),
   ],
 };

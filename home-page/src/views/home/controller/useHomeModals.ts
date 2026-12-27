@@ -7,8 +7,8 @@ export function useHomeModals() {
   const [openFolderId, setOpenFolderId] = useState<string | null>(null);
   const [favoritesState, setFavoritesState] = useState<{
     open: boolean;
-    targetFolderId: string | null;
-  }>({ open: false, targetFolderId: null });
+    mode: 'local' | 'cloud';
+  }>({ open: false, mode: 'local' });
   const [toolboxModalOpen, setToolboxModalOpen] = useState(false);
   const [profileModalOpen, setProfileModalOpen] = useState(false);
   const [wallpaperModalOpen, setWallpaperModalOpen] = useState(false);
@@ -50,7 +50,10 @@ export function useHomeModals() {
   const handleTriggerAction = useCallback((action: SystemActionKind) => {
     switch (action) {
       case 'favorites':
-        setFavoritesState({ open: true, targetFolderId: null });
+        setFavoritesState({ open: true, mode: 'local' });
+        break;
+      case 'cloud-favorites':
+        setFavoritesState({ open: true, mode: 'cloud' });
         break;
       case 'toolbox':
         setToolboxModalOpen(true);
@@ -70,11 +73,11 @@ export function useHomeModals() {
   const openFolder = useCallback((folderId: string) => setOpenFolderId(folderId), []);
   const closeFolder = useCallback(() => setOpenFolderId(null), []);
 
-  const openFavorites = useCallback((targetFolderId: string | null = null) => {
-    setFavoritesState({ open: true, targetFolderId });
+  const openFavorites = useCallback(() => {
+    setFavoritesState({ open: true, mode: 'local' });
   }, []);
   const closeFavorites = useCallback(
-    () => setFavoritesState({ open: false, targetFolderId: null }),
+    () => setFavoritesState({ open: false, mode: 'local' }),
     []
   );
 

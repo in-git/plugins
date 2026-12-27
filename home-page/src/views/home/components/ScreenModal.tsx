@@ -115,11 +115,16 @@ export const ScreenModal: React.FC<ScreenModalProps> = ({
                   className={cn(
                     'flex h-10 w-10 items-center justify-center rounded-xl border transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500',
                     selected
-                      ? 'border-blue-500 bg-blue-500/15 text-blue-500 ring-1 ring-blue-500 dark:text-blue-300'
-                      : 'border-slate-200 text-slate-500 hover:border-blue-400 hover:text-slate-800 dark:border-[var(--app-dark-border)] dark:text-slate-400 dark:hover:text-slate-200'
+                      ? 'border-blue-500 bg-blue-500/15 ring-1 ring-blue-500'
+                      : 'border-slate-200 hover:border-blue-400 dark:border-[var(--app-dark-border)]'
                   )}
                 >
-                  <Icon className="h-[18px] w-[18px]" fill="currentColor" />
+                  <Icon
+                    className="h-[18px] w-[18px]"
+                    style={{ color: '#000000' }}
+                    fill="#ffffff"
+                    strokeWidth={1.75}
+                  />
                 </button>
               );
             })}

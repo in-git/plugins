@@ -93,12 +93,13 @@ export const ModalHost: React.FC<ModalHostProps> = ({
 
       {favoritesState.open && (
         <FavoritesModal
-          key="favorites-modal"
-          bookmarks={bookmarks}
-          bookmarkFolders={bookmarkFolders}
-          browserBookmarkTree={browserBookmarkTree}
-          cloudBookmarks={sync.cloudBookmarks}
-          trashEntries={trashEntries}
+          key={`favorites-modal-${favoritesState.mode}`}
+          mode={favoritesState.mode}
+          bookmarks={favoritesState.mode === 'local' ? bookmarks : []}
+          bookmarkFolders={favoritesState.mode === 'local' ? bookmarkFolders : []}
+          browserBookmarkTree={favoritesState.mode === 'local' ? browserBookmarkTree : []}
+          cloudBookmarks={favoritesState.mode === 'cloud' ? sync.cloudBookmarks : null}
+          trashEntries={favoritesState.mode === 'local' ? trashEntries : []}
           desktopItems={desktopItems}
           isLightSurface={isLightSurface}
           openInNewTab={settings.openInNewTab}
