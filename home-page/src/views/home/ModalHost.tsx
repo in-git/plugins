@@ -9,14 +9,24 @@ import { SettingsModal } from './components/SettingsModal';
 import { SiteEditModal } from './components/SiteEditModal';
 import { ToolboxModal } from './components/ToolboxModal';
 import { WallpaperModal } from './components/WallpaperModal';
+import { BookmarkEntry } from '../../types';
 import { DEFAULT_SCREEN_ID } from './controller/homeControllerShared';
 import { HomePageController } from './useHomePageController';
 
 interface ModalHostProps {
   controller: HomePageController;
+  onHandoffBookmarkToDesktop?: (
+    bookmark: BookmarkEntry,
+    clientX: number,
+    clientY: number,
+    pointerId: number,
+  ) => void;
 }
 
-export const ModalHost: React.FC<ModalHostProps> = ({ controller }) => {
+export const ModalHost: React.FC<ModalHostProps> = ({
+  controller,
+  onHandoffBookmarkToDesktop,
+}) => {
   const { actions } = controller;
   const {
     settings,
@@ -84,6 +94,7 @@ export const ModalHost: React.FC<ModalHostProps> = ({ controller }) => {
           onClose={actions.closeFavorites}
           onReloadBookmarks={actions.reloadBookmarks}
           onAddToDesktop={actions.handleAddBookmarkToDesktop}
+          onHandoffBookmarkToDesktop={onHandoffBookmarkToDesktop}
           onAddFolderToDesktop={actions.handleAddBookmarkFolderToDesktop}
           onDeleteBookmark={actions.handleDeleteBookmark}
           onEditBookmark={actions.handleUpdateBookmark}

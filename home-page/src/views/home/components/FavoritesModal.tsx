@@ -1,6 +1,11 @@
-import React from 'react';
+import React, { useCallback, useEffect, useRef } from 'react';
 import { motion } from 'motion/react';
-import { DragDropProvider, DragOverlay, PointerSensor } from '@dnd-kit/react';
+import {
+  DragDropProvider,
+  DragOverlay,
+  PointerSensor,
+  useDragDropManager,
+} from '@dnd-kit/react';
 import { PointerActivationConstraints } from '@dnd-kit/dom';
 import { Bookmark, Folder, Maximize2, Minimize2, Square, X } from 'lucide-react';
 import { SiteIcon } from '../../../components/SiteIcon';
@@ -33,6 +38,19 @@ export const MODAL_SIZE_META: Record<FavoritesModalSize, { label: string; icon: 
   large: { label: '大窗口', icon: <Maximize2 className="w-4 h-4" /> },
 };
 
+type FavoritesManager = ReturnType<typeof useDragDropManager>;
+
+const DragManagerBridge: React.FC<{ onManager: (manager: FavoritesManager) => void }> = ({
+  onManager,
+}) => {
+  const manager = useDragDropManager();
+  useEffect(() => {
+    onManager(manager);
+    return () => onManager(null);
+  }, [manager, onManager]);
+  return null;
+};
+
 export const FavoritesModal: React.FC<FavoritesModalProps> = (props) => {
   const controller = useFavoritesController(props);
   const {
@@ -44,7 +62,14 @@ export const FavoritesModal: React.FC<FavoritesModalProps> = (props) => {
     cycleModalSize,
     folderById,
     bookmarks,
+    isBookmarkAdded,
   } = controller;
+  const { onHandoffBookmarkToDesktop } = props;
+  const managerRef = useRef<FavoritesManager>(null);
+  const handedOffRef = useRef(false);
+  const setManager = useCallback((manager: FavoritesManager) => {
+    managerRef.current = manager;
+  }, []);
   const sizeMeta = MODAL_SIZE_META[modalSize];
 
   const renderDragOverlay = (source: { id: string | number }) => {
@@ -71,7 +96,30 @@ export const FavoritesModal: React.FC<FavoritesModalProps> = (props) => {
   return (
     <DragDropProvider
       sensors={FAVORITES_SENSORS}
+      onDragStart={() => {
+        handedOffRef.current = false;
+      }}
+      onDragMove={(event) => {
+        if (handedOffRef.current || !onHandoffBookmarkToDesktop) return;
+        const sourceId = event.operation.source?.id != null ? String(event.operation.source.id) : null;
+        const parsed = sourceId ? parseFavoritesDragId(sourceId) : null;
+        if (parsed?.type !== 'bookmark') return;
+        const native = event.nativeEvent as PointerEvent | undefined;
+        const x = native?.clientX ?? event.operation.position.current.x;
+        const y = native?.clientY ?? event.operation.position.current.y;
+        const rect = modalRef.current?.getBoundingClientRect();
+        if (!rect || x >= rect.left && x <= rect.right && y >= rect.top && y <= rect.bottom) return;
+        const bm = bookmarks.find((item) => item.id === parsed.key);
+        if (!bm || isBookmarkAdded(bm)) return;
+        handedOffRef.current = true;
+        managerRef.current?.actions.stop({ canceled: true });
+        onHandoffBookmarkToDesktop(bm, x, y, native?.pointerId ?? 1);
+      }}
       onDragEnd={(event) => {
+        if (handedOffRef.current) {
+          handedOffRef.current = false;
+          return;
+        }
         const sourceId = event.operation.source?.id != null ? String(event.operation.source.id) : null;
         const targetId = event.operation.target?.id != null ? String(event.operation.target.id) : null;
         const native = event.nativeEvent as MouseEvent | undefined;
@@ -80,6 +128,7 @@ export const FavoritesModal: React.FC<FavoritesModalProps> = (props) => {
         handleFavoritesDragEnd(sourceId, targetId, x, y, event.canceled);
       }}
     >
+      <DragManagerBridge onManager={setManager} />
       <motion.div
         initial={{ opacity: 0 }}
         animate={{ opacity: 1 }}

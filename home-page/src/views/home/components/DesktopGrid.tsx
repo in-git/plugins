@@ -10,6 +10,7 @@ import {
 import {
   DragDropProvider,
   PointerSensor,
+  useDragDropManager,
   useDraggable,
   useDroppable,
 } from '@dnd-kit/react';
@@ -24,7 +25,15 @@ import {
 import { DesktopTile, FolderTilePreview } from '../../../components/DesktopTile';
 import { normalizeUrl } from '../../../utils/url';
 
+export type DesktopDragHandoff = (
+  itemId: string,
+  clientX: number,
+  clientY: number,
+  pointerId: number,
+) => void;
+
 interface DesktopGridProps {
+  onRegisterDragHandoff?: (fn: DesktopDragHandoff | null) => void;
   items: DesktopItem[];
   density: GridDensity;
   openInNewTab: boolean;
@@ -187,7 +196,50 @@ const DraggableTile: React.FC<DraggableTileProps> = ({
   );
 };
 
+const DragHandoffBridge: React.FC<{
+  register?: (fn: DesktopDragHandoff | null) => void;
+}> = ({ register }) => {
+  const manager = useDragDropManager();
+
+  useEffect(() => {
+    if (!manager || !register) return;
+    const handoff: DesktopDragHandoff = (itemId, clientX, clientY, pointerId) => {
+      let tries = 0;
+      const attempt = () => {
+        const element = manager.registry.draggables.get(itemId)?.element;
+        if (!element) {
+          if (++tries < 60) requestAnimationFrame(attempt);
+          return;
+        }
+        const fire = (type: string, x: number, y: number) =>
+          element.dispatchEvent(
+            new PointerEvent(type, {
+              bubbles: true,
+              cancelable: true,
+              composed: true,
+              pointerId,
+              pointerType: 'mouse',
+              isPrimary: true,
+              button: 0,
+              buttons: type === 'pointerup' ? 0 : 1,
+              clientX: x,
+              clientY: y,
+            }),
+          );
+        fire('pointerdown', clientX - 10, clientY);
+        fire('pointermove', clientX, clientY);
+      };
+      requestAnimationFrame(attempt);
+    };
+    register(handoff);
+    return () => register(null);
+  }, [manager, register]);
+
+  return null;
+};
+
 export const DesktopGrid: React.FC<DesktopGridProps> = ({
+  onRegisterDragHandoff,
   items,
   density,
   openInNewTab,
@@ -294,6 +346,7 @@ export const DesktopGrid: React.FC<DesktopGridProps> = ({
         updateDropTarget(null);
       }}
     >
+      <DragHandoffBridge register={onRegisterDragHandoff} />
       <div className="w-full max-w-5xl mx-auto px-6">
         <div className={`grid ${DENSITY_GRID[density]} items-start justify-items-center`}>
           {items.map((item, index) => (

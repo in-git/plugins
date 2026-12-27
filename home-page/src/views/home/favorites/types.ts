@@ -32,6 +32,12 @@ export interface FavoritesModalProps {
   onClose: () => void;
   onReloadBookmarks: () => void;
   onAddToDesktop: (bookmark: BookmarkEntry, targetFolderId: string | null) => void;
+  onHandoffBookmarkToDesktop?: (
+    bookmark: BookmarkEntry,
+    clientX: number,
+    clientY: number,
+    pointerId: number,
+  ) => void;
   onAddFolderToDesktop: (folder: FolderItem) => void;
   onDeleteBookmark: (id: string) => void | Promise<void>;
   onEditBookmark: (id: string, title: string, url: string) => void | Promise<void>;

@@ -338,6 +338,7 @@ export function useHomeDesktop({ openFolderId, setOpenFolderId }: UseHomeDesktop
         setDesktopItems((prev) => [...prev, newSite]);
         showToast('添加成功');
       }
+      return newSite.id;
     },
     [setDesktopItems, showToast]
   );

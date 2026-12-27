@@ -1,7 +1,7 @@
-import React, { useEffect, useMemo, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { ClockAndSearch } from './components/ClockAndSearch';
 import { ContextMenu } from './components/ContextMenu';
-import { DesktopGrid } from './components/DesktopGrid';
+import { DesktopDragHandoff, DesktopGrid } from './components/DesktopGrid';
 import { ScreenBar } from './components/ScreenBar';
 import { HomePageController } from './useHomePageController';
 import { ModalHost } from './ModalHost';
@@ -154,6 +154,19 @@ export const DesktopView: React.FC<DesktopViewProps> = ({ controller }) => {
     [imageTarget.src, settings.accentColor, settings.secondaryColor, settings.surfaceMode]
   );
 
+  const desktopDragHandoffRef = useRef<DesktopDragHandoff | null>(null);
+  const registerDragHandoff = useCallback((fn: DesktopDragHandoff | null) => {
+    desktopDragHandoffRef.current = fn;
+  }, []);
+  const handoffBookmarkToDesktop = useCallback(
+    (bm: import('../../types').BookmarkEntry, clientX: number, clientY: number, pointerId: number) => {
+      const itemId = actions.handleAddBookmarkToDesktop(bm, null);
+      actions.closeFavorites();
+      desktopDragHandoffRef.current?.(itemId, clientX, clientY, pointerId);
+    },
+    [actions],
+  );
+
   return (
     <div
       onClick={actions.closeContextMenu}
@@ -231,6 +244,7 @@ export const DesktopView: React.FC<DesktopViewProps> = ({ controller }) => {
           />
 
           <DesktopGrid
+            onRegisterDragHandoff={registerDragHandoff}
             items={controller.desktopItems}
             density={settings.gridDensity}
             openInNewTab={settings.openInNewTab}
@@ -263,7 +277,7 @@ export const DesktopView: React.FC<DesktopViewProps> = ({ controller }) => {
         />
       )}
 
-      <ModalHost controller={controller} />
+      <ModalHost controller={controller} onHandoffBookmarkToDesktop={handoffBookmarkToDesktop} />
     </div>
   );
 };
