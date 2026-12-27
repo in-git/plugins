@@ -22,8 +22,6 @@ export interface RemoteHomeConfig {
   trashEntries?: TrashBookmarkEntry[];
   schemaVersion?: number;
   clientUpdatedAt?: number;
-  osType?: string | null;
-  browserType?: string | null;
   updatedAt?: string | null;
   history?: SyncHistory;
 }

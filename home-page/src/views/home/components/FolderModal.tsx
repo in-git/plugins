@@ -1,8 +1,9 @@
-import React, { useCallback, useEffect, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { motion } from 'motion/react';
 import {
   Check,
   ChevronRight,
+  Folder,
   Pencil,
   Plus,
   Trash2,
@@ -13,9 +14,9 @@ import {
   DragOverlay,
   PointerSensor,
   useDragDropManager,
-  useDraggable,
   useDroppable,
 } from '@dnd-kit/react';
+import { useSortable } from '@dnd-kit/react/sortable';
 import { PointerActivationConstraints } from '@dnd-kit/dom';
 import { FolderItem, WebSiteItem } from '../../../types';
 import { normalizeUrl } from '../../../utils/url';
@@ -28,40 +29,42 @@ import { loadModalSize, nextModalSize, saveModalSize } from '../favorites/utils'
 import { MODAL_SIZE_CLASSES, MODAL_SIZE_META } from './FavoritesModal';
 
 type FolderEntry = FolderItem['items'][number];
-type DropTarget = { id: string; mode: 'before' | 'after' | 'inside' };
 
 const FOLDER_SENSORS = [
   PointerSensor.configure({
     activationConstraints: [new PointerActivationConstraints.Distance({ value: 6 })],
-    preventActivation: (event) => {
-      const target = event.target as HTMLElement | null;
-      return Boolean(
-        target?.closest('[data-no-drag] button') || target?.closest('button[data-no-drag]')
-      );
-    },
+    preventActivation: (event) =>
+      Boolean((event.target as HTMLElement | null)?.closest('[data-no-drag]')),
   }),
 ];
 
-const resolveDropTarget = (
-  sourceId: string | null,
-  target: { id: string | number; element?: Element } | null | undefined,
-  clientX: number,
-  items: FolderEntry[],
-): DropTarget | null => {
-  if (!sourceId || !target || !target.element) return null;
-  const targetId = String(target.id);
-  if (sourceId === targetId) return null;
+const FOLDER_ITEM_FOLDER_DRAG_PREFIX = 'folder-item-folder:';
+const FOLDER_ITEM_SITE_DRAG_PREFIX = 'folder-item-site:';
+const FOLDER_ITEM_CONTAINER_DROP_PREFIX = 'folder-item-container:';
 
-  const targetItem = items.find((it) => it.id === targetId);
-  if (!targetItem) return null;
+const FOLDER_DRAG_TYPE_FOLDER = 'folder-drag-folder';
+const FOLDER_DRAG_TYPE_SITE = 'folder-drag-site';
 
-  const rect = target.element.getBoundingClientRect();
-  if (rect.width === 0) return null;
-  const relX = (clientX - rect.left) / rect.width;
-  if (targetItem.type === 'folder' && relX > 0.18 && relX < 0.82) {
-    return { id: targetId, mode: 'inside' };
+type FolderDragId =
+  | { kind: 'folder'; key: string }
+  | { kind: 'site'; key: string }
+  | { kind: 'container'; key: string };
+
+const encodeFolderDragId = (prefix: string, key: string) => `${prefix}${key}`;
+
+const parseFolderDragId = (id: string | number | null | undefined): FolderDragId | null => {
+  if (id == null) return null;
+  const raw = String(id);
+  if (raw.startsWith(FOLDER_ITEM_FOLDER_DRAG_PREFIX)) {
+    return { kind: 'folder', key: raw.slice(FOLDER_ITEM_FOLDER_DRAG_PREFIX.length) };
   }
-  return { id: targetId, mode: relX < 0.5 ? 'before' : 'after' };
+  if (raw.startsWith(FOLDER_ITEM_SITE_DRAG_PREFIX)) {
+    return { kind: 'site', key: raw.slice(FOLDER_ITEM_SITE_DRAG_PREFIX.length) };
+  }
+  if (raw.startsWith(FOLDER_ITEM_CONTAINER_DROP_PREFIX)) {
+    return { kind: 'container', key: raw.slice(FOLDER_ITEM_CONTAINER_DROP_PREFIX.length) };
+  }
+  return null;
 };
 
 type FolderDragManager = ReturnType<typeof useDragDropManager>;
@@ -75,32 +78,6 @@ const DragManagerBridge: React.FC<{ onManager: (manager: FolderDragManager) => v
     return () => onManager(null);
   }, [manager, onManager]);
   return null;
-};
-
-const DragMirror: React.FC<{ entry: FolderEntry; isLightSurface: boolean }> = ({
-  entry,
-  isLightSurface,
-}) => {
-  const label = entry.type === 'folder' ? entry.name : entry.title;
-  return (
-    <div className="w-full h-full flex flex-col items-center justify-center gap-1 rounded-xl border border-blue-500/30 bg-transparent shadow-xl px-1 pointer-events-none">
-      <div className="w-14 h-14 flex items-center justify-center">
-        {entry.type === 'site' ? (
-          <SiteIcon title={entry.title} url={entry.url} size="lg" />
-        ) : (
-          <FolderTilePreview folder={entry} isLightSurface={isLightSurface} />
-        )}
-      </div>
-      <span className="w-full text-center text-[11px] truncate">{label}</span>
-    </div>
-  );
-};
-
-const hitTestFolderItem = (clientX: number, clientY: number) => {
-  const node = document
-    .elementFromPoint(clientX, clientY)
-    ?.closest('[data-folder-item-id]') as HTMLElement | null;
-  return node?.dataset.folderItemId ? { id: node.dataset.folderItemId, element: node } : null;
 };
 
 interface FolderModalProps {
@@ -130,6 +107,8 @@ interface FolderModalProps {
 
 interface DraggableFolderItemProps {
   entry: FolderEntry;
+  index: number;
+  group: string;
   isLightSurface: boolean;
   onOpen: () => void;
   onMoveOut: () => void;
@@ -138,22 +117,46 @@ interface DraggableFolderItemProps {
 
 const DraggableFolderItem: React.FC<DraggableFolderItemProps> = ({
   entry,
+  index,
+  group,
   isLightSurface,
   onOpen,
   onMoveOut,
   onDelete,
 }) => {
-  const { ref: draggableRef, isDragging } = useDraggable({ id: entry.id });
-  const { ref: droppableRef } = useDroppable({ id: entry.id });
+  const isFolder = entry.type === 'folder';
+  const dragId = encodeFolderDragId(
+    isFolder ? FOLDER_ITEM_FOLDER_DRAG_PREFIX : FOLDER_ITEM_SITE_DRAG_PREFIX,
+    entry.id,
+  );
+  const dropId = encodeFolderDragId(FOLDER_ITEM_CONTAINER_DROP_PREFIX, entry.id);
+  const {
+    ref: sortableRef,
+    isDragging,
+    isDropTarget: isSortTarget,
+  } = useSortable({
+    id: dragId,
+    index,
+    group: `${group}:${isFolder ? 'folder' : 'site'}`,
+    type: isFolder ? FOLDER_DRAG_TYPE_FOLDER : FOLDER_DRAG_TYPE_SITE,
+    accept: isFolder ? FOLDER_DRAG_TYPE_FOLDER : FOLDER_DRAG_TYPE_SITE,
+  });
+  const { ref: containerRef, isDropTarget: isContainerTarget } = useDroppable({
+    id: dropId,
+    accept: FOLDER_DRAG_TYPE_SITE,
+    disabled: !isFolder,
+  });
+  const highlighted = isSortTarget || isContainerTarget;
 
   return (
     <div
       ref={(node) => {
-        draggableRef(node);
-        droppableRef(node);
+        sortableRef(node);
+        containerRef(node);
       }}
-      data-folder-item-id={entry.id}
-      className={`group relative ${isDragging ? 'opacity-40' : ''}`}
+      className={`group relative rounded-xl transition-colors ${
+        isDragging ? 'cursor-grabbing opacity-50' : 'cursor-pointer'
+      } ${highlighted ? 'bg-blue-500/10' : ''}`}
     >
       <DesktopTile
         title={entry.type === 'folder' ? entry.name : entry.title}
@@ -161,7 +164,7 @@ const DraggableFolderItem: React.FC<DraggableFolderItemProps> = ({
         isLightSurface={isLightSurface}
         tooltip={entry.type === 'site' ? entry.title : entry.name}
         onOpen={onOpen}
-        dragCursor
+        dragging={isDragging}
         icon={
           entry.type === 'folder' ? (
             <FolderTilePreview folder={entry} isLightSurface={isLightSurface} />
@@ -209,8 +212,7 @@ export const FolderModal: React.FC<FolderModalProps> = ({
   const [modalSize, setModalSize] = useState<FavoritesModalSize>(loadModalSize);
   const [editingName, setEditingName] = useState(false);
   const [draftName, setDraftName] = useState(folder.name);
-  const suppressClickRef = useRef(false);
-  const suppressTimerRef = useRef<number | null>(null);
+  const dragEndAtRef = useRef(0);
   const inputRef = useRef<HTMLInputElement>(null);
   const modalRef = useRef<HTMLDivElement>(null);
   const folderRef = useRef(folder);
@@ -221,21 +223,15 @@ export const FolderModal: React.FC<FolderModalProps> = ({
     managerRef.current = manager;
   }, []);
 
-  const suppressNextClick = () => {
-    suppressClickRef.current = true;
-    if (suppressTimerRef.current !== null) window.clearTimeout(suppressTimerRef.current);
-    suppressTimerRef.current = window.setTimeout(() => {
-      suppressClickRef.current = false;
-      suppressTimerRef.current = null;
-    }, 200);
-  };
-
-  useEffect(
-    () => () => {
-      if (suppressTimerRef.current !== null) window.clearTimeout(suppressTimerRef.current);
-    },
-    [],
-  );
+  const sortIndexes = useMemo(() => {
+    const map = new Map<string, number>();
+    let folderIndex = 0;
+    let siteIndex = 0;
+    for (const entry of folder.items) {
+      map.set(entry.id, entry.type === 'folder' ? folderIndex++ : siteIndex++);
+    }
+    return map;
+  }, [folder.items]);
 
   useEffect(() => saveModalSize(modalSize), [modalSize]);
 
@@ -285,10 +281,7 @@ export const FolderModal: React.FC<FolderModalProps> = ({
   };
 
   const handleOpenEntry = (entry: FolderEntry) => {
-    if (suppressClickRef.current) {
-      suppressClickRef.current = false;
-      return;
-    }
+    if (Date.now() - dragEndAtRef.current < 250) return;
     if (entry.type === 'folder') {
       onSelectFolder(entry.id);
     } else {
@@ -308,8 +301,23 @@ export const FolderModal: React.FC<FolderModalProps> = ({
   };
 
   const renderDragOverlay = (source: { id: string | number }) => {
-    const entry = folderRef.current.items.find((it) => it.id === String(source.id));
-    return entry ? <DragMirror entry={entry} isLightSurface={isLightSurface} /> : null;
+    const parsed = parseFolderDragId(source.id);
+    const entry =
+      parsed && parsed.kind !== 'container'
+        ? folderRef.current.items.find((it) => it.id === parsed.key)
+        : undefined;
+    if (!entry) return null;
+    const label = entry.type === 'folder' ? entry.name : entry.title;
+    return (
+      <div className="flex items-center gap-2.5 max-w-[280px] px-3 py-2 rounded-xl border border-blue-500/30 bg-transparent shadow-xl text-sm">
+        {entry.type === 'site' ? (
+          <SiteIcon title={entry.title} url={entry.url} size="sm" />
+        ) : (
+          <Folder className="w-4 h-4 text-amber-500 shrink-0" />
+        )}
+        <span className="truncate">{label}</span>
+      </div>
+    );
   };
 
   const sizeMeta = MODAL_SIZE_META[modalSize];
@@ -319,65 +327,56 @@ export const FolderModal: React.FC<FolderModalProps> = ({
       sensors={FOLDER_SENSORS}
       onDragStart={() => {
         handedOffRef.current = false;
-        suppressNextClick();
       }}
       onDragMove={(event) => {
         if (handedOffRef.current || !onHandoffDesktopItem) return;
-        const sourceId =
-          event.operation.source?.id != null ? String(event.operation.source.id) : null;
-        if (!sourceId) return;
+        const source = parseFolderDragId(event.operation.source?.id);
+        if (!source || source.kind === 'container') return;
         const native = event.nativeEvent as PointerEvent | undefined;
         const x = native?.clientX ?? event.operation.position.current.x;
         const y = native?.clientY ?? event.operation.position.current.y;
         if (isInsideModal(x, y)) return;
         handedOffRef.current = true;
+        onMoveItemOutToDesktop(source.key);
         managerRef.current?.actions.stop({ canceled: true });
-        onMoveItemOutToDesktop(sourceId);
-        onHandoffDesktopItem(sourceId, x, y, native?.pointerId ?? 1);
+        onHandoffDesktopItem(source.key, x, y, native?.pointerId ?? 1);
       }}
       onDragEnd={(event) => {
         if (handedOffRef.current) {
           handedOffRef.current = false;
           return;
         }
-        const sourceId =
-          event.operation.source?.id != null ? String(event.operation.source.id) : null;
-        const native = event.nativeEvent as MouseEvent | null;
-        const hasCoordinates =
-          native != null && typeof native.clientX === 'number' && typeof native.clientY === 'number';
-        const clientX = hasCoordinates
-          ? native.clientX
-          : event.operation.position.current.x;
-        const clientY = hasCoordinates
-          ? native.clientY
-          : event.operation.position.current.y;
+        dragEndAtRef.current = Date.now();
+        const source = parseFolderDragId(event.operation.source?.id);
+        const target = parseFolderDragId(event.operation.target?.id);
+        const native = event.nativeEvent as MouseEvent | undefined;
+        const x = native?.clientX ?? event.operation.position.current.x;
+        const y = native?.clientY ?? event.operation.position.current.y;
 
-        if (!event.canceled && sourceId) {
-          if (hasCoordinates && !isInsideModal(native.clientX, native.clientY)) {
-            onMoveItemOutToDesktop(sourceId);
-          } else {
-            const target = resolveDropTarget(
-              sourceId,
-              event.operation.target ?? hitTestFolderItem(clientX, clientY),
-              clientX,
-              folderRef.current.items,
-            );
-            if (target && sourceId !== target.id) {
-              if (target.mode === 'inside') {
-                onMoveItemIntoFolder(sourceId, target.id);
-              } else {
-                onReorderInFolder(
-                  folderRef.current.id,
-                  sourceId,
-                  target.id,
-                  target.mode === 'after' ? 'after' : 'before',
-                );
-              }
-            }
-          }
+        if (event.canceled || !source || source.kind === 'container') return;
+
+        if (!isInsideModal(x, y)) {
+          onMoveItemOutToDesktop(source.key);
+          return;
         }
 
-        suppressNextClick();
+        if (!target || target.key === source.key) return;
+
+        if (target.kind === 'container') {
+          onMoveItemIntoFolder(source.key, target.key);
+        } else if (source.kind === target.kind) {
+          const items = folderRef.current.items;
+          const fromIndex = items.findIndex((it) => it.id === source.key);
+          const toIndex = items.findIndex((it) => it.id === target.key);
+          if (fromIndex >= 0 && toIndex >= 0 && fromIndex !== toIndex) {
+            onReorderInFolder(
+              folderRef.current.id,
+              source.key,
+              target.key,
+              fromIndex < toIndex ? 'after' : 'before',
+            );
+          }
+        }
       }}
     >
       <DragManagerBridge onManager={setManager} />
@@ -386,7 +385,9 @@ export const FolderModal: React.FC<FolderModalProps> = ({
         animate={{ opacity: 1 }}
         exit={{ opacity: 0 }}
         transition={{ duration: 0.16 }}
-        onClick={onClose}
+        onClick={() => {
+          if (Date.now() - dragEndAtRef.current >= 250) onClose();
+        }}
         className="fixed inset-0 z-50 flex items-center justify-center bg-black/10 dark:bg-black/50 backdrop-blur-xs p-6"
       >
         <motion.div
@@ -510,6 +511,8 @@ export const FolderModal: React.FC<FolderModalProps> = ({
                   <DraggableFolderItem
                     key={entry.id || `folder-item-${index}`}
                     entry={entry}
+                    index={sortIndexes.get(entry.id) ?? index}
+                    group={folder.id}
                     isLightSurface={isLightSurface}
                     onOpen={() => handleOpenEntry(entry)}
                     onMoveOut={() => onMoveItemOutToDesktop(entry.id)}

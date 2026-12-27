@@ -21,7 +21,7 @@ export interface DesktopTileProps {
   moreLabel?: string;
   actions?: React.ReactNode;
   indicators?: React.ReactNode;
-  dragCursor?: boolean;
+  dragging?: boolean;
   className?: string;
 }
 
@@ -42,7 +42,7 @@ export const DesktopTile: React.FC<DesktopTileProps> = ({
   moreLabel = '更多操作',
   actions,
   indicators,
-  dragCursor = false,
+  dragging = false,
   className,
 }) => {
   const labelTextClass = isLightSurface
@@ -53,9 +53,7 @@ export const DesktopTile: React.FC<DesktopTileProps> = ({
     ? 'bg-white/75 border-slate-900/10 hover:bg-white/95 shadow-sm shadow-slate-900/5'
     : 'border-white/15 shadow-lg shadow-black/20';
 
-  const iconButtonCursorClass = dragCursor
-    ? 'cursor-grab active:cursor-grabbing'
-    : 'cursor-pointer';
+  const iconButtonCursorClass = dragging ? 'cursor-grabbing' : 'cursor-pointer';
 
   // 网页磁贴的图标统一由共用组件渲染，确保桌面、文件夹、收藏夹三处完全一致。
   const renderedIcon =

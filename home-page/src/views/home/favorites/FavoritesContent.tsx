@@ -86,7 +86,7 @@ const DraggableFolderItem: React.FC<DraggableFolderItemProps> = ({
       }}
       title={title}
       onClick={onClick}
-      className={`${className} transition-colors ${isDragging ? 'opacity-50' : ''} ${
+      className={`${className} transition-colors ${isDragging ? 'cursor-grabbing opacity-50' : 'cursor-pointer'} ${
         highlighted ? 'bg-blue-500/10' : ''
       }`}
     >
@@ -124,7 +124,7 @@ const DraggableBookmarkItem: React.FC<DraggableBookmarkItemProps> = ({
       ref={ref}
       title={title}
       onClick={onClick}
-      className={`${className} transition-colors ${isDragging ? 'opacity-50' : ''} ${
+      className={`${className} transition-colors ${isDragging ? 'cursor-grabbing opacity-50' : 'cursor-pointer'} ${
         isDropTarget && !droppableDisabled ? 'bg-blue-500/10' : ''
       }`}
     >
@@ -242,7 +242,7 @@ export const FavoritesContent: React.FC<FavoritesContentProps> = ({ controller }
           droppableDisabled={bookmarksLocked}
           title="点击打开目录，拖拽到弹窗外即可添加到桌面"
           onClick={() => openFolder(node)}
-          className="group relative flex items-center justify-between gap-3 py-3.5 px-1 cursor-grab active:cursor-grabbing rounded-xl"
+          className="group relative flex items-center justify-between gap-3 py-3.5 px-1 rounded-xl"
         >
           <div className="flex items-center gap-3 min-w-0">
             <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-amber-500/12 text-amber-600 dark:text-amber-400">
@@ -294,7 +294,7 @@ export const FavoritesContent: React.FC<FavoritesContentProps> = ({ controller }
             : '点击打开链接，拖拽到弹窗外即可添加到桌面'
         }
         onClick={() => handleBookmarkClick(bm.url)}
-        className="group relative flex items-center justify-between gap-3 py-3.5 px-1 cursor-grab active:cursor-grabbing"
+        className="group relative flex items-center justify-between gap-3 py-3.5 px-1"
       >
         <div className="flex items-center gap-3 min-w-0">
           <SiteIcon title={bm.title} url={bm.url} size="sm" />
@@ -340,7 +340,7 @@ export const FavoritesContent: React.FC<FavoritesContentProps> = ({ controller }
           index={index}
           group={getSortGroup(node.key)}
           droppableDisabled={bookmarksLocked}
-          className="relative cursor-grab active:cursor-grabbing rounded-xl"
+          className="relative rounded-xl"
         >
           <DesktopTile
             title={node.name}
@@ -394,7 +394,7 @@ export const FavoritesContent: React.FC<FavoritesContentProps> = ({ controller }
             index={index}
             group={getSortGroup(bm.id)}
             droppableDisabled={bookmarksLocked}
-            className="relative cursor-grab active:cursor-grabbing"
+            className="relative"
           >
             <DesktopTile
               title={bm.title}

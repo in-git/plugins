@@ -14,6 +14,8 @@ export interface SyncVersion {
   label: string;
   createdAt: number;
   snapshot: SyncSnapshot;
+  osType?: string | null;
+  browserType?: string | null;
 }
 
 export interface SyncHistory {
@@ -23,7 +25,12 @@ export interface SyncHistory {
 
 export interface SyncHistoryApi {
   fetchHistory(token: string): Promise<SyncHistory>;
-  appendVersion(token: string, snapshot: SyncSnapshot, label: string): Promise<SyncHistory>;
+  appendVersion(
+    token: string,
+    snapshot: SyncSnapshot,
+    label: string,
+    clientMeta: { osType: string; browserType: string }
+  ): Promise<SyncHistory>;
   rollbackTo(token: string, versionId: string): Promise<SyncHistory>;
   deleteVersion(token: string, versionId: string): Promise<SyncHistory>;
 }
@@ -34,10 +41,10 @@ export const syncHistoryApi: SyncHistoryApi = {
   fetchHistory(token) {
     return apiRequest<SyncHistory>(HISTORY_PATH, {}, token);
   },
-  appendVersion(token, snapshot, label) {
+  appendVersion(token, snapshot, label, clientMeta) {
     return apiRequest<SyncHistory>(
       HISTORY_PATH,
-      { method: 'POST', body: JSON.stringify({ snapshot, label }) },
+      { method: 'POST', body: JSON.stringify({ snapshot, label, ...clientMeta }) },
       token
     );
   },

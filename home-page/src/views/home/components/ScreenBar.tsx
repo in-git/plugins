@@ -24,6 +24,9 @@ interface ScreenBarProps {
 
 type DropTarget = { id: string; position: 'before' | 'after' };
 
+const screenBarBackground = (isLightSurface: boolean) =>
+  isLightSurface ? 'rgba(255, 255, 255, 0.8)' : 'rgba(255, 255, 255, 0.1)';
+
 const SCREEN_SENSORS = [
   PointerSensor.configure({
     activationConstraints: [new PointerActivationConstraints.Distance({ value: 6 })],
@@ -69,7 +72,7 @@ const DraggableScreen: React.FC<DraggableScreenProps> = ({
   onClick,
   onEdit,
 }) => {
-  const { ref: draggableRef } = useDraggable({ id: screen.id });
+  const { ref: draggableRef, isDragging } = useDraggable({ id: screen.id });
   const { ref: droppableRef } = useDroppable({ id: screen.id });
 
   return (
@@ -95,18 +98,23 @@ const DraggableScreen: React.FC<DraggableScreenProps> = ({
         onClick={onClick}
         aria-current={active ? 'true' : undefined}
         className={cn(
-          'relative flex h-9 max-w-[168px] cursor-grab items-center gap-2 rounded-xl border border-transparent px-2.5 text-xs transition-colors duration-150 active:cursor-grabbing focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500',
+          'relative flex h-9 max-w-[168px] items-center gap-2 rounded-xl border border-transparent px-2.5 text-xs transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500',
+          isDragging ? 'cursor-grabbing' : 'cursor-pointer',
           isLightSurface
             ? active
-              ? 'bg-white/80 hover:bg-white'
+              ? 'bg-[var(--app-screen-bar-surface)] hover:brightness-110'
               : 'bg-white/40 opacity-75 hover:border-blue-400/40 hover:bg-blue-500/15 hover:text-slate-900 hover:opacity-100 hover:shadow-sm'
             : active
-              ? 'bg-white/10 hover:bg-white/15'
+              ? 'bg-[var(--app-screen-bar-surface)] hover:brightness-110'
               : 'bg-white/5 opacity-75 hover:border-blue-400/40 hover:bg-blue-500/30 hover:text-white hover:opacity-100 hover:shadow-sm'
         )}
       >
         <span className="flex h-4 w-4 shrink-0 items-center justify-center">
-          <ScreenIcon icon={screen.icon} isLightSurface={isLightSurface} />
+          <ScreenIcon
+            icon={screen.icon}
+            isLightSurface={isLightSurface}
+            color={screenBarBackground(isLightSurface)}
+          />
         </span>
         <span className="min-w-0 flex-1 truncate text-left">{screen.title}</span>
       </button>
@@ -234,8 +242,8 @@ export const ScreenBar: React.FC<ScreenBarProps> = ({
       <div className="flex w-full justify-center">
         <div
           style={{
-            backgroundColor: 'var(--app-screen-bar-surface)',
             color: 'var(--app-surface-text)',
+            backgroundColor: screenBarBackground(isLightSurface),
           }}
           className={`desk-scroll flex max-w-full items-center gap-2 overflow-x-auto rounded-[17px] border px-[8px] py-[8px] backdrop-blur-lg ${
             isLightSurface

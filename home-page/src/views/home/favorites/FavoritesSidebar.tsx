@@ -55,7 +55,7 @@ const DraggableTreeRow: React.FC<DraggableTreeRowProps> = ({
         droppableRef(node);
       }}
       style={style}
-      className={`${className} ${isDragging ? 'opacity-50' : ''} ${
+      className={`${className} ${isDragging ? 'cursor-grabbing opacity-50' : 'cursor-pointer'} ${
         isDropTarget ? '!bg-blue-500/20 !text-blue-700 dark:!text-blue-300' : ''
       }`}
     >
@@ -125,7 +125,7 @@ export const FavoritesSidebar: React.FC<FavoritesSidebarProps> = ({ controller }
             nodeKey={node.key}
             style={{ paddingLeft: 8 + depth * 14 }}
             droppableDisabled={bookmarksLocked}
-            className={`group flex items-center rounded-xl text-xs  transition-colors cursor-grab active:cursor-grabbing ${
+            className={`group flex items-center rounded-xl text-xs  transition-colors ${
               active
                 ? 'bg-blue-600 text-white'
                 : 'text-slate-600 dark:text-[var(--app-dark-muted)] hover:bg-black/5 dark:hover:bg-white/10'

@@ -23,7 +23,6 @@ export interface HomeSyncController {
   error: string | null;
   history: SyncHistory;
   activeVersionId: string | null;
-  clientMeta: { osType: string; browserType: string } | null;
   selectVersion: (versionId: string) => Promise<void>;
   deleteVersion: (versionId: string) => Promise<void>;
   recordVersion: (label?: string) => Promise<void>;
@@ -55,6 +54,7 @@ export const STORAGE_KEYS = {
   items: 'wenlong_home_items_v2',
   screens: 'wenlong_home_screens_v1',
   settings: 'wenlong_home_settings_v1',
+  settingsUpdatedAt: 'wenlong_home_settings_updated_at_v1',
   syncedSnapshot: 'wenlong_home_synced_snapshot_v1',
 };
 
@@ -92,6 +92,10 @@ export function clearStored(key: string) {
   } catch {
     // Ignore storage errors
   }
+}
+
+export function markSettingsUpdated() {
+  saveStored(STORAGE_KEYS.settingsUpdatedAt, Date.now());
 }
 
 function filterRemovedActions(items: DesktopItem[]): DesktopItem[] {

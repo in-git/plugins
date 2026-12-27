@@ -7,6 +7,7 @@ import {
   HomeLatestState,
   STORAGE_KEYS,
   loadStored,
+  markSettingsUpdated,
   saveStored,
 } from './controller/homeControllerShared';
 import { useHomeAppearance } from './controller/useHomeAppearance';
@@ -96,6 +97,7 @@ export function useHomePageController() {
     const handleStorage = (event: StorageEvent) => {
       if (event.storageArea !== window.localStorage) return;
       if (event.key === STORAGE_KEYS.settings) {
+        markSettingsUpdated();
         setSettings({
           ...DEFAULT_SETTINGS,
           ...loadStored<Partial<AppSettings>>(STORAGE_KEYS.settings, {}),

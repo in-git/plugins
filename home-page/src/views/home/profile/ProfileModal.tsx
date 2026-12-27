@@ -67,7 +67,13 @@ function formatVersionTime(timestamp: number): string {
   });
 }
 
-function ClientMetaIcons({ osType, browserType }: { osType?: string; browserType?: string }) {
+function ClientMetaIcons({
+  osType,
+  browserType,
+}: {
+  osType?: string | null;
+  browserType?: string | null;
+}) {
   const OsIcon =
     osType === 'macOS'
       ? Apple
@@ -79,7 +85,7 @@ function ClientMetaIcons({ osType, browserType }: { osType?: string; browserType
   const BrowserIcon =
     browserType === 'Chrome' ? Chrome : browserType === 'Safari' ? Compass : Globe;
   return (
-    <div className="flex items-center gap-3 text-[11px] text-slate-400 dark:text-[var(--app-dark-muted)]">
+    <span className="flex items-center gap-3 text-[11px] text-slate-400 dark:text-[var(--app-dark-muted)]">
       {osType && (
         <span className="flex items-center gap-1">
           <OsIcon className="w-3 h-3" />
@@ -92,7 +98,7 @@ function ClientMetaIcons({ osType, browserType }: { osType?: string; browserType
           {browserType}
         </span>
       )}
-    </div>
+    </span>
   );
 }
 
@@ -633,12 +639,6 @@ export const ProfileModal: React.FC<ProfileModalProps> = ({ isOpen, auth, sync, 
                           <RefreshCw className={cn('w-3.5 h-3.5', refreshingHistory && 'animate-spin')} />
                         </button>
                       </div>
-                      {(sync.clientMeta?.osType || sync.clientMeta?.browserType) && (
-                        <ClientMetaIcons
-                          osType={sync.clientMeta?.osType}
-                          browserType={sync.clientMeta?.browserType}
-                        />
-                      )}
                       <div className="max-h-60 overflow-y-auto desk-scroll space-y-1 pr-0.5">
                         {sync.history.versions.length === 0 && (
                           <div className="py-6 text-center text-xs text-slate-400 dark:text-[var(--app-dark-muted)]">
@@ -668,6 +668,10 @@ export const ProfileModal: React.FC<ProfileModalProps> = ({ isOpen, auth, sync, 
                                   <span className="text-xs  truncate">{formatVersionTime(version.createdAt)}</span>
                                 </span>
                                 <span className="flex items-center gap-2 shrink-0 text-[11px] text-slate-400 dark:text-[var(--app-dark-muted)]">
+                                  <ClientMetaIcons
+                                    osType={version.osType}
+                                    browserType={version.browserType}
+                                  />
                                   {active && <span className="text-blue-600 dark:text-blue-400">当前</span>}
                                 </span>
                               </button>

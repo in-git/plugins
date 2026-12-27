@@ -94,7 +94,8 @@ export const ScreenIcon: React.FC<{
   icon: string;
   isLightSurface?: boolean;
   className?: string;
-}> = ({ icon, isLightSurface = false, className }) => {
+  color?: string;
+}> = ({ icon, isLightSurface = false, className, color }) => {
   if (isImageScreenIcon(icon)) {
     return (
       <img
@@ -105,8 +106,16 @@ export const ScreenIcon: React.FC<{
     );
   }
   const Icon = ICON_MAP.get(icon) ?? Monitor;
-  const color = isLightSurface
-    ? 'var(--app-accent)'
-    : 'color-mix(in srgb, var(--app-accent) 76%, white)';
-  return <Icon className={cn('h-4 w-4 shrink-0', className)} style={{ color }} fill="currentColor" />;
+  const iconColor =
+    color ??
+    (isLightSurface
+      ? 'var(--app-accent)'
+      : 'color-mix(in srgb, var(--app-accent) 76%, white)');
+  return (
+    <Icon
+      className={cn('h-4 w-4 shrink-0', className)}
+      style={{ color: iconColor }}
+      fill="currentColor"
+    />
+  );
 };

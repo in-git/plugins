@@ -11,6 +11,7 @@ import {
   themePresetToSettings,
 } from '../../../data/themePresets';
 import { fetchRemoteThemes, normalizeSurfaceTextColor } from '../../../services/themeApi';
+import { markSettingsUpdated } from './homeControllerShared';
 import { AppSettings } from '../../../types';
 import { preloadWallpapers } from '../../../utils/wallpaperLoader';
 
@@ -176,6 +177,7 @@ export function useHomeAppearance({
   }, [settings.customWallpaperUrl, settings.wallpaperId]);
 
   const handleUpdateSettings = useCallback((patch: Partial<AppSettings>) => {
+    markSettingsUpdated();
     setSettings((prev) => ({ ...prev, ...patch }));
   }, [setSettings]);
 

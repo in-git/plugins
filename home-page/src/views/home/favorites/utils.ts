@@ -55,9 +55,9 @@ export function loadModalSize(): FavoritesModalSize {
     const raw = window.localStorage.getItem(MODAL_SIZE_KEY);
     return MODAL_SIZE_ORDER.includes(raw as FavoritesModalSize)
       ? (raw as FavoritesModalSize)
-      : 'large';
+      : 'medium';
   } catch {
-    return 'large';
+    return 'medium';
   }
 }
 

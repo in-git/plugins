@@ -14,6 +14,7 @@ import {
   STORAGE_KEYS,
   clearStored,
   loadStored,
+  markSettingsUpdated,
   resolveRemoteScreens,
   saveStored,
   serializeSnapshot,
@@ -43,7 +44,6 @@ export function useHomeSync({
   const [syncStatus, setSyncStatus] = useState<HomeSyncStatus>('idle');
   const [syncError, setSyncError] = useState<string | null>(null);
   const [syncHistory, setSyncHistory] = useState<SyncHistory>({ versions: [], pointer: -1 });
-  const [clientMeta, setClientMeta] = useState<{ osType: string; browserType: string } | null>(null);
 
   const lastSyncedSnapshotRef = useRef<string | null>(
     loadStored<string | null>(STORAGE_KEYS.syncedSnapshot, null)
@@ -58,14 +58,20 @@ export function useHomeSync({
   }, []);
 
   const applyRemoteConfig = useCallback(
-    (remote: RemoteHomeConfig) => {
-      const { screens: localScreens, activeScreenId: localActiveScreenId } = latestRef.current;
+    (remote: RemoteHomeConfig, preferLocalSettings = false) => {
+      const state = latestRef.current;
+      const { screens: localScreens, activeScreenId: localActiveScreenId } = state;
       const { screens: nextScreens, activeScreenId: nextActiveScreenId } = resolveRemoteScreens(
         remote,
         localScreens,
         localActiveScreenId
       );
-      const nextSettings: AppSettings = { ...DEFAULT_SETTINGS, ...(remote.settings ?? {}) };
+      const localUpdatedAt = loadStored<number>(STORAGE_KEYS.settingsUpdatedAt, 0);
+      const remoteUpdatedAt = remote.clientUpdatedAt ?? 0;
+      const nextSettings: AppSettings =
+        preferLocalSettings && localUpdatedAt > remoteUpdatedAt
+          ? state.settings
+          : { ...DEFAULT_SETTINGS, ...(remote.settings ?? {}) };
       markSynced(
         serializeSnapshot({
           ...latestRef.current,
@@ -77,11 +83,6 @@ export function useHomeSync({
       needsPullRef.current = false;
       setSyncError(null);
       setSyncStatus('synced');
-      setClientMeta(
-        remote.osType && remote.browserType
-          ? { osType: remote.osType, browserType: remote.browserType }
-          : null
-      );
       setScreens(nextScreens);
       setActiveScreenId(nextActiveScreenId);
       setOpenFolderId(null);
@@ -159,7 +160,7 @@ export function useHomeSync({
         setSyncStatus('idle');
         return;
       }
-      applyRemoteConfig(remote);
+      applyRemoteConfig(remote, true);
     } catch (cause) {
       needsPullRef.current = true;
       setSyncStatus('error');
@@ -173,7 +174,6 @@ export function useHomeSync({
     if (auth.loading) return;
     if (!auth.user || !auth.jwt) {
       markSynced(null);
-      setClientMeta(null);
       setSyncError(null);
       setSyncStatus('idle');
       return;
@@ -204,11 +204,6 @@ export function useHomeSync({
       const result = await saveHomeConfig(jwt, buildPayload(state, '上传配置'));
       if (latestRef.current.jwt !== jwt || latestRef.current.userId !== userId) return false;
       markSynced(serializeSnapshot(state));
-      setClientMeta(
-        result.osType && result.browserType
-          ? { osType: result.osType, browserType: result.browserType }
-          : getClientMeta()
-      );
       setSyncStatus('synced');
       if (result.history) {
         const nextHistory = result.history;
@@ -257,7 +252,6 @@ export function useHomeSync({
   useEffect(() => {
     if (auth.loading || !auth.user || !auth.jwt) {
       setSyncHistory({ versions: [], pointer: -1 });
-      setClientMeta(null);
       return;
     }
     let active = true;
@@ -280,6 +274,7 @@ export function useHomeSync({
       const index = syncHistory.versions.findIndex((version) => version.id === versionId);
       if (index < 0) return;
       const { snapshot } = syncHistory.versions[index];
+      markSettingsUpdated();
       const nextSettings: AppSettings = { ...DEFAULT_SETTINGS, ...(snapshot.settings ?? {}) };
       setSyncHistory((current) => ({ ...current, pointer: index }));
       setScreens(snapshot.screens);
@@ -314,7 +309,9 @@ export function useHomeSync({
         settings: state.settings,
       };
       try {
-        setSyncHistory(await syncHistoryApi.appendVersion(jwt, snapshot, label));
+        setSyncHistory(
+          await syncHistoryApi.appendVersion(jwt, snapshot, label, getClientMeta())
+        );
       } catch (cause) {
         setSyncError(cause instanceof Error ? cause.message : '保存记录失败');
       }
@@ -339,7 +336,6 @@ export function useHomeSync({
     error: syncError,
     history: syncHistory,
     activeVersionId: syncHistory.versions[syncHistory.pointer]?.id ?? null,
-    clientMeta,
     selectVersion: selectSyncVersion,
     deleteVersion: deleteSyncVersion,
     recordVersion: recordSyncVersion,

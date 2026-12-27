@@ -12,6 +12,7 @@ import { normalizeUrl } from '../../../utils/url';
 import {
   DEFAULT_SCREEN_ID,
   createDefaultScreen,
+  markSettingsUpdated,
   normalizeScreens,
 } from './homeControllerShared';
 
@@ -82,6 +83,7 @@ export function useHomeData({
         setActiveScreenId(nextActiveScreenId);
         setOpenFolderId(null);
         if (parsed.settings) {
+          markSettingsUpdated();
           setSettings((prev) => ({
             ...prev,
             ...parsed.settings,
@@ -102,6 +104,7 @@ export function useHomeData({
     setScreens(nextScreens);
     setActiveScreenId(DEFAULT_SCREEN_ID);
     const defaultPreset = getDefaultThemePreset(themePresets);
+    markSettingsUpdated();
     setSettings(
       defaultPreset
         ? { ...DEFAULT_SETTINGS, ...themePresetToSettings(defaultPreset) }
