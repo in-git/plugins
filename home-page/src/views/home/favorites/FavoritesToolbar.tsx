@@ -12,7 +12,7 @@ import {
   X,
 } from 'lucide-react';
 import { Button, HintTooltip } from '../../../components/ui';
-import { ALL_KEY } from './constants';
+import { ALL_KEY, CLOUD_KEY } from './constants';
 import { AddedFilter } from './types';
 import { FavoritesController } from './useFavoritesController';
 
@@ -35,6 +35,7 @@ export const FavoritesToolbar: React.FC<FavoritesToolbarProps> = ({ controller }
     requestUnlockWarning,
     breadcrumbs,
     goUp,
+    selectedKey,
     setSelectedKey,
     setNewBrowserFolderOpen,
   } = controller;
@@ -193,7 +194,7 @@ export const FavoritesToolbar: React.FC<FavoritesToolbarProps> = ({ controller }
               size="sm"
               variant="ghost"
               aria-label="新建浏览器文件夹"
-              disabled={bookmarksLocked}
+              disabled={bookmarksLocked || selectedKey === CLOUD_KEY}
               onClick={() => setNewBrowserFolderOpen(true)}
               className="ml-auto shrink-0 gap-1 text-slate-500 dark:text-[var(--app-dark-muted)]"
             >

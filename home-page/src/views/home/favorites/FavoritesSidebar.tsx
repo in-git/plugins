@@ -97,6 +97,7 @@ export const FavoritesSidebar: React.FC<FavoritesSidebarProps> = ({ controller }
     bookmarks,
     trashEntries,
     bookmarkTree,
+    cloudRoot,
     folderCount,
     selectedKey,
     setSelectedKey,
@@ -154,11 +155,7 @@ export const FavoritesSidebar: React.FC<FavoritesSidebarProps> = ({ controller }
                   )
                 ) : null}
               </span>
-              {node.key === CLOUD_KEY ? (
-                <Cloud className="w-3.5 h-3.5 shrink-0 opacity-75" />
-              ) : (
-                <Folder className="w-3.5 h-3.5 shrink-0 opacity-75" />
-              )}
+              <Folder className="w-3.5 h-3.5 shrink-0 opacity-75" />
               <span className="truncate flex-1 text-left">
                 {node.name} ({node.count})
               </span>
@@ -217,6 +214,19 @@ export const FavoritesSidebar: React.FC<FavoritesSidebarProps> = ({ controller }
         style={{ width: sidebarWidth }}
         className="shrink-0 border-r border-[var(--app-modal-border)] p-4 overflow-y-auto desk-scroll bg-[var(--app-modal-sidebar)]"
       >
+        <button
+          type="button"
+          onClick={() => setSelectedKey(CLOUD_KEY)}
+          className={`w-full flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs  transition-colors ${
+            selectedKey === CLOUD_KEY
+              ? 'bg-blue-600 text-white'
+              : 'text-slate-600 dark:text-[var(--app-dark-muted)] hover:bg-black/5 dark:hover:bg-white/10'
+          }`}
+        >
+          <Cloud className="w-3.5 h-3.5 shrink-0 opacity-75" />
+          <span className="truncate text-left">云端收藏夹 ({cloudRoot.count})</span>
+        </button>
+        <div className="my-2 border-t border-slate-200/70 dark:border-[var(--app-dark-border)]" />
         <div className="mb-2 text-xs  text-slate-500 dark:text-[var(--app-dark-muted)]">
           收藏目录 ({folderCount})
         </div>

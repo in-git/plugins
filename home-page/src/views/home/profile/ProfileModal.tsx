@@ -274,12 +274,10 @@ export const ProfileModal: React.FC<ProfileModalProps> = ({
     }
   };
 
-  const handleUpload = async () => {
+  const handleUpload = () => {
     if (configBusy) return;
-    setConfigBusy(true);
-    const ok = await sync.upload();
-    setConfigBusy(false);
-    showToast(ok ? '已上传到云端' : '上传失败');
+    setUploadBookmarksChecked(false);
+    setSyncBookmarksOpen(true);
   };
 
   const handleConfirmConfig = async () => {
@@ -289,13 +287,16 @@ export const ProfileModal: React.FC<ProfileModalProps> = ({
   };
 
   const handleConfirmSyncBookmarks = async () => {
-    if (!uploadBookmarksChecked || configBusy) return;
+    if (configBusy) return;
+    const withBookmarks = uploadBookmarksChecked;
     setSyncBookmarksOpen(false);
     setUploadBookmarksChecked(false);
     setConfigBusy(true);
-    const ok = await sync.syncBookmarks({ bookmarks, tree: browserBookmarkTree });
+    const ok = withBookmarks
+      ? await sync.syncBookmarks({ bookmarks, tree: browserBookmarkTree })
+      : await sync.upload();
     setConfigBusy(false);
-    showToast(ok ? '收藏夹已同步到云端' : '同步收藏夹失败');
+    showToast(ok ? (withBookmarks ? '收藏夹已同步到云端' : '已上传到云端') : '上传失败');
   };
 
   const loadingText = submitting
@@ -658,7 +659,7 @@ export const ProfileModal: React.FC<ProfileModalProps> = ({
                         variant="outline"
                         size="sm"
                         disabled={submitting || configBusy || sync.status === 'syncing'}
-                        onClick={() => void handleUpload()}
+                        onClick={handleUpload}
                       >
                         <Upload className="w-3.5 h-3.5" />
                         上传
@@ -672,19 +673,6 @@ export const ProfileModal: React.FC<ProfileModalProps> = ({
                           同步记录
                         </div>
                         <div className="flex items-center gap-1.5 shrink-0">
-                          <Button
-                            type="button"
-                            variant="outline"
-                            size="sm"
-                            disabled={submitting || configBusy || sync.status === 'syncing'}
-                            onClick={() => {
-                              setUploadBookmarksChecked(false);
-                              setSyncBookmarksOpen(true);
-                            }}
-                          >
-                            <RefreshCw className="w-3.5 h-3.5" />
-                            同步
-                          </Button>
                           <button
                             type="button"
                             aria-label="刷新同步记录"
@@ -813,7 +801,7 @@ export const ProfileModal: React.FC<ProfileModalProps> = ({
           style={{ padding: 0 }}
         >
           <div className="px-6 py-5 space-y-4">
-            <DialogTitle className="text-base">同步收藏夹</DialogTitle>
+            <DialogTitle className="text-base">是否上传收藏夹？</DialogTitle>
             <label className="flex items-center gap-2 text-sm cursor-pointer">
               <input
                 type="checkbox"
@@ -837,11 +825,11 @@ export const ProfileModal: React.FC<ProfileModalProps> = ({
               </Button>
               <Button
                 type="button"
-                disabled={!uploadBookmarksChecked || configBusy}
+                disabled={configBusy}
                 onClick={() => void handleConfirmSyncBookmarks()}
               >
                 {configBusy && <Loader2 className="w-3.5 h-3.5 animate-spin" />}
-                同步
+                上传
               </Button>
             </div>
           </div>
