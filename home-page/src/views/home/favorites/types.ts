@@ -5,6 +5,7 @@ import {
   FolderItem,
 } from '../../../types';
 import { BrowserBookmarkTreeNode, TrashBookmarkEntry } from '../../../services/browserBookmarks';
+import { CloudBookmarksData } from '../../../services/syncHistoryApi';
 
 export type FavoritesViewMode = 'list' | 'grid';
 export type FavoritesModalSize = 'small' | 'medium' | 'large';
@@ -23,6 +24,7 @@ export interface FavoritesModalProps {
   bookmarks: BookmarkEntry[];
   bookmarkFolders: BookmarkFolderEntry[];
   browserBookmarkTree: BrowserBookmarkTreeNode[];
+  cloudBookmarks?: CloudBookmarksData | null;
   trashEntries: TrashBookmarkEntry[];
   desktopItems: DesktopItem[];
   isLightSurface: boolean;

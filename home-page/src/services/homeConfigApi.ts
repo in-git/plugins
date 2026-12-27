@@ -7,7 +7,7 @@ import type {
   VirtualScreen,
 } from '../types';
 import { apiRequest } from './authApi';
-import type { TrashBookmarkEntry } from './browserBookmarks';
+import type { BrowserBookmarkTreeNode, TrashBookmarkEntry } from './browserBookmarks';
 import type { SyncHistory } from './syncHistoryApi';
 
 export interface RemoteHomeConfig {
@@ -33,6 +33,7 @@ export interface HomeConfigPayload {
   settings: AppSettings;
   themePresets?: ThemePreset[];
   bookmarks?: BookmarkEntry[];
+  bookmarkTree?: BrowserBookmarkTreeNode[];
   bookmarkFolders?: BookmarkFolderEntry[];
   trashEntries?: TrashBookmarkEntry[];
   schemaVersion: number;

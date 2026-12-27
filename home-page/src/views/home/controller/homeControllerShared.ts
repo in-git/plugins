@@ -2,8 +2,8 @@ import { MutableRefObject } from 'react';
 import { DEFAULT_SYSTEM_ACTIONS, INITIAL_DESKTOP_ITEMS } from '../../../data/mockData';
 import { ThemePreset } from '../../../data/themePresets';
 import { RemoteHomeConfig } from '../../../services/homeConfigApi';
-import { TrashBookmarkEntry } from '../../../services/browserBookmarks';
-import { SyncHistory } from '../../../services/syncHistoryApi';
+import { BrowserBookmarkTreeNode, TrashBookmarkEntry } from '../../../services/browserBookmarks';
+import { CloudBookmarksData, SyncHistory } from '../../../services/syncHistoryApi';
 import {
   AppSettings,
   BookmarkEntry,
@@ -23,6 +23,8 @@ export interface HomeSyncController {
   error: string | null;
   history: SyncHistory;
   activeVersionId: string | null;
+  cloudBookmarks: CloudBookmarksData | null;
+  syncBookmarks: (bookmarks: CloudBookmarksData) => Promise<boolean>;
   selectVersion: (versionId: string) => Promise<void>;
   deleteVersion: (versionId: string) => Promise<void>;
   recordVersion: (label?: string) => Promise<void>;
@@ -38,6 +40,7 @@ export interface HomeLatestState {
   settings: AppSettings;
   themePresets: ThemePreset[];
   bookmarks: BookmarkEntry[];
+  browserBookmarkTree: BrowserBookmarkTreeNode[];
   bookmarkFolders: BookmarkFolderEntry[];
   trashEntries: TrashBookmarkEntry[];
   jwt: string | null;

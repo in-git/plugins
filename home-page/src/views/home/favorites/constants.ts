@@ -1,5 +1,7 @@
 export const ALL_KEY = '__all__';
 export const TRASH_KEY = '__trash__';
+export const CLOUD_KEY = '__cloud__';
+export const CLOUD_PREFIX = 'cloud:';
 
 export const SIDEBAR_WIDTH_KEY = 'wenlong_home_favorites_sidebar_width_v1';
 export const VIEW_MODE_KEY = 'wenlong_home_favorites_view_mode_v1';

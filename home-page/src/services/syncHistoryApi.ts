@@ -1,7 +1,13 @@
-import type { AppSettings, VirtualScreen } from '../types';
+import type { AppSettings, BookmarkEntry, VirtualScreen } from '../types';
 import { apiRequest } from './authApi';
+import type { BrowserBookmarkTreeNode } from './browserBookmarks';
 
 export const MAX_SYNC_VERSIONS = 20;
+
+export interface CloudBookmarksData {
+  bookmarks: BookmarkEntry[];
+  tree: BrowserBookmarkTreeNode[];
+}
 
 export interface SyncSnapshot {
   screens: VirtualScreen[];
@@ -16,6 +22,7 @@ export interface SyncVersion {
   snapshot: SyncSnapshot;
   osType?: string | null;
   browserType?: string | null;
+  bookmarks?: CloudBookmarksData | null;
 }
 
 export interface SyncHistory {
@@ -29,7 +36,8 @@ export interface SyncHistoryApi {
     token: string,
     snapshot: SyncSnapshot,
     label: string,
-    clientMeta: { osType: string; browserType: string }
+    clientMeta: { osType: string; browserType: string },
+    bookmarks?: CloudBookmarksData
   ): Promise<SyncHistory>;
   rollbackTo(token: string, versionId: string): Promise<SyncHistory>;
   deleteVersion(token: string, versionId: string): Promise<SyncHistory>;
@@ -41,10 +49,13 @@ export const syncHistoryApi: SyncHistoryApi = {
   fetchHistory(token) {
     return apiRequest<SyncHistory>(HISTORY_PATH, {}, token);
   },
-  appendVersion(token, snapshot, label, clientMeta) {
+  appendVersion(token, snapshot, label, clientMeta, bookmarks) {
     return apiRequest<SyncHistory>(
       HISTORY_PATH,
-      { method: 'POST', body: JSON.stringify({ snapshot, label, ...clientMeta }) },
+      {
+        method: 'POST',
+        body: JSON.stringify({ snapshot, label, ...clientMeta, ...(bookmarks ? { bookmarks } : {}) }),
+      },
       token
     );
   },

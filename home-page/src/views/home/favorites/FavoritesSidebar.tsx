@@ -5,13 +5,14 @@ import {
   Check,
   ChevronDown,
   ChevronRight,
+  Cloud,
   Folder,
   Pencil,
   Plus,
   Trash2,
 } from 'lucide-react';
 import { HintTooltip } from '../../../components/ui';
-import { ALL_KEY, TRASH_KEY } from './constants';
+import { ALL_KEY, CLOUD_KEY, CLOUD_PREFIX, TRASH_KEY } from './constants';
 import { BookmarkTreeNode } from './types';
 import { FavoritesController } from './useFavoritesController';
 import {
@@ -118,13 +119,17 @@ export const FavoritesSidebar: React.FC<FavoritesSidebarProps> = ({ controller }
       const hasChildren = node.children.length > 0;
       const active = selectedKey === node.key;
       const added = isFolderAdded(node.key);
+      const isCloud =
+        node.key === CLOUD_KEY ||
+        node.key.startsWith(CLOUD_PREFIX) ||
+        Boolean(node.parentId && node.parentId.startsWith(CLOUD_PREFIX));
 
       return (
         <div key={node.key}>
           <DraggableTreeRow
             nodeKey={node.key}
             style={{ paddingLeft: 8 + depth * 14 }}
-            droppableDisabled={bookmarksLocked}
+            droppableDisabled={bookmarksLocked || isCloud}
             className={`group flex items-center rounded-xl text-xs  transition-colors ${
               active
                 ? 'bg-blue-600 text-white'
@@ -149,30 +154,36 @@ export const FavoritesSidebar: React.FC<FavoritesSidebarProps> = ({ controller }
                   )
                 ) : null}
               </span>
-              <Folder className="w-3.5 h-3.5 shrink-0 opacity-75" />
+              {node.key === CLOUD_KEY ? (
+                <Cloud className="w-3.5 h-3.5 shrink-0 opacity-75" />
+              ) : (
+                <Folder className="w-3.5 h-3.5 shrink-0 opacity-75" />
+              )}
               <span className="truncate flex-1 text-left">
                 {node.name} ({node.count})
               </span>
             </button>
-            <HintTooltip label={bookmarksLocked ? '请先解锁' : '重命名文件夹'} side="top">
-              <button
-                type="button"
-                data-no-drag
-                aria-label="重命名文件夹"
-                disabled={bookmarksLocked}
-                onClick={(e) => {
-                  e.stopPropagation();
-                  setFolderToRename(node);
-                }}
-                className={`mr-0.5 p-1 rounded-md opacity-0 transition-all group-hover:opacity-100 focus-visible:opacity-100 ${
-                  active
-                    ? 'text-white/90 hover:bg-white/15'
-                    : 'text-slate-400 hover:bg-slate-200 dark:hover:bg-[var(--app-dark-surface-soft)] hover:text-blue-600 dark:hover:text-blue-400'
-                }`}
-              >
-                <Pencil className="w-3.5 h-3.5" />
-              </button>
-            </HintTooltip>
+            {!isCloud && (
+              <HintTooltip label={bookmarksLocked ? '请先解锁' : '重命名文件夹'} side="top">
+                <button
+                  type="button"
+                  data-no-drag
+                  aria-label="重命名文件夹"
+                  disabled={bookmarksLocked}
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    setFolderToRename(node);
+                  }}
+                  className={`mr-0.5 p-1 rounded-md opacity-0 transition-all group-hover:opacity-100 focus-visible:opacity-100 ${
+                    active
+                      ? 'text-white/90 hover:bg-white/15'
+                      : 'text-slate-400 hover:bg-slate-200 dark:hover:bg-[var(--app-dark-surface-soft)] hover:text-blue-600 dark:hover:text-blue-400'
+                  }`}
+                >
+                  <Pencil className="w-3.5 h-3.5" />
+                </button>
+              </HintTooltip>
+            )}
             <HintTooltip label={added ? '已添加' : '添加到桌面'} side="top">
               <button
                 type="button"

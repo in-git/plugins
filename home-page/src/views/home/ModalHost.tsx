@@ -97,6 +97,7 @@ export const ModalHost: React.FC<ModalHostProps> = ({
           bookmarks={bookmarks}
           bookmarkFolders={bookmarkFolders}
           browserBookmarkTree={browserBookmarkTree}
+          cloudBookmarks={sync.cloudBookmarks}
           trashEntries={trashEntries}
           desktopItems={desktopItems}
           isLightSurface={isLightSurface}
@@ -131,6 +132,8 @@ export const ModalHost: React.FC<ModalHostProps> = ({
           isOpen
           auth={auth}
           sync={sync}
+          bookmarks={bookmarks}
+          browserBookmarkTree={browserBookmarkTree}
           onClose={actions.closeProfile}
         />
       )}

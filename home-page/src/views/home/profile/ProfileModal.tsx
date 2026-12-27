@@ -4,6 +4,7 @@ import {
   AlertCircle,
   AlertTriangle,
   Apple,
+  Bookmark,
   Chrome,
   Cloud,
   Compass,
@@ -33,6 +34,8 @@ import { Button } from '../../../components/ui/button';
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from '../../../components/ui/dialog';
 import { Input } from '../../../components/ui/input';
 import { translateAuthError } from '../../../services/authApi';
+import type { BookmarkEntry } from '../../../types';
+import type { BrowserBookmarkTreeNode } from '../../../services/browserBookmarks';
 import type { HomeSyncController } from '../useHomePageController';
 import type { AuthSessionController } from './useAuthSession';
 
@@ -40,6 +43,8 @@ interface ProfileModalProps {
   isOpen: boolean;
   auth: AuthSessionController;
   sync: HomeSyncController;
+  bookmarks: BookmarkEntry[];
+  browserBookmarkTree: BrowserBookmarkTreeNode[];
   onClose: () => void;
 }
 
@@ -67,37 +72,54 @@ function formatVersionTime(timestamp: number): string {
   });
 }
 
+function WindowsIcon({ className }: { className?: string }) {
+  return (
+    <svg aria-hidden="true" viewBox="0 0 24 24" fill="currentColor" className={className}>
+      <path d="M3 5.5 11 4.4v7.1H3V5.5Zm9-1.2L21 3v8.5h-9V4.3ZM3 12.5h8v7.1l-8-1.1v-6Zm9 0h9V21l-9-1.2v-7.3Z" />
+    </svg>
+  );
+}
+
+function EdgeIcon({ className }: { className?: string }) {
+  return (
+    <svg aria-hidden="true" viewBox="0 0 24 24" fill="currentColor" className={className}>
+      <path d="M12 2.5c-4.8 0-8.8 3.7-9.3 8.5-.3 2.6.7 5.1 2.7 6.9 1.5 1.4 3.5 2.1 5.5 2.1 3.6 0 6.8-2.2 8-5.5.3-.9.4-1.8.3-2.7-.7 1.3-2 2.1-3.5 2.1-2.3 0-4.1-1.8-4.1-4.1 0-1.8 1.1-3.3 2.7-3.9-1-.6-2.2-.9-3.5-.9-1.8 0-3.4.7-4.6 1.9.3-2.7 2.6-4.8 5.4-4.9 1.9-.1 3.7.7 5 2.1 1-1.1 2.3-1.8 3.7-2-1.5-1.9-3.8-3.1-6.3-3.1Z" />
+    </svg>
+  );
+}
+
 function ClientMetaIcons({
   osType,
   browserType,
+  hasBookmarks,
 }: {
   osType?: string | null;
   browserType?: string | null;
+  hasBookmarks?: boolean;
 }) {
   const OsIcon =
-    osType === 'macOS'
-      ? Apple
-      : osType === 'iOS' || osType === 'Android'
-        ? Smartphone
-        : osType === 'iPadOS'
-          ? Tablet
-          : Monitor;
+    osType === 'Windows'
+      ? WindowsIcon
+      : osType === 'macOS'
+        ? Apple
+        : osType === 'iOS' || osType === 'Android'
+          ? Smartphone
+          : osType === 'iPadOS'
+            ? Tablet
+            : Monitor;
   const BrowserIcon =
-    browserType === 'Chrome' ? Chrome : browserType === 'Safari' ? Compass : Globe;
+    browserType === 'Edge'
+      ? EdgeIcon
+      : browserType === 'Chrome'
+        ? Chrome
+        : browserType === 'Safari'
+          ? Compass
+          : Globe;
   return (
-    <span className="flex items-center gap-3 text-[11px] text-slate-400 dark:text-[var(--app-dark-muted)]">
-      {osType && (
-        <span className="flex items-center gap-1">
-          <OsIcon className="w-3 h-3" />
-          {osType}
-        </span>
-      )}
-      {browserType && (
-        <span className="flex items-center gap-1">
-          <BrowserIcon className="w-3 h-3" />
-          {browserType}
-        </span>
-      )}
+    <span className="flex items-center gap-1.5 text-slate-400 dark:text-[var(--app-dark-muted)]">
+      {osType && <OsIcon className="w-3.5 h-3.5" />}
+      {browserType && <BrowserIcon className="w-3.5 h-3.5" />}
+      {hasBookmarks && <Bookmark className="w-3.5 h-3.5" />}
     </span>
   );
 }
@@ -133,7 +155,14 @@ function GitHubIcon() {
   );
 }
 
-export const ProfileModal: React.FC<ProfileModalProps> = ({ isOpen, auth, sync, onClose }) => {
+export const ProfileModal: React.FC<ProfileModalProps> = ({
+  isOpen,
+  auth,
+  sync,
+  bookmarks,
+  browserBookmarkTree,
+  onClose,
+}) => {
   const {
     user,
     loading,
@@ -158,6 +187,8 @@ export const ProfileModal: React.FC<ProfileModalProps> = ({ isOpen, auth, sync, 
   const [configBusy, setConfigBusy] = useState(false);
   const [switchingVersionId, setSwitchingVersionId] = useState<string | null>(null);
   const [refreshingHistory, setRefreshingHistory] = useState(false);
+  const [syncBookmarksOpen, setSyncBookmarksOpen] = useState(false);
+  const [uploadBookmarksChecked, setUploadBookmarksChecked] = useState(false);
   const [activeTab, setActiveTab] = useState<ProfileTab>('profile');
 
   useEffect(() => {
@@ -173,6 +204,8 @@ export const ProfileModal: React.FC<ProfileModalProps> = ({ isOpen, auth, sync, 
     if (!isOpen) {
       setConfirmAction(null);
       setConfigBusy(false);
+      setSyncBookmarksOpen(false);
+      setUploadBookmarksChecked(false);
     }
   }, [isOpen]);
 
@@ -253,6 +286,16 @@ export const ProfileModal: React.FC<ProfileModalProps> = ({ isOpen, auth, sync, 
     if (confirmAction !== 'logout' || configBusy) return;
     setConfirmAction(null);
     await handleLogout();
+  };
+
+  const handleConfirmSyncBookmarks = async () => {
+    if (!uploadBookmarksChecked || configBusy) return;
+    setSyncBookmarksOpen(false);
+    setUploadBookmarksChecked(false);
+    setConfigBusy(true);
+    const ok = await sync.syncBookmarks({ bookmarks, tree: browserBookmarkTree });
+    setConfigBusy(false);
+    showToast(ok ? '收藏夹已同步到云端' : '同步收藏夹失败');
   };
 
   const loadingText = submitting
@@ -628,16 +671,31 @@ export const ProfileModal: React.FC<ProfileModalProps> = ({ isOpen, auth, sync, 
                           <History className="w-3.5 h-3.5 text-slate-500 dark:text-[var(--app-dark-muted)]" />
                           同步记录
                         </div>
-                        <button
-                          type="button"
-                          aria-label="刷新同步记录"
-                          title="刷新"
-                          disabled={refreshingHistory}
-                          onClick={() => void handleRefreshHistory()}
-                          className="w-7 h-7 rounded-lg grid place-items-center shrink-0 text-slate-400 dark:text-[var(--app-dark-muted)] hover:text-slate-700 dark:hover:text-[var(--app-dark-text)] hover:bg-slate-200/60 dark:hover:bg-white/10 disabled:opacity-40 disabled:pointer-events-none transition-colors"
-                        >
-                          <RefreshCw className={cn('w-3.5 h-3.5', refreshingHistory && 'animate-spin')} />
-                        </button>
+                        <div className="flex items-center gap-1.5 shrink-0">
+                          <Button
+                            type="button"
+                            variant="outline"
+                            size="sm"
+                            disabled={submitting || configBusy || sync.status === 'syncing'}
+                            onClick={() => {
+                              setUploadBookmarksChecked(false);
+                              setSyncBookmarksOpen(true);
+                            }}
+                          >
+                            <RefreshCw className="w-3.5 h-3.5" />
+                            同步
+                          </Button>
+                          <button
+                            type="button"
+                            aria-label="刷新同步记录"
+                            title="刷新"
+                            disabled={refreshingHistory}
+                            onClick={() => void handleRefreshHistory()}
+                            className="w-7 h-7 rounded-lg grid place-items-center shrink-0 text-slate-400 dark:text-[var(--app-dark-muted)] hover:text-slate-700 dark:hover:text-[var(--app-dark-text)] hover:bg-slate-200/60 dark:hover:bg-white/10 disabled:opacity-40 disabled:pointer-events-none transition-colors"
+                          >
+                            <RefreshCw className={cn('w-3.5 h-3.5', refreshingHistory && 'animate-spin')} />
+                          </button>
+                        </div>
                       </div>
                       <div className="max-h-60 overflow-y-auto desk-scroll space-y-1 pr-0.5">
                         {sync.history.versions.length === 0 && (
@@ -664,14 +722,15 @@ export const ProfileModal: React.FC<ProfileModalProps> = ({ isOpen, auth, sync, 
                                 className="flex-1 min-w-0 flex items-center justify-between gap-2 px-3 py-2 text-left disabled:opacity-60"
                               >
                                 <span className="min-w-0 flex items-center gap-2">
+                                  <ClientMetaIcons
+                                    osType={version.osType}
+                                    browserType={version.browserType}
+                                    hasBookmarks={Boolean(version.bookmarks?.bookmarks.length)}
+                                  />
                                   <span className="w-1.5 h-1.5 rounded-full bg-current shrink-0" />
                                   <span className="text-xs  truncate">{formatVersionTime(version.createdAt)}</span>
                                 </span>
                                 <span className="flex items-center gap-2 shrink-0 text-[11px] text-slate-400 dark:text-[var(--app-dark-muted)]">
-                                  <ClientMetaIcons
-                                    osType={version.osType}
-                                    browserType={version.browserType}
-                                  />
                                   {active && <span className="text-blue-600 dark:text-blue-400">当前</span>}
                                 </span>
                               </button>
@@ -734,6 +793,55 @@ export const ProfileModal: React.FC<ProfileModalProps> = ({ isOpen, auth, sync, 
               >
                 {configBusy && <Loader2 className="w-3.5 h-3.5 animate-spin" />}
                 确认
+              </Button>
+            </div>
+          </div>
+        </DialogContent>
+      </Dialog>
+
+      <Dialog
+        open={syncBookmarksOpen}
+        onOpenChange={(open) => {
+          if (!open && !configBusy) {
+            setSyncBookmarksOpen(false);
+            setUploadBookmarksChecked(false);
+          }
+        }}
+      >
+        <DialogContent
+          className={`${APP_MODAL_DIALOG_CLASS} sm:max-w-[360px]`}
+          style={{ padding: 0 }}
+        >
+          <div className="px-6 py-5 space-y-4">
+            <DialogTitle className="text-base">同步收藏夹</DialogTitle>
+            <label className="flex items-center gap-2 text-sm cursor-pointer">
+              <input
+                type="checkbox"
+                checked={uploadBookmarksChecked}
+                onChange={(event) => setUploadBookmarksChecked(event.target.checked)}
+                className="w-4 h-4 accent-blue-600"
+              />
+              上传浏览器当前收藏夹
+            </label>
+            <div className="flex justify-end gap-2">
+              <Button
+                type="button"
+                variant="outline"
+                disabled={configBusy}
+                onClick={() => {
+                  setSyncBookmarksOpen(false);
+                  setUploadBookmarksChecked(false);
+                }}
+              >
+                取消
+              </Button>
+              <Button
+                type="button"
+                disabled={!uploadBookmarksChecked || configBusy}
+                onClick={() => void handleConfirmSyncBookmarks()}
+              >
+                {configBusy && <Loader2 className="w-3.5 h-3.5 animate-spin" />}
+                同步
               </Button>
             </div>
           </div>

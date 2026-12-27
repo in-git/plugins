@@ -15,7 +15,7 @@ import { SiteIcon } from '../../../components/SiteIcon';
 import { DesktopTile } from '../../../components/DesktopTile';
 import { extractDomain } from '../../../utils/url';
 import { BookmarkEntry } from '../../../types';
-import { ALL_KEY, TRASH_KEY } from './constants';
+import { ALL_KEY, CLOUD_KEY, CLOUD_PREFIX, TRASH_KEY } from './constants';
 import { FavoriteActionButton } from './FavoriteActionButton';
 import { BookmarkTreeNode } from './types';
 import { FavoritesController } from './useFavoritesController';
@@ -213,19 +213,23 @@ export const FavoritesContent: React.FC<FavoritesContentProps> = ({ controller }
           disabled={added}
           onClick={() => onAddToDesktop(bm, null)}
         />
-        <FavoriteActionButton
-          label={bookmarksLocked ? '请先解锁' : '编辑网页'}
-          icon={<Pencil className="w-3.5 h-3.5" />}
-          disabled={bookmarksLocked}
-          onClick={() => setBookmarkToEdit(bm)}
-        />
-        <FavoriteActionButton
-          label={bookmarksLocked ? '请先解锁' : '移入回收站'}
-          icon={<Trash2 className="w-3.5 h-3.5" />}
-          tone="danger"
-          disabled={bookmarksLocked}
-          onClick={() => setBookmarkToDelete(bm)}
-        />
+        {!bm.id.startsWith(CLOUD_PREFIX) && (
+          <>
+            <FavoriteActionButton
+              label={bookmarksLocked ? '请先解锁' : '编辑网页'}
+              icon={<Pencil className="w-3.5 h-3.5" />}
+              disabled={bookmarksLocked}
+              onClick={() => setBookmarkToEdit(bm)}
+            />
+            <FavoriteActionButton
+              label={bookmarksLocked ? '请先解锁' : '移入回收站'}
+              icon={<Trash2 className="w-3.5 h-3.5" />}
+              tone="danger"
+              disabled={bookmarksLocked}
+              onClick={() => setBookmarkToDelete(bm)}
+            />
+          </>
+        )}
       </>
     );
   };
@@ -233,13 +237,17 @@ export const FavoritesContent: React.FC<FavoritesContentProps> = ({ controller }
   const renderFolderList = () =>
     visibleFolders.map((node, index) => {
       const added = isFolderAdded(node.key);
+      const isCloud =
+        node.key === CLOUD_KEY ||
+        node.key.startsWith(CLOUD_PREFIX) ||
+        Boolean(node.parentId && node.parentId.startsWith(CLOUD_PREFIX));
       return (
         <DraggableFolderItem
           key={`folder-${node.key}`}
           nodeKey={node.key}
           index={index}
           group={getSortGroup(node.key)}
-          droppableDisabled={bookmarksLocked}
+          droppableDisabled={bookmarksLocked || isCloud}
           title="点击打开目录，拖拽到弹窗外即可添加到桌面"
           onClick={() => openFolder(node)}
           className="group relative flex items-center justify-between gap-3 py-3.5 px-1 rounded-xl"
@@ -261,12 +269,14 @@ export const FavoritesContent: React.FC<FavoritesContentProps> = ({ controller }
             </div>
           </div>
           <div onClick={(e) => e.stopPropagation()}>
-            <FavoriteActionButton
-              label={bookmarksLocked ? '请先解锁' : '重命名文件夹'}
-              icon={<Pencil className="w-3.5 h-3.5" />}
-              disabled={bookmarksLocked}
-              onClick={() => setFolderToRename(node)}
-            />
+            {!isCloud && (
+              <FavoriteActionButton
+                label={bookmarksLocked ? '请先解锁' : '重命名文件夹'}
+                icon={<Pencil className="w-3.5 h-3.5" />}
+                disabled={bookmarksLocked}
+                onClick={() => setFolderToRename(node)}
+              />
+            )}
             <FavoriteActionButton
               label={added ? '已添加' : '添加到桌面'}
               aria-label={added ? `目录 ${node.name} 已添加` : `将目录 ${node.name} 添加到桌面`}

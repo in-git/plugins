@@ -1,8 +1,20 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { BookmarkEntry, DesktopItem } from '../../../types';
-import { TrashBookmarkEntry } from '../../../services/browserBookmarks';
+import {
+  BrowserBookmarkTreeNode,
+  TrashBookmarkEntry,
+} from '../../../services/browserBookmarks';
+import { CloudBookmarksData } from '../../../services/syncHistoryApi';
 import { getRootDomain, matchesDomainQuery, normalizeUrl } from '../../../utils/url';
-import { ALL_KEY, MAX_SIDEBAR_WIDTH, MIN_SIDEBAR_WIDTH, PAGE_SIZE, TRASH_KEY } from './constants';
+import {
+  ALL_KEY,
+  CLOUD_KEY,
+  CLOUD_PREFIX,
+  MAX_SIDEBAR_WIDTH,
+  MIN_SIDEBAR_WIDTH,
+  PAGE_SIZE,
+  TRASH_KEY,
+} from './constants';
 import {
   AddedFilter,
   BookmarkTreeNode,
@@ -29,6 +41,7 @@ import {
 export function useFavoritesController({
   bookmarks,
   browserBookmarkTree,
+  cloudBookmarks,
   trashEntries,
   desktopItems,
   isLightSurface,
@@ -85,17 +98,53 @@ export function useFavoritesController({
     return () => window.removeEventListener('keydown', handleEsc);
   }, [onClose, bookmarkToEdit]);
 
+  const cloudData = useMemo(() => {
+    const idMap = new Map<string, string>();
+    const mapTree = (
+      nodes: BrowserBookmarkTreeNode[],
+      parentId: string
+    ): BrowserBookmarkTreeNode[] =>
+      nodes.map((node) => {
+        const key = `${CLOUD_PREFIX}${node.id}`;
+        idMap.set(node.id, key);
+        return {
+          id: key,
+          name: node.name,
+          parentId,
+          children: mapTree(node.children || [], key),
+        };
+      });
+    const tree = mapTree(cloudBookmarks?.tree ?? [], CLOUD_KEY);
+    const cloudBookmarkItems = (cloudBookmarks?.bookmarks ?? []).map((bm) => ({
+      ...bm,
+      id: `${CLOUD_PREFIX}${bm.id}`,
+      parentId: bm.parentId ? (idMap.get(bm.parentId) ?? CLOUD_KEY) : CLOUD_KEY,
+    }));
+    const root: BookmarkTreeNode = {
+      key: CLOUD_KEY,
+      name: '云端收藏夹',
+      path: ['云端收藏夹'],
+      count: cloudBookmarkItems.length,
+      children: buildBookmarkTree(cloudBookmarkItems, tree),
+    };
+    return { root, bookmarks: cloudBookmarkItems };
+  }, [cloudBookmarks]);
+
+  const allBookmarks = useMemo(
+    () => [...bookmarks, ...cloudData.bookmarks],
+    [bookmarks, cloudData]
+  );
   const bookmarkTree = useMemo(
-    () => buildBookmarkTree(bookmarks, browserBookmarkTree),
-    [bookmarks, browserBookmarkTree]
+    () => [...buildBookmarkTree(bookmarks, browserBookmarkTree), cloudData.root],
+    [bookmarks, browserBookmarkTree, cloudData]
   );
   const folderById = useMemo(() => indexBookmarkTree(bookmarkTree), [bookmarkTree]);
   const parentByKey = useMemo(() => {
     const parents = new Map<string, string | undefined>();
     for (const [key, node] of folderById) parents.set(key, node.parentId);
-    for (const bookmark of bookmarks) parents.set(bookmark.id, bookmark.parentId);
+    for (const bookmark of allBookmarks) parents.set(bookmark.id, bookmark.parentId);
     return parents;
-  }, [folderById, bookmarks]);
+  }, [folderById, allBookmarks]);
   const folderCount = useMemo(() => countTreeNodes(bookmarkTree), [bookmarkTree]);
   const addedBookmarkUrls = useMemo(() => {
     const urls = new Set<string>();
@@ -170,7 +219,7 @@ export function useFavoritesController({
 
   const filteredBookmarks = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
-    const scoped = bookmarks.filter((bm) => {
+    const scoped = allBookmarks.filter((bm) => {
       if (selectedKey === TRASH_KEY) return false;
       if (scopedFolderIds && !scopedFolderIds.has(bm.parentId || '')) return false;
       const added = addedBookmarkUrls.has(normalizeUrl(bm.url));
@@ -191,7 +240,7 @@ export function useFavoritesController({
         bm.url.toLowerCase().includes(q) ||
         bm.description.toLowerCase().includes(q)
     );
-  }, [bookmarks, scopedFolderIds, searchQuery, addedFilter, addedBookmarkUrls, selectedKey]);
+  }, [allBookmarks, scopedFolderIds, searchQuery, addedFilter, addedBookmarkUrls, selectedKey]);
 
   const filteredFolders = useMemo(() => {
     if (selectedKey === TRASH_KEY) return [];
@@ -286,7 +335,7 @@ export function useFavoritesController({
   };
 
   const addFolderToDesktop = (node: BookmarkTreeNode) =>
-    onAddFolderToDesktop(buildDesktopFolder(bookmarks, node));
+    onAddFolderToDesktop(buildDesktopFolder(allBookmarks, node));
 
   const openFolder = (node: BookmarkTreeNode) => {
     if (Date.now() - dragEndAtRef.current < 250) return;
@@ -327,13 +376,23 @@ export function useFavoritesController({
         const node = folderById.get(source.key);
         if (node && !isFolderAdded(source.key)) addFolderToDesktop(node);
       } else {
-        const bm = bookmarks.find((item) => item.id === source.key);
+        const bm = allBookmarks.find((item) => item.id === source.key);
         if (bm && !isBookmarkAdded(bm)) onAddToDesktop(bm, null);
       }
       return;
     }
 
-    if (bookmarksLocked || !target || target.key === source.key) return;
+    if (
+      source.key === CLOUD_KEY ||
+      source.key.startsWith(CLOUD_PREFIX) ||
+      bookmarksLocked ||
+      !target ||
+      target.key === source.key ||
+      target.key === CLOUD_KEY ||
+      target.key.startsWith(CLOUD_PREFIX)
+    ) {
+      return;
+    }
 
     if (target.key === ALL_KEY) {
       void onMoveBookmark(source.key, null);
@@ -388,7 +447,7 @@ export function useFavoritesController({
   };
 
   const confirmBookmarkDelete = () => {
-    if (bookmarkToDelete && !bookmarksLocked) {
+    if (bookmarkToDelete && !bookmarksLocked && !bookmarkToDelete.id.startsWith(CLOUD_PREFIX)) {
       void onDeleteBookmark(bookmarkToDelete.id);
     }
     setBookmarkToDelete(null);
@@ -402,7 +461,7 @@ export function useFavoritesController({
   };
 
   const saveBookmarkEdit = ({ title, url }: { title: string; url: string }) => {
-    if (bookmarkToEdit && !bookmarksLocked) {
+    if (bookmarkToEdit && !bookmarksLocked && !bookmarkToEdit.id.startsWith(CLOUD_PREFIX)) {
       void onEditBookmark(bookmarkToEdit.id, title, url);
     }
     setBookmarkToEdit(null);
@@ -410,7 +469,7 @@ export function useFavoritesController({
 
   const confirmCreateFolder = (title: string) => {
     const trimmed = title.trim();
-    if (!trimmed || bookmarksLocked) return;
+    if (!trimmed || bookmarksLocked || selectedKey === CLOUD_KEY || selectedKey.startsWith(CLOUD_PREFIX)) return;
     const parentId = isAllView || selectedKey === TRASH_KEY ? null : selectedKey;
     void onCreateFolder(trimmed, parentId);
     setSearchQuery('');
@@ -419,14 +478,22 @@ export function useFavoritesController({
 
   const confirmRenameFolder = (name: string) => {
     const trimmed = name.trim();
-    if (!folderToRename || !trimmed || bookmarksLocked) return;
+    if (
+      !folderToRename ||
+      !trimmed ||
+      bookmarksLocked ||
+      folderToRename.key === CLOUD_KEY ||
+      folderToRename.key.startsWith(CLOUD_PREFIX)
+    ) {
+      return;
+    }
     void onRenameFolder(folderToRename.key, trimmed);
     setSearchQuery('');
     setFolderToRename(null);
   };
 
   return {
-    bookmarks,
+    bookmarks: allBookmarks,
     trashEntries,
     isLightSurface,
     bookmarksLoading,

@@ -1,8 +1,13 @@
-import { Dispatch, SetStateAction, useCallback, useEffect, useRef, useState } from 'react';
+import { Dispatch, SetStateAction, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { DEFAULT_SETTINGS } from '../../../data/mockData';
 import { ThemePreset, mergeThemePresets } from '../../../data/themePresets';
 import { HomeConfigPayload, RemoteHomeConfig, fetchHomeConfig, getClientMeta, saveHomeConfig } from '../../../services/homeConfigApi';
-import { SyncHistory, SyncSnapshot, syncHistoryApi } from '../../../services/syncHistoryApi';
+import {
+  CloudBookmarksData,
+  SyncHistory,
+  SyncSnapshot,
+  syncHistoryApi,
+} from '../../../services/syncHistoryApi';
 import { normalizeThemePresets } from '../../../services/themeApi';
 import { AppSettings, VirtualScreen } from '../../../types';
 import { AuthSessionController } from '../profile/useAuthSession';
@@ -103,6 +108,7 @@ export function useHomeSync({
       settings: state.settings,
       themePresets: state.themePresets,
       bookmarks: state.bookmarks,
+      bookmarkTree: state.browserBookmarkTree,
       bookmarkFolders: state.bookmarkFolders,
       trashEntries: state.trashEntries,
       schemaVersion: CONFIG_SCHEMA_VERSION,
@@ -319,6 +325,43 @@ export function useHomeSync({
     [latestRef]
   );
 
+  const uploadBookmarks = useCallback(
+    async (bookmarks: CloudBookmarksData): Promise<boolean> => {
+      const state = latestRef.current;
+      const { jwt, userId, loading } = state;
+      if (!jwt || userId === null || loading || syncInFlightRef.current) return false;
+      const authKey = `${userId}:${jwt}`;
+      syncInFlightRef.current = authKey;
+      try {
+        const snapshot: SyncSnapshot = {
+          screens: state.screens,
+          activeScreenId: state.activeScreenId,
+          settings: state.settings,
+        };
+        setSyncHistory(
+          await syncHistoryApi.appendVersion(jwt, snapshot, '同步收藏夹', getClientMeta(), bookmarks)
+        );
+        return true;
+      } catch (cause) {
+        setSyncError(cause instanceof Error ? cause.message : '同步收藏夹失败');
+        return false;
+      } finally {
+        if (syncInFlightRef.current === authKey) syncInFlightRef.current = null;
+      }
+    },
+    [latestRef]
+  );
+
+  const cloudBookmarks = useMemo(() => {
+    for (let i = syncHistory.versions.length - 1; i >= 0; i -= 1) {
+      const bookmarks = syncHistory.versions[i].bookmarks;
+      if (bookmarks && Array.isArray(bookmarks.bookmarks) && Array.isArray(bookmarks.tree)) {
+        return bookmarks;
+      }
+    }
+    return null;
+  }, [syncHistory.versions]);
+
   const refreshSyncHistory = useCallback(async () => {
     const { jwt } = latestRef.current;
     if (!jwt) return false;
@@ -336,6 +379,8 @@ export function useHomeSync({
     error: syncError,
     history: syncHistory,
     activeVersionId: syncHistory.versions[syncHistory.pointer]?.id ?? null,
+    cloudBookmarks,
+    syncBookmarks: uploadBookmarks,
     selectVersion: selectSyncVersion,
     deleteVersion: deleteSyncVersion,
     recordVersion: recordSyncVersion,
