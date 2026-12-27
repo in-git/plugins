@@ -40,7 +40,7 @@ export function WorkHero({ content, logo, onNavigate }: WorkHeroProps) {
       </div>
       <div className="work-hero-app">
         <Image
-          src={asset('/page1.webp')}
+          src={asset('/第一页.webp')}
           alt={content.previewLabel}
           fill
           priority

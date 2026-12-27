@@ -2,12 +2,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import { Check, Image as ImageIcon, Palette, Upload } from 'lucide-react';
 import { AppModal } from '../../../components';
 import { APP_MODAL_SIDEBAR_CLASS } from '../../../components/AppModal';
-import {
-  FONT_SIZE_ADJUST,
-  FONT_STACKS,
-  ThemePreset,
-  themePresetToSettings,
-} from '../../../data/themePresets';
+import { ThemePreset, themePresetToSettings } from '../../../data/themePresets';
 import { fetchRemoteWallpapers, getCachedDefaultWallpapers } from '../../../services/themeApi';
 import { AppSettings, WallpaperOption } from '../../../types';
 import { resolveCachedWallpaperUrl, useCachedImageUrl } from '../../../utils/wallpaperCache';
@@ -265,37 +260,12 @@ export const WallpaperModal: React.FC<WallpaperModalProps> = ({
                   ) : (
                     <img
                       src={preset.videoCoverUrl || previewUrl}
-                      alt={preset.name}
+                      alt=""
                       referrerPolicy="no-referrer"
                       className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
                     />
                   )}
-                  <div
-                    className={`absolute inset-0 bg-slate-950/45 flex items-center justify-center transition-opacity duration-300 ${
-                      active
-                        ? 'opacity-0'
-                        : 'group-hover:opacity-0 group-focus-visible:opacity-0'
-                    }`}
-                  >
-                    <span
-                      className="text-base  text-white drop-shadow-[0_1px_6px_rgba(0,0,0,0.8)]"
-                      style={{
-                        fontFamily: FONT_STACKS[preset.fontFamily],
-                        fontSizeAdjust: FONT_SIZE_ADJUST[preset.fontFamily],
-                      }}
-                    >
-                      Aa {preset.name}
-                    </span>
-                  </div>
-                  {active && (
-                    <div className="absolute top-2 right-2 w-5 h-5 rounded-full bg-[var(--app-accent)] text-white flex items-center justify-center shadow">
-                      <Check className="w-3 h-3" />
-                    </div>
-                  )}
-                </div>
-                <div className="px-3 py-2 bg-white/95 dark:bg-[var(--app-dark-surface-strong)] flex items-center justify-between gap-2">
-                  <span className="text-xs  truncate">{preset.name}</span>
-                  <span className="flex items-center gap-1.5 shrink-0">
+                  <span className="absolute top-2 left-2 flex items-center gap-1.5 rounded-full bg-black/25 px-2 py-1.5 backdrop-blur-sm">
                     <span
                       className="w-3 h-3 rounded-full border border-white/30"
                       style={{ background: preset.accentColor }}
@@ -305,6 +275,11 @@ export const WallpaperModal: React.FC<WallpaperModalProps> = ({
                       style={{ background: preset.secondaryColor }}
                     />
                   </span>
+                  {active && (
+                    <div className="absolute top-2 right-2 w-5 h-5 rounded-full bg-[var(--app-accent)] text-white flex items-center justify-center shadow">
+                      <Check className="w-3 h-3" />
+                    </div>
+                  )}
                 </div>
               </button>
             );

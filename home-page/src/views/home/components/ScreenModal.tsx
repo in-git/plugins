@@ -113,18 +113,13 @@ export const ScreenModal: React.FC<ScreenModalProps> = ({
                   type="button"
                   onClick={() => setIcon(id)}
                   className={cn(
-                    'flex h-10 w-10 items-center justify-center rounded-xl border transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500',
+                    'flex h-10 w-10 items-center justify-center rounded-xl transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500',
                     selected
-                      ? 'border-blue-500 bg-blue-500/15 ring-1 ring-blue-500'
-                      : 'border-slate-200 hover:border-blue-400 dark:border-[var(--app-dark-border)]'
+                      ? 'bg-blue-500/10 text-blue-600 dark:bg-blue-500/15 dark:text-blue-300'
+                      : 'bg-slate-900/5 text-[var(--app-modal-text)] hover:bg-blue-500/5 dark:bg-white/5'
                   )}
                 >
-                  <Icon
-                    className="h-[18px] w-[18px]"
-                    style={{ color: '#000000' }}
-                    fill="#ffffff"
-                    strokeWidth={1.75}
-                  />
+                  <Icon className="h-[18px] w-[18px]" strokeWidth={1.75} />
                 </button>
               );
             })}

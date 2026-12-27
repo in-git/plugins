@@ -17,8 +17,6 @@ const MINIO_SHARE_CODE = '267RZL5VS3';
 interface BackendTheme {
   id?: string | number | null;
   documentId?: string | null;
-  themeKey?: string | null;
-  name?: string | null;
   wallpaperId?: string | null;
   wallpaperName?: string | null;
   wallpaperSubtitle?: string | null;
@@ -103,23 +101,16 @@ export const normalizeSurfaceTextColor = (
 export function normalizeThemePreset(raw: unknown): ThemePreset | null {
   if (!raw || typeof raw !== 'object') return null;
   const item = raw as BackendTheme;
-  const id =
-    cleanText(item.documentId) ||
-    cleanText(item.themeKey) ||
-    cleanText(item.id) ||
-    cleanText(item.name);
-  const name = cleanText(item.name);
-  if (!id || !name) return null;
+  const id = cleanText(item.documentId) || cleanText(item.id);
+  if (!id) return null;
   const searchSurface = cleanText(item.searchSurface) || 'rgba(15, 23, 42, 0.55)';
   const surfaceMode = normalizeSurfaceMode(item.surfaceMode);
   const surfaceTextColor = normalizeSurfaceTextColor(item.surfaceTextColor, surfaceMode);
 
   return {
     id,
-    themeKey: cleanText(item.themeKey) || id,
-    name,
     wallpaperId: cleanText(item.wallpaperId) || id,
-    wallpaperName: cleanText(item.wallpaperName) || name,
+    wallpaperName: cleanText(item.wallpaperName) || id,
     wallpaperSubtitle: cleanText(item.wallpaperSubtitle),
     wallpaperUrl: resolveMediaUrl(cleanText(item.wallpaperUrl)),
     wallpaperBrightness: normalizeBrightness(item.wallpaperBrightness),
@@ -155,7 +146,7 @@ export async function fetchRemoteThemes(signal?: AbortSignal): Promise<ThemePres
   if (!response.ok) throw new Error(`主题接口请求失败（${response.status}）`);
   const payload = (await response.json()) as unknown;
   return normalizeThemePresets(payload).sort(
-    (a, b) => (a.orderNum ?? 0) - (b.orderNum ?? 0) || a.name.localeCompare(b.name, 'zh-CN')
+    (a, b) => (a.orderNum ?? 0) - (b.orderNum ?? 0) || a.id.localeCompare(b.id)
   );
 }
 

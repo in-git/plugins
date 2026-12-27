@@ -87,9 +87,8 @@ const DraggableScreen: React.FC<DraggableScreenProps> = ({
       {dropPosition && (
         <span
           className={cn(
-            'pointer-events-none absolute -top-1 -bottom-1 z-30 w-1 rounded-full border bg-[var(--app-accent)]',
-            dropPosition === 'before' ? '-left-1.5' : '-right-1.5',
-            isLightSurface ? 'border-slate-900/50' : 'border-white/60'
+            'pointer-events-none absolute -top-1 -bottom-1 z-30 w-1 rounded-full bg-blue-500/65',
+            dropPosition === 'before' ? '-left-1.5' : '-right-1.5'
           )}
         />
       )}
@@ -98,15 +97,13 @@ const DraggableScreen: React.FC<DraggableScreenProps> = ({
         onClick={onClick}
         aria-current={active ? 'true' : undefined}
         className={cn(
-          'relative flex h-9 max-w-[168px] items-center gap-2 rounded-xl border border-transparent px-2.5 text-xs transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500',
+          'relative flex h-9 max-w-[168px] items-center gap-2 rounded-xl px-2.5 text-xs transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500',
           isDragging ? 'cursor-grabbing' : 'cursor-pointer',
-          isLightSurface
-            ? active
-              ? 'bg-[var(--app-screen-bar-surface)] hover:brightness-110'
-              : 'bg-white/40 opacity-75 hover:border-blue-400/40 hover:bg-blue-500/15 hover:text-slate-900 hover:opacity-100 hover:shadow-sm'
-            : active
-              ? 'bg-[var(--app-screen-bar-surface)] hover:brightness-110'
-              : 'bg-white/5 opacity-75 hover:border-blue-400/40 hover:bg-blue-500/30 hover:text-white hover:opacity-100 hover:shadow-sm'
+          active
+            ? 'bg-[color-mix(in_srgb,var(--app-screen-bar-surface)_50%,transparent)] hover:bg-[color-mix(in_srgb,var(--app-screen-bar-surface)_65%,transparent)]'
+            : isLightSurface
+              ? 'bg-slate-900/5 opacity-75 hover:bg-blue-500/10 hover:opacity-100'
+              : 'bg-white/5 opacity-75 hover:bg-blue-500/15 hover:opacity-100'
         )}
       >
         <span className="flex h-4 w-4 shrink-0 items-center justify-center">
@@ -132,12 +129,12 @@ const DraggableScreen: React.FC<DraggableScreenProps> = ({
       <span
         style={{
           boxShadow: active
-            ? '0 0 8px color-mix(in srgb, var(--app-accent) 95%, transparent)'
+            ? '0 0 6px color-mix(in srgb, var(--app-accent) 45%, transparent)'
             : undefined,
         }}
         className={cn(
           'pointer-events-none absolute -bottom-[4px] left-1/2 h-1 w-1 -translate-x-1/2 rounded-full transition-all duration-200',
-          active ? 'bg-blue-500' : 'bg-transparent'
+          active ? 'bg-blue-400/80' : 'bg-transparent'
         )}
       />
     </div>
@@ -241,10 +238,8 @@ export const ScreenBar: React.FC<ScreenBarProps> = ({
             color: 'var(--app-surface-text)',
             backgroundColor: screenBarBackground(isLightSurface),
           }}
-          className={`desk-scroll flex max-w-full items-center gap-2 overflow-x-auto rounded-[17px] border px-[8px] py-[8px] backdrop-blur-lg ${
-            isLightSurface
-              ? 'border-white/60 shadow-lg shadow-slate-900/5'
-              : 'border-white/15 shadow-lg shadow-black/15'
+          className={`desk-scroll flex max-w-full items-center gap-2 overflow-x-auto rounded-[17px] px-[8px] py-[8px] shadow-lg backdrop-blur-lg ${
+            isLightSurface ? 'shadow-slate-900/10' : 'shadow-black/25'
           }`}
         >
           {screens.map((screen) => (

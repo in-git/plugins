@@ -65,8 +65,10 @@ function StaticSection({ content }: { content: FeatureContent }) {
           </div>
         </div>
         <MediaBlock
-          label={content.assetLabel ?? `${content.title}占位`}
+          label={content.assetLabel ?? content.title}
           tone={content.tone}
+          image={content.image}
+          imageSizes="(max-width: 761px) 100vw, 1200px"
           className="work-section-asset"
         />
       </div>
@@ -144,8 +146,10 @@ function DeliverySection({ content, tabs }: { content: FeatureContent; tabs: Fea
         {activeTab ? (
           <MediaBlock
             key={activeTab.key}
-            label={`${activeTab.label}界面占位`}
+            label={`${activeTab.label}界面`}
             tone={activeTab.tone}
+            image={activeTab.image}
+            imageSizes="(max-width: 761px) 100vw, 764px"
             className="work-section-asset work-section-asset-fade"
           />
         ) : null}
@@ -163,6 +167,16 @@ function CreativeShowcase({ tabs }: { tabs: FeatureTabContent[] }) {
   const [cycle, setCycle] = useState(0);
   const activeTab = tabs[activeIndex] ?? tabs[0];
   const isGallery = activeTab?.mediaType === 'gallery';
+  const galleryImages = activeTab?.gallery ?? [];
+  const galleryColumns = GALLERY_TONES.map((tones, columnIndex) => {
+    const offset = GALLERY_TONES.slice(0, columnIndex).reduce((sum, column) => sum + column.length, 0);
+    return tones.map((tone, itemIndex) => ({
+      tone,
+      image: galleryImages.length
+        ? galleryImages[(offset + itemIndex) % galleryImages.length]
+        : undefined,
+    }));
+  });
 
   useEffect(() => {
     if (!visible || !activeTab) return;
@@ -236,8 +250,10 @@ function CreativeShowcase({ tabs }: { tabs: FeatureTabContent[] }) {
             tab.mediaType === 'gallery' ? null : (
               <MediaBlock
                 key={tab.key}
-                label={`${tab.label}占位`}
+                label={tab.label}
                 tone={tab.tone}
+                image={tab.image}
+                imageSizes="(max-width: 761px) 100vw, 960px"
                 className={cn('work-showcase-media', activeTab.key === tab.key && 'is-visible')}
               />
             ),
@@ -245,15 +261,19 @@ function CreativeShowcase({ tabs }: { tabs: FeatureTabContent[] }) {
           {isGallery ? (
             <div ref={viewportRef} className="work-gallery-viewport">
               <div ref={trackRef} className="work-gallery-track">
-                {GALLERY_TONES.map((tones, columnIndex) => (
+                {galleryColumns.map((column, columnIndex) => (
                   <div
                     key={columnIndex}
                     className={cn('work-gallery-column', columnIndex === 1 && 'is-offset')}
                   >
-                    {tones.map((tone, itemIndex) => (
-                      <div
+                    {column.map((item, itemIndex) => (
+                      <MediaBlock
                         key={itemIndex}
-                        className={cn('work-block', `work-block-${tone}`, 'work-gallery-item')}
+                        label="主题预设预览"
+                        tone={item.tone}
+                        image={item.image}
+                        imageSizes="310px"
+                        className="work-gallery-item"
                       />
                     ))}
                   </div>

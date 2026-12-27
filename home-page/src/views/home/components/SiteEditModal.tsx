@@ -71,7 +71,7 @@ export const SiteEditModal: React.FC<SiteEditModalProps> = ({
       exit={{ opacity: 0 }}
       transition={{ duration: 0.16 }}
       onClick={onClose}
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/10 dark:bg-black/50 backdrop-blur-xs p-6"
+      className="fixed inset-0 z-50 flex items-center justify-center bg-black/20 dark:bg-black/55 backdrop-blur-md p-6"
     >
       <motion.div
         initial={{ opacity: 0, scale: 0.96, y: 10 }}
@@ -79,7 +79,7 @@ export const SiteEditModal: React.FC<SiteEditModalProps> = ({
         exit={{ opacity: 0, scale: 0.96, y: 6 }}
         transition={{ duration: 0.18, ease: [0.16, 1, 0.3, 1] }}
         onClick={(e) => e.stopPropagation()}
-        className="w-[min(92vw,560px)] max-h-[min(82vh,380px,60vw)] flex flex-col rounded-3xl border border-[var(--app-modal-border)] bg-[var(--app-modal-surface)] backdrop-blur-2xl shadow-[0_24px_80px_rgba(0,0,0,0.18)] dark:shadow-[0_24px_80px_rgba(0,0,0,0.55)] overflow-hidden text-[var(--app-modal-text)]"
+        className="w-[min(92vw,560px)] max-h-[min(82vh,380px,60vw)] flex flex-col rounded-3xl border border-[var(--app-modal-border)] bg-[var(--app-modal-surface)] backdrop-blur-2xl backdrop-saturate-150 shadow-[0_24px_80px_rgba(0,0,0,0.18),inset_0_1px_0_rgba(255,255,255,0.6)] dark:shadow-[0_24px_80px_rgba(0,0,0,0.55),inset_0_1px_0_rgba(255,255,255,0.12)] overflow-hidden text-[var(--app-modal-text)]"
       >
         <div className="flex items-center justify-between px-5 py-4 border-b border-[var(--app-modal-border)] bg-[var(--app-modal-bar)]">
           <div className="flex items-center gap-2.5">

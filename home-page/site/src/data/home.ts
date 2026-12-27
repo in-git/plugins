@@ -9,7 +9,7 @@ export const homeContent: HomeContent = {
       '桌面文件夹、分屏工作区、收藏夹、壁纸与快捷搜索，把常用网站整理成一个清爽、顺手的浏览器主页。',
     primaryAction: { label: '安装到 Edge', href: '#download' },
     secondaryAction: { label: '在线体验 Web 版', href: 'https://mx2d.cn/home-page/app/' },
-    previewLabel: '主页界面预览占位',
+    previewLabel: '主页界面',
   },
   features: [
     {
@@ -19,7 +19,8 @@ export const homeContent: HomeContent = {
       description:
         '像整理电脑桌面一样整理网页。把同类网站收进文件夹，常用的固定在第一排，桌面始终清爽。',
       descWidth: 1200,
-      assetLabel: '桌面与文件夹界面占位',
+      assetLabel: '桌面与文件夹界面',
+      image: '/文件夹.webp',
       tone: 'blue',
     },
     {
@@ -35,6 +36,7 @@ export const homeContent: HomeContent = {
           description: '同步浏览器收藏夹，侧边栏分类浏览，一键添加到桌面。',
           icon: 'folder',
           tone: 'blue',
+          image: '/收藏夹.webp',
         },
         {
           key: 'search',
@@ -42,6 +44,7 @@ export const homeContent: HomeContent = {
           description: '输入即匹配桌面与收藏夹，↑↓ 选择，回车直达。',
           icon: 'search',
           tone: 'green',
+          image: '/搜索.webp',
         },
         {
           key: 'toolbox',
@@ -49,6 +52,7 @@ export const homeContent: HomeContent = {
           description: '精选官方站点与常用工具，集中打开。',
           icon: 'toolbox',
           tone: 'purple',
+          image: '/icons/paste-1798395376031-edited.webp',
         },
       ],
     },
@@ -58,7 +62,8 @@ export const homeContent: HomeContent = {
       title: '分屏工作区，一键切换不同场景',
       description: '工作、学习、生活各自拥有独立的图标桌面，切换分屏，就切换状态。',
       descWidth: 1200,
-      assetLabel: '分屏工作区界面占位',
+      assetLabel: '分屏工作区界面',
+      image: '/第二页.webp',
       tone: 'green',
     },
     {
@@ -69,10 +74,10 @@ export const homeContent: HomeContent = {
         '从精选壁纸库挑选背景，或上传自己的图片与视频，再搭配一套顺眼的强调色与字体。',
       descWidth: 1200,
       tabs: [
-        { key: 'library', label: '壁纸库', tone: 'blue' },
-        { key: 'image', label: '图片壁纸', tone: 'green' },
-        { key: 'video', label: '视频壁纸', tone: 'purple' },
-        { key: 'theme', label: '主题预设', tone: 'pink', mediaType: 'gallery' },
+        { key: 'library', label: '壁纸库', tone: 'blue', image: '/壁纸.webp' },
+        { key: 'image', label: '图片壁纸', tone: 'green', image: '/壁纸.webp' },
+        { key: 'video', label: '视频壁纸', tone: 'purple', image: '/壁纸.webp' },
+        { key: 'theme', label: '主题预设', tone: 'pink', image: '/主题.webp' },
       ],
     },
   ],

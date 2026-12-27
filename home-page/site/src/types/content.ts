@@ -48,6 +48,8 @@ export interface FeatureTabContent {
   description?: string;
   icon?: TabIcon;
   tone: MediaTone;
+  image?: string;
+  gallery?: string[];
   mediaType?: 'block' | 'gallery';
 }
 
@@ -58,6 +60,7 @@ export interface FeatureContent {
   description: string;
   descWidth?: number;
   assetLabel?: string;
+  image?: string;
   tone?: MediaTone;
   tabs?: FeatureTabContent[];
 }

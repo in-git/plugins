@@ -26,12 +26,12 @@ export const ConfirmDialog: React.FC<ConfirmDialogProps> = ({
   return (
     <AlertDialogPrimitive.Root open={open} onOpenChange={onOpenChange}>
       <AlertDialogPrimitive.Portal>
-        <AlertDialogPrimitive.Overlay className="fixed inset-0 z-50 bg-black/10 dark:bg-black/50 backdrop-blur-xs" />
+        <AlertDialogPrimitive.Overlay className="fixed inset-0 z-50 bg-black/20 dark:bg-black/55 backdrop-blur-md" />
         <AlertDialogPrimitive.Content
           className={cn(
             'fixed left-1/2 top-1/2 z-50 w-[min(440px,92vw)] -translate-x-1/2 -translate-y-1/2',
             'rounded-3xl border border-[var(--app-modal-border)] bg-[var(--app-modal-surface)]',
-            'backdrop-blur-2xl shadow-[0_24px_80px_rgba(0,0,0,0.18)] dark:shadow-[0_24px_80px_rgba(0,0,0,0.55)] text-[var(--app-modal-text)] outline-none'
+            'backdrop-blur-2xl backdrop-saturate-150 shadow-[0_24px_80px_rgba(0,0,0,0.18),inset_0_1px_0_rgba(255,255,255,0.6)] dark:shadow-[0_24px_80px_rgba(0,0,0,0.55),inset_0_1px_0_rgba(255,255,255,0.12)] text-[var(--app-modal-text)] outline-none'
           )}
         >
           <div className="flex items-center justify-between gap-3 px-6 py-4 border-b border-[var(--app-modal-border)] bg-[var(--app-modal-bar)]">

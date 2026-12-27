@@ -30,10 +30,10 @@
     --app-search-surface: rgba(15, 23, 42, 0.55);
     --app-screen-bar-surface: rgba(2, 6, 23, 0.40);
     --app-surface-text: #ffffff;
-    --app-modal-surface: #ffffff;
-    --app-modal-bar: #f7f7f9;
-    --app-modal-sidebar: #f2f2f6;
-    --app-modal-border: rgba(0, 0, 0, 0.08);
+    --app-modal-surface: rgba(255, 255, 255, 0.72);
+    --app-modal-bar: rgba(255, 255, 255, 0.48);
+    --app-modal-sidebar: rgba(245, 245, 247, 0.5);
+    --app-modal-border: rgba(0, 0, 0, 0.07);
     --app-modal-text: #1d1d1f;
     --app-modal-muted: #6e6e73;
     --app-font-size-adjust: 0.52;
@@ -57,10 +57,10 @@
     --app-dark-border-strong: rgba(255, 255, 255, 0.35);
     --app-dark-text: #ffffff;
     --app-dark-muted: rgba(255, 255, 255, 0.65);
-    --app-modal-surface: #1c1c1e;
-    --app-modal-bar: #212124;
-    --app-modal-sidebar: #252528;
-    --app-modal-border: rgba(255, 255, 255, 0.12);
+    --app-modal-surface: rgba(28, 28, 30, 0.72);
+    --app-modal-bar: rgba(33, 33, 36, 0.5);
+    --app-modal-sidebar: rgba(37, 37, 40, 0.5);
+    --app-modal-border: rgba(255, 255, 255, 0.14);
     --app-modal-text: #f5f5f7;
     --app-modal-muted: #98989d;
   }

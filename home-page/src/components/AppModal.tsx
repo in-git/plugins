@@ -7,7 +7,7 @@ import { Dialog, DialogContent, DialogDescription, DialogTitle } from './ui/dial
 export type AppModalSize = 'xs' | 'sm' | 'md' | 'lg' | 'xl' | 'cover' | 'full';
 
 export const APP_MODAL_DIALOG_CLASS =
-  'w-full max-h-[90vh] flex flex-col rounded-3xl border border-[var(--app-modal-border)] bg-[var(--app-modal-surface)] backdrop-blur-2xl shadow-[0_24px_80px_rgba(0,0,0,0.18)] dark:shadow-[0_24px_80px_rgba(0,0,0,0.55)] overflow-hidden text-[var(--app-modal-text)]';
+  'w-full max-h-[90vh] flex flex-col rounded-3xl border border-[var(--app-modal-border)] bg-[var(--app-modal-surface)] backdrop-blur-2xl backdrop-saturate-150 shadow-[0_24px_80px_rgba(0,0,0,0.18),inset_0_1px_0_rgba(255,255,255,0.6)] dark:shadow-[0_24px_80px_rgba(0,0,0,0.55),inset_0_1px_0_rgba(255,255,255,0.12)] overflow-hidden text-[var(--app-modal-text)]';
 
 export const APP_MODAL_SIDEBAR_CLASS =
   'w-48 shrink-0 border-r border-[var(--app-modal-border)] bg-[var(--app-modal-sidebar)] p-3.5 space-y-1';
@@ -91,7 +91,7 @@ export const AppModal: React.FC<AppModalProps> = ({
             {header ?? (
               <>
                 {icon && (
-                  <div className="w-8 h-8 rounded-lg bg-white dark:bg-[var(--app-modal-sidebar)] text-slate-700 dark:text-[var(--app-modal-text)] flex items-center justify-center shrink-0">
+                  <div className="w-8 h-8 rounded-lg bg-white/70 dark:bg-white/10 text-slate-700 dark:text-[var(--app-modal-text)] flex items-center justify-center shrink-0">
                     {icon}
                   </div>
                 )}

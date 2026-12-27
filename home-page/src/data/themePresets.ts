@@ -5,8 +5,6 @@ export type SurfaceMode = 'light' | 'dark';
 
 export interface ThemePreset {
   id: string;
-  themeKey?: string;
-  name: string;
   wallpaperId: string;
   wallpaperName: string;
   wallpaperSubtitle: string;
@@ -52,7 +50,7 @@ export function getWallpapersFromPresets(presets: ThemePreset[]): WallpaperOptio
     seen.add(preset.wallpaperId);
     wallpapers.push({
       id: preset.wallpaperId,
-      name: preset.wallpaperName || preset.name,
+      name: preset.wallpaperName || preset.id,
       subtitle: preset.wallpaperSubtitle,
       kind: preset.backgroundType === 'gradient' ? 'gradient' : 'image',
       src: preset.wallpaperUrl,
@@ -70,7 +68,7 @@ export function mergeThemePresets(base: ThemePreset[], extra: ThemePreset[]): Th
 
 export function getDefaultThemePreset(presets: ThemePreset[]): ThemePreset | undefined {
   return [...presets].sort(
-    (a, b) => (a.orderNum ?? 0) - (b.orderNum ?? 0) || a.name.localeCompare(b.name, 'zh-CN')
+    (a, b) => (a.orderNum ?? 0) - (b.orderNum ?? 0) || a.id.localeCompare(b.id)
   )[0];
 }
 

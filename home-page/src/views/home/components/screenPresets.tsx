@@ -106,11 +106,6 @@ export const ScreenIcon: React.FC<{
   }
   const Icon = ICON_MAP.get(icon) ?? Monitor;
   return (
-    <Icon
-      className={cn('h-4 w-4 shrink-0', className)}
-      style={{ color: '#000000' }}
-      fill="#ffffff"
-      strokeWidth={1.75}
-    />
+    <Icon className={cn('h-4 w-4 shrink-0', className)} strokeWidth={1.75} />
   );
 };
