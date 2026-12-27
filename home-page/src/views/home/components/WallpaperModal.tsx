@@ -2,7 +2,12 @@ import React, { useEffect, useRef, useState } from 'react';
 import { Check, Image as ImageIcon, Palette, Upload } from 'lucide-react';
 import { AppModal } from '../../../components';
 import { APP_MODAL_SIDEBAR_CLASS } from '../../../components/AppModal';
-import { FONT_SIZE_ADJUST, FONT_STACKS, ThemePreset } from '../../../data/themePresets';
+import {
+  FONT_SIZE_ADJUST,
+  FONT_STACKS,
+  ThemePreset,
+  themePresetToSettings,
+} from '../../../data/themePresets';
 import { fetchRemoteWallpapers, getCachedDefaultWallpapers } from '../../../services/themeApi';
 import { AppSettings, WallpaperOption } from '../../../types';
 import { resolveCachedWallpaperUrl, useCachedImageUrl } from '../../../utils/wallpaperCache';
@@ -237,24 +242,7 @@ export const WallpaperModal: React.FC<WallpaperModalProps> = ({
                 type="button"
                 onMouseEnter={() => preloadWallpaper(preset.wallpaperUrl)}
                 onFocus={() => preloadWallpaper(preset.wallpaperUrl)}
-                onClick={() =>
-                  onUpdateSettings({
-                    themePresetId: preset.id,
-                    wallpaperId: preset.wallpaperId,
-                    wallpaperUrl: preset.wallpaperUrl,
-                    backgroundType: preset.backgroundType,
-                    videoCoverUrl: preset.videoCoverUrl,
-                    videoUrl: preset.videoUrl,
-                    accentColor: preset.accentColor,
-                    secondaryColor: preset.secondaryColor,
-                    fontFamily: preset.fontFamily,
-                    fontUrl: preset.fontUrl,
-                    searchSurface: preset.searchSurface,
-                    screenBarSurface: preset.screenBarSurface,
-                    surfaceMode: preset.surfaceMode,
-                    surfaceTextColor: preset.surfaceTextColor,
-                  })
-                }
+                onClick={() => onUpdateSettings(themePresetToSettings(preset))}
                 className={`group relative rounded-2xl overflow-hidden border text-left transition-all ${
                   active
                     ? 'border-[var(--app-accent)] ring-2 ring-[var(--app-accent)]'
@@ -425,25 +413,6 @@ export const WallpaperModal: React.FC<WallpaperModalProps> = ({
             <div className="text-xs text-emerald-600 dark:text-emerald-400">图片已上传并应用为壁纸</div>
           )}
           <div className="space-y-4 pt-2 border-t border-slate-200/70 dark:border-[var(--app-dark-border)]">
-            <div className="space-y-2">
-              <div className="flex items-center justify-between text-xs">
-                <span className=" ">桌面亮度</span>
-                <span className="font-mono-tabular text-slate-500 dark:text-[var(--app-dark-muted)]">
-                  {Math.min(settings.wallpaperBrightness, 100)}%
-                </span>
-              </div>
-              <input
-                type="range"
-                min={50}
-                max={100}
-                step={1}
-                value={Math.min(settings.wallpaperBrightness, 100)}
-                onChange={(e) =>
-                  onUpdateSettings({ wallpaperBrightness: Number(e.target.value) })
-                }
-                className="w-full accent-blue-600 cursor-pointer"
-              />
-            </div>
             <div className="space-y-2">
               <div className="flex items-center justify-between text-xs">
                 <span className=" ">灰度</span>

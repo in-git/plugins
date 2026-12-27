@@ -7,10 +7,11 @@ import type { HeroContent } from '@/types/content';
 
 interface WorkHeroProps {
   content: HeroContent;
+  logo: string;
   onNavigate?: (href: string) => void;
 }
 
-export function WorkHero({ content, onNavigate }: WorkHeroProps) {
+export function WorkHero({ content, logo, onNavigate }: WorkHeroProps) {
   const handlePrimary = (event: React.MouseEvent<HTMLAnchorElement>) => {
     if (!onNavigate || !content.primaryAction.href.startsWith('#')) return;
     event.preventDefault();
@@ -21,7 +22,7 @@ export function WorkHero({ content, onNavigate }: WorkHeroProps) {
     <section className="work-hero" id="top">
       <div className="work-hero-mark" role="img" aria-label={content.markLabel}>
         <span className="work-hero-mark-inner">
-          <span className="work-hero-mark-core" />
+          <Image src={asset(logo)} alt="" fill priority sizes="133px" className="work-hero-mark-image" />
         </span>
       </div>
       <div className="work-hero-copy">

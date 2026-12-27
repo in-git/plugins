@@ -125,11 +125,12 @@
 }
 
 .work-brand-logo {
+  background: #fff;
   border-radius: 8px;
-  background: linear-gradient(135deg, #4f9dff 0%, #1d6fe0 100%);
-  box-shadow: 0 4px 10px rgba(29, 111, 224, 0.25);
+  box-shadow: 0 4px 10px rgba(29, 111, 224, 0.18);
   display: block;
   height: 32px;
+  object-fit: cover;
   width: 32px;
 }
 
@@ -297,13 +298,10 @@
   width: 81.6125%;
 }
 
-.work-hero-mark-core {
-  background: linear-gradient(135deg, #4f9dff 0%, #1d6fe0 100%);
-  border-radius: 28%;
-  box-shadow: 0 6px 14px rgba(0, 90, 200, 0.22);
+.work-hero-mark-image {
+  border-radius: 50%;
   display: block;
-  height: 46%;
-  width: 46%;
+  object-fit: cover;
 }
 
 .work-hero-copy {

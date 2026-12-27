@@ -56,7 +56,7 @@ export function WorkLanding({ site, content }: WorkLandingProps) {
   );
 
   const slides = [
-    <WorkHero key="hero" content={content.hero} onNavigate={goTo} />,
+    <WorkHero key="hero" content={content.hero} logo={site.logo} onNavigate={goTo} />,
     ...content.features.map((feature) => <FeatureSection key={feature.id} content={feature} />),
     <UseCasesSection key="cases" content={content.useCases} />,
     <div key="cta" className="work-slide-cta">

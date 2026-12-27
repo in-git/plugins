@@ -1,5 +1,7 @@
 'use client';
 
+import Image from 'next/image';
+import { asset } from '@/lib/paths';
 import { cn } from '@/lib/utils';
 import type { ActionLink, SiteInfo } from '@/types/content';
 
@@ -22,7 +24,7 @@ export function WorkHeader({ site, secondaryAction, activeHash, onNavigate }: Wo
       <header className="work-header">
         <div className="work-header-inner">
           <a className="work-brand" href="#top" onClick={(event) => handleNav(event, '#top')} aria-label={site.name}>
-            <span className="work-brand-logo" aria-hidden />
+            <Image src={asset(site.logo)} alt="" width={32} height={32} priority className="work-brand-logo" />
             <span className="work-brand-name">{site.name}</span>
           </a>
           <nav className="work-header-tabs" aria-label="页面导航">

@@ -23,6 +23,7 @@ interface BackendTheme {
   wallpaperName?: string | null;
   wallpaperSubtitle?: string | null;
   wallpaperUrl?: string | null;
+  wallpaperBrightness?: number | null;
   backgroundType?: string | null;
   videoCoverUrl?: string | null;
   videoUrl?: string | null;
@@ -85,6 +86,11 @@ const normalizeFontFamily = (value: unknown): AppFontFamily =>
 const normalizeSurfaceMode = (mode: string | null | undefined): SurfaceMode =>
   mode === 'light' ? 'light' : 'dark';
 
+const normalizeBrightness = (value: number | null | undefined): number => {
+  if (value === null || value === undefined || !Number.isFinite(Number(value))) return 100;
+  return Math.min(100, Math.max(50, Math.round(Number(value))));
+};
+
 export const normalizeSurfaceTextColor = (
   color: string | null | undefined,
   mode: SurfaceMode
@@ -116,6 +122,7 @@ export function normalizeThemePreset(raw: unknown): ThemePreset | null {
     wallpaperName: cleanText(item.wallpaperName) || name,
     wallpaperSubtitle: cleanText(item.wallpaperSubtitle),
     wallpaperUrl: resolveMediaUrl(cleanText(item.wallpaperUrl)),
+    wallpaperBrightness: normalizeBrightness(item.wallpaperBrightness),
     backgroundType: normalizeBackgroundType(item.backgroundType),
     videoCoverUrl: resolveMediaUrl(cleanText(item.videoCoverUrl)),
     videoUrl: resolveMediaUrl(cleanText(item.videoUrl)),

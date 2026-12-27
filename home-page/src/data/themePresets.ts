@@ -11,6 +11,7 @@ export interface ThemePreset {
   wallpaperName: string;
   wallpaperSubtitle: string;
   wallpaperUrl: string;
+  wallpaperBrightness: number;
   backgroundType: BackgroundType;
   videoCoverUrl: string;
   videoUrl: string;
@@ -78,6 +79,7 @@ export function themePresetToSettings(preset: ThemePreset): Partial<AppSettings>
     themePresetId: preset.id,
     wallpaperId: preset.wallpaperId,
     wallpaperUrl: preset.wallpaperUrl,
+    wallpaperBrightness: preset.wallpaperBrightness,
     backgroundType: preset.backgroundType,
     videoCoverUrl: preset.videoCoverUrl,
     videoUrl: preset.videoUrl,
