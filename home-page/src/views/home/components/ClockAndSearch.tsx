@@ -1,6 +1,7 @@
 import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { ArrowUpRight, Check, FolderOpen, Plus, Search, X } from 'lucide-react';
 import { SEARCH_ENGINES } from '../../../data/mockData';
+import type { CloudBookmarksData } from '../../../services/syncHistoryApi';
 import { BookmarkEntry, DesktopItem, SearchEngineId, WebSiteItem } from '../../../types';
 import {
   extractDomain,
@@ -27,6 +28,7 @@ interface ClockAndSearchProps {
   isLightSurface: boolean;
   desktopItems: DesktopItem[];
   bookmarks: BookmarkEntry[];
+  cloudBookmarks?: CloudBookmarksData | null;
   onChangeSearchEngine: (engine: SearchEngineId) => void;
   onOpenFolder: (folderId: string) => void;
   onAddBookmarkToDesktop: (bookmark: BookmarkEntry, targetFolderId: string | null) => void;
@@ -50,6 +52,7 @@ export const ClockAndSearch: React.FC<ClockAndSearchProps> = ({
   isLightSurface,
   desktopItems,
   bookmarks,
+  cloudBookmarks,
   onChangeSearchEngine,
   onOpenFolder,
   onAddBookmarkToDesktop,
@@ -128,6 +131,19 @@ export const ClockAndSearch: React.FC<ClockAndSearchProps> = ({
     | { kind: 'folder'; id: string; name: string; count: number };
   type BookmarkMatch = { kind: 'bookmark'; bookmark: BookmarkEntry };
 
+  const searchableBookmarks = useMemo(() => {
+    const merged = [...bookmarks];
+    const seen = new Set(bookmarks.map((bm) => normalizeUrl(bm.url)));
+    for (const bm of cloudBookmarks?.bookmarks ?? []) {
+      const key = normalizeUrl(bm.url);
+      if (!seen.has(key)) {
+        seen.add(key);
+        merged.push({ ...bm, id: `cloud-${bm.id}` });
+      }
+    }
+    return merged;
+  }, [bookmarks, cloudBookmarks]);
+
   const trimmedQuery = query.trim().toLowerCase();
   const desktopMatches: DesktopMatch[] = [];
   const bookmarkMatches: BookmarkMatch[] = [];
@@ -154,7 +170,7 @@ export const ClockAndSearch: React.FC<ClockAndSearchProps> = ({
     walk(desktopItems);
 
     const matchedDomains = new Set(
-      [...desktopSites.map(({ site }) => site.url), ...bookmarks.map((bm) => bm.url)]
+      [...desktopSites.map(({ site }) => site.url), ...searchableBookmarks.map((bm) => bm.url)]
         .filter((url) => matchesDomainQuery(url, trimmedQuery))
         .map((url) => getRootDomain(url))
     );
@@ -169,7 +185,7 @@ export const ClockAndSearch: React.FC<ClockAndSearchProps> = ({
       }
     }
 
-    for (const bookmark of bookmarks) {
+    for (const bookmark of searchableBookmarks) {
       const searchable = [
         bookmark.title,
         bookmark.url,

@@ -6,7 +6,7 @@ import { APP_MODAL_SIDEBAR_CLASS } from '../../../components/AppModal';
 import { Button } from '../../../components/ui/button';
 import { AuthPanel } from './AuthPanel';
 import { CloudRecordsTab } from './CloudRecordsTab';
-import { PROFILE_TABS } from './ProfileCommon';
+import { PROFILE_TABS, SubmittingOverlay } from './ProfileCommon';
 import { ProfileDialogs } from './ProfileDialogs';
 import { ProfileInfoTab } from './ProfileInfoTab';
 import type { ProfileModalProps } from './types';
@@ -18,11 +18,12 @@ export const ProfileModal: React.FC<ProfileModalProps> = (props) => {
     sync,
     loading,
     submitting,
+    loadingText,
+    cancelSubmit,
     configBusy,
     activeTab,
     setActiveTab,
     handleClose,
-    submittingOverlay,
     authPanel,
     infoTab,
     cloudTab,
@@ -30,6 +31,9 @@ export const ProfileModal: React.FC<ProfileModalProps> = (props) => {
   } = useProfileModal(props);
   const { isOpen } = props;
   const { user } = auth;
+  const submittingOverlay = submitting ? (
+    <SubmittingOverlay loadingText={loadingText} onCancel={cancelSubmit} />
+  ) : null;
 
   return (
     <>

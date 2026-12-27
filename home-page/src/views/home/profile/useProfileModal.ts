@@ -1,7 +1,6 @@
 import { useEffect, useState } from 'react';
 import type { FormEvent } from 'react';
 import { showToast } from '../../../components/Toast';
-import { SubmittingOverlay } from './ProfileCommon';
 import type { AuthMode, ProfileModalProps, ProfileTab } from './types';
 
 export function useProfileModal({
@@ -167,10 +166,6 @@ export function useProfileModal({
           ? { className: 'bg-red-500/10 text-red-600 dark:text-red-400', label: '同步失败' }
           : null;
 
-  const submittingOverlay = submitting ? (
-    <SubmittingOverlay loadingText={loadingText} onCancel={cancelSubmit} />
-  ) : null;
-
   return {
     auth,
     sync,
@@ -181,11 +176,11 @@ export function useProfileModal({
     clearError,
     startOAuth,
     cancelSubmit,
+    loadingText,
     configBusy,
     activeTab,
     setActiveTab,
     handleClose,
-    submittingOverlay,
     authPanel: {
       mode,
       setMode,

@@ -231,6 +231,7 @@ export const DesktopView: React.FC<DesktopViewProps> = ({ controller }) => {
             isLightSurface={isLightSurface}
             desktopItems={controller.desktopItems}
             bookmarks={controller.bookmarks}
+            cloudBookmarks={controller.sync.cloudBookmarks}
             onChangeSearchEngine={(engine) =>
               actions.handleUpdateSettings({ searchEngine: engine })
             }
