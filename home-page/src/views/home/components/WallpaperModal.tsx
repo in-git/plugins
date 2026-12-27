@@ -7,6 +7,7 @@ import { fetchRemoteWallpapers, getCachedDefaultWallpapers } from '../../../serv
 import { AppSettings, WallpaperOption } from '../../../types';
 import { resolveCachedWallpaperUrl, useCachedImageUrl } from '../../../utils/wallpaperCache';
 import { preloadWallpaper } from '../../../utils/wallpaperLoader';
+import { createWallpaperPlaceholderBackground } from '../../../utils/wallpaperPlaceholder';
 
 type WallpaperTab = 'themes' | 'gallery' | 'upload';
 
@@ -20,12 +21,14 @@ interface WallpaperModalProps {
 interface GalleryWallpaperCardProps {
   wallpaper: WallpaperOption;
   active: boolean;
+  placeholderBackground: string;
   onSelect: () => void;
 }
 
 const GalleryWallpaperCard: React.FC<GalleryWallpaperCardProps> = ({
   wallpaper: wp,
   active,
+  placeholderBackground,
   onSelect,
 }) => {
   const previewSrc = useCachedImageUrl(wp.thumbSrc || wp.src);
@@ -41,7 +44,10 @@ const GalleryWallpaperCard: React.FC<GalleryWallpaperCardProps> = ({
           : 'border-slate-200 dark:border-[var(--app-dark-border)] hover:border-slate-400 dark:hover:border-[var(--app-dark-border-strong)]'
       }`}
     >
-      <div className="aspect-video w-full relative overflow-hidden bg-slate-800">
+      <div
+        className="aspect-video w-full relative overflow-hidden bg-slate-800"
+        style={{ background: placeholderBackground }}
+      >
         {wp.kind === 'image' ? (
           <img
             src={previewSrc}
@@ -255,7 +261,17 @@ export const WallpaperModal: React.FC<WallpaperModalProps> = ({
                     : 'border-slate-200 dark:border-[var(--app-dark-border)] hover:border-slate-400 dark:hover:border-[var(--app-dark-border-strong)]'
                 }`}
               >
-                <div className="aspect-video w-full relative overflow-hidden bg-slate-800">
+                <div
+                  className="aspect-video w-full relative overflow-hidden bg-slate-800"
+                  style={{
+                    background: createWallpaperPlaceholderBackground({
+                      seed: preset.id,
+                      accentColor: preset.accentColor,
+                      secondaryColor: preset.secondaryColor,
+                      surfaceMode: preset.surfaceMode,
+                    }),
+                  }}
+                >
                   {preset.backgroundType === 'gradient' ? (
                     <div className="w-full h-full" style={{ background: previewUrl }} />
                   ) : (
@@ -320,6 +336,12 @@ export const WallpaperModal: React.FC<WallpaperModalProps> = ({
                     key={wp.id}
                     wallpaper={wp}
                     active={settings.wallpaperId === wp.id}
+                    placeholderBackground={createWallpaperPlaceholderBackground({
+                      seed: wp.id,
+                      accentColor: settings.accentColor,
+                      secondaryColor: settings.secondaryColor,
+                      surfaceMode: settings.surfaceMode,
+                    })}
                     onSelect={() =>
                       onUpdateSettings({
                         wallpaperId: wp.id,

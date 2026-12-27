@@ -1,4 +1,4 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { ClockAndSearch } from './components/ClockAndSearch';
 import { ContextMenu } from './components/ContextMenu';
 import { DesktopGrid } from './components/DesktopGrid';
@@ -7,6 +7,7 @@ import { HomePageController } from './useHomePageController';
 import { ModalHost } from './ModalHost';
 import { useCachedImageUrl } from '../../utils/wallpaperCache';
 import { isWallpaperReady, preloadWallpaper } from '../../utils/wallpaperLoader';
+import { createWallpaperPlaceholderBackground } from '../../utils/wallpaperPlaceholder';
 
 interface DesktopViewProps {
   controller: HomePageController;
@@ -49,12 +50,13 @@ const WallpaperLayerView: React.FC<{ layer: BackdropLayer; alt: string }> = ({ l
 const WallpaperBackdrop: React.FC<{
   target: BackdropLayer;
   alt: string;
+  placeholder?: string;
   onError?: () => void;
-}> = ({ target, alt, onError }) => {
+}> = ({ target, alt, placeholder, onError }) => {
   const [current, setCurrent] = useState<BackdropLayer>(() =>
     target.kind === 'gradient' || isWallpaperReady(target.src)
       ? target
-      : { src: '', kind: 'gradient', blur: target.blur }
+      : { src: placeholder || '', kind: 'gradient', blur: target.blur }
   );
   const [previous, setPrevious] = useState<BackdropLayer | null>(null);
   const currentRef = useRef(current);
@@ -97,6 +99,10 @@ const WallpaperBackdrop: React.FC<{
       };
     }
 
+    if (placeholder) {
+      commit({ src: placeholder, kind: 'gradient', blur: target.blur });
+    }
+
     void preloadWallpaper(target.src).then((ok) => {
       if (cancelled) return;
       if (ok) commit(target);
@@ -105,7 +111,7 @@ const WallpaperBackdrop: React.FC<{
     return () => {
       cancelled = true;
     };
-  }, [target.src, target.kind, target.blur]);
+  }, [target.src, target.kind, target.blur, placeholder]);
 
   return (
     <>
@@ -137,6 +143,16 @@ export const DesktopView: React.FC<DesktopViewProps> = ({ controller }) => {
     : activeBuiltInWallpaper.kind === 'image'
       ? { src: activeBuiltInWallpaper.src, kind: 'image', blur }
       : { src: activeBuiltInWallpaper.src, kind: 'gradient', blur };
+  const placeholderBackground = useMemo(
+    () =>
+      createWallpaperPlaceholderBackground({
+        seed: imageTarget.src,
+        accentColor: settings.accentColor,
+        secondaryColor: settings.secondaryColor,
+        surfaceMode: settings.surfaceMode,
+      }),
+    [imageTarget.src, settings.accentColor, settings.secondaryColor, settings.surfaceMode]
+  );
 
   return (
     <div
@@ -172,6 +188,7 @@ export const DesktopView: React.FC<DesktopViewProps> = ({ controller }) => {
             <WallpaperBackdrop
               target={imageTarget}
               alt={isCustomImage ? '桌面壁纸' : activeBuiltInWallpaper.name}
+              placeholder={placeholderBackground}
               onError={isCustomImage ? () => controller.setCustomWallpaperBroken(true) : undefined}
             />
           )}

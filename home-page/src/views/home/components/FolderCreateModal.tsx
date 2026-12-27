@@ -7,18 +7,24 @@ interface FolderCreateModalProps {
   isOpen: boolean;
   onClose: () => void;
   onCreate: (name: string) => void;
+  initialName?: string;
+  title?: string;
+  confirmLabel?: string;
 }
 
 export const FolderCreateModal: React.FC<FolderCreateModalProps> = ({
   isOpen,
   onClose,
   onCreate,
+  initialName = '',
+  title = '新建文件夹',
+  confirmLabel = '创建文件夹',
 }) => {
   const [name, setName] = useState('');
 
   useEffect(() => {
-    if (isOpen) setName('');
-  }, [isOpen]);
+    if (isOpen) setName(initialName);
+  }, [isOpen, initialName]);
 
   const submit = (e: React.FormEvent) => {
     e.preventDefault();
@@ -32,15 +38,15 @@ export const FolderCreateModal: React.FC<FolderCreateModalProps> = ({
     <AppModal
       isOpen={isOpen}
       onClose={onClose}
-      title="新建文件夹"
+      title={title}
       icon={<FolderPlus className="size-5" />}
       size="sm"
       dialogClassName="w-[min(92vw,480px)] max-h-[min(82vh,300px,60vw)] sm:max-w-none"
       footer={
-        <HintTooltip label="创建文件夹" side="top">
+        <HintTooltip label={confirmLabel} side="top">
           <Button type="submit" form="new-folder-form" disabled={!name.trim()}>
             <Check className="size-4" />
-            创建文件夹
+            {confirmLabel}
           </Button>
         </HintTooltip>
       }
@@ -51,7 +57,7 @@ export const FolderCreateModal: React.FC<FolderCreateModalProps> = ({
           <Input
             id="new-folder-name"
             autoFocus
-            maxLength={24}
+            maxLength={Math.max(24, initialName.length)}
             value={name}
             onChange={(e) => setName(e.target.value)}
             placeholder="请输入文件夹名称"

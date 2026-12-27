@@ -57,6 +57,7 @@ export function useFavoritesController({
   onEditBookmark,
   onMoveBookmark,
   onCreateFolder,
+  onRenameFolder,
   onRestoreTrashEntry,
   onDeleteTrashEntryPermanently,
 }: FavoritesModalProps) {
@@ -75,6 +76,7 @@ export function useFavoritesController({
   const [bookmarksLocked, setBookmarksLocked] = useState(true);
   const [unlockWarningOpen, setUnlockWarningOpen] = useState(false);
   const [newBrowserFolderOpen, setNewBrowserFolderOpen] = useState(false);
+  const [folderToRename, setFolderToRename] = useState<BookmarkTreeNode | null>(null);
   const [sidebarDropKey, setSidebarDropKey] = useState<string | null>(null);
   const resizingRef = useRef(false);
   const sidebarWidthRef = useRef(sidebarWidth);
@@ -400,6 +402,25 @@ export function useFavoritesController({
     setNewBrowserFolderOpen(false);
   };
 
+  const confirmRenameFolder = (name: string) => {
+    const trimmed = name.trim();
+    if (!folderToRename || !trimmed || bookmarksLocked) return;
+    const id = folderIdByPathKey.get(folderToRename.key);
+    if (id) {
+      void onRenameFolder(id, trimmed);
+      const oldKey = folderToRename.key;
+      const newKey = [...oldKey.split(TREE_SEP).slice(0, -1), trimmed].join(TREE_SEP);
+      const remap = (key: string) =>
+        key === oldKey || key.startsWith(`${oldKey}${TREE_SEP}`)
+          ? key.replace(oldKey, newKey)
+          : key;
+      setSelectedKey((prev) => remap(prev));
+      setExpandedKeys((prev) => new Set(Array.from(prev).map(remap)));
+      setSearchQuery('');
+    }
+    setFolderToRename(null);
+  };
+
   return {
     bookmarks,
     trashEntries,
@@ -439,6 +460,8 @@ export function useFavoritesController({
     setUnlockWarningOpen,
     newBrowserFolderOpen,
     setNewBrowserFolderOpen,
+    folderToRename,
+    setFolderToRename,
     sidebarDropKey,
     setSidebarDropKey,
     dragEndAtRef,
@@ -475,6 +498,7 @@ export function useFavoritesController({
     confirmTrashDelete,
     saveBookmarkEdit,
     confirmCreateFolder,
+    confirmRenameFolder,
   };
 }
 

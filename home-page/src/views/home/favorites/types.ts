@@ -38,6 +38,7 @@ export interface FavoritesModalProps {
   onEditBookmark: (id: string, title: string, url: string) => void | Promise<void>;
   onMoveBookmark: (id: string, targetFolderId: string | null) => void | Promise<void>;
   onCreateFolder: (title: string, parentId: string | null) => void | Promise<void>;
+  onRenameFolder: (id: string, title: string) => void | Promise<void>;
   onRestoreTrashEntry: (id: string) => void | Promise<void>;
   onDeleteTrashEntryPermanently: (id: string) => void;
 }

@@ -8,6 +8,7 @@ import {
   isBrowserBookmarksSupported,
   moveBrowserBookmark,
   readBrowserBookmarks,
+  renameBrowserFolder,
   removeBookmarkFromTrash,
   removeBrowserBookmark,
   restoreBookmarkFromTrash,
@@ -116,6 +117,19 @@ export function useHomeBookmarks() {
     [reloadBookmarks, showToast]
   );
 
+  const handleRenameBrowserFolder = useCallback(
+    async (id: string, title: string) => {
+      try {
+        await renameBrowserFolder(id, title);
+        await reloadBookmarks();
+        showToast(`已重命名为「${title}」`);
+      } catch {
+        showToast('重命名文件夹失败，请检查浏览器收藏夹权限。');
+      }
+    },
+    [reloadBookmarks, showToast]
+  );
+
   const handleRestoreBookmark = useCallback(
     async (id: string) => {
       try {
@@ -149,6 +163,7 @@ export function useHomeBookmarks() {
       handleUpdateBookmark,
       handleMoveBookmarkToFolder,
       handleCreateBrowserFolder,
+      handleRenameBrowserFolder,
       handleRestoreBookmark,
       handleDeleteBookmarkPermanently,
       reloadBookmarks,

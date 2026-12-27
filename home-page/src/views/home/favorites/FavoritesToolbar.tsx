@@ -198,7 +198,7 @@ export const FavoritesToolbar: React.FC<FavoritesToolbarProps> = ({ controller }
               className="ml-auto shrink-0 gap-1 text-slate-500 dark:text-[var(--app-dark-muted)]"
             >
               <FolderPlus className="w-3.5 h-3.5" />
-              新建文件夹
+              
             </Button>
           </HintTooltip>
         </div>

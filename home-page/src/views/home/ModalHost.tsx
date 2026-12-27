@@ -86,6 +86,7 @@ export const ModalHost: React.FC<ModalHostProps> = ({ controller }) => {
           onEditBookmark={actions.handleUpdateBookmark}
           onMoveBookmark={actions.handleMoveBookmarkToFolder}
           onCreateFolder={actions.handleCreateBrowserFolder}
+          onRenameFolder={actions.handleRenameBrowserFolder}
           onRestoreTrashEntry={actions.handleRestoreBookmark}
           onDeleteTrashEntryPermanently={actions.handleDeleteBookmarkPermanently}
         />

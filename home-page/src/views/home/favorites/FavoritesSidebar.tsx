@@ -4,6 +4,7 @@ import {
   ChevronDown,
   ChevronRight,
   Folder,
+  Pencil,
   Plus,
   Trash2,
 } from 'lucide-react';
@@ -30,6 +31,7 @@ export const FavoritesSidebar: React.FC<FavoritesSidebarProps> = ({ controller }
     sidebarDropKey,
     setSidebarDropKey,
     bookmarksLocked,
+    setFolderToRename,
     sidebarWidth,
     dragEndAtRef,
     handleResizeStart,
@@ -92,6 +94,24 @@ export const FavoritesSidebar: React.FC<FavoritesSidebarProps> = ({ controller }
                 {node.name} ({node.count})
               </span>
             </button>
+            <HintTooltip label={bookmarksLocked ? '请先解锁' : '重命名文件夹'} side="top">
+              <button
+                type="button"
+                aria-label="重命名文件夹"
+                disabled={bookmarksLocked}
+                onClick={(e) => {
+                  e.stopPropagation();
+                  setFolderToRename(node);
+                }}
+                className={`mr-0.5 p-1 rounded-md opacity-0 transition-all group-hover:opacity-100 focus-visible:opacity-100 ${
+                  active
+                    ? 'text-white/90 hover:bg-white/15'
+                    : 'text-slate-400 hover:bg-slate-200 dark:hover:bg-[var(--app-dark-surface-soft)] hover:text-blue-600 dark:hover:text-blue-400'
+                }`}
+              >
+                <Pencil className="w-3.5 h-3.5" />
+              </button>
+            </HintTooltip>
             <HintTooltip label="添加到桌面" side="top">
               <button
                 type="button"

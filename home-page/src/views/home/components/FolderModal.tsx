@@ -12,7 +12,10 @@ import { FolderItem, WebSiteItem } from '../../../types';
 import { normalizeUrl } from '../../../utils/url';
 import { ItemTileActionButton } from '../../../components/ItemTileCard';
 import { DesktopTile, FolderTilePreview } from '../../../components/DesktopTile';
-import { HintTooltip } from '../../../components/ui';
+import { Button, HintTooltip } from '../../../components/ui';
+import { FavoritesModalSize } from '../favorites/types';
+import { loadModalSize, nextModalSize, saveModalSize } from '../favorites/utils';
+import { MODAL_SIZE_CLASSES, MODAL_SIZE_META } from './FavoritesModal';
 
 const FOLDER_ITEM_DND_MIME = 'application/x-wenlong-folder-item';
 
@@ -48,6 +51,7 @@ export const FolderModal: React.FC<FolderModalProps> = ({
   onMoveItemOutToDesktop,
   onDeleteItemInFolder,
 }) => {
+  const [modalSize, setModalSize] = useState<FavoritesModalSize>(loadModalSize);
   const [editingName, setEditingName] = useState(false);
   const [draftName, setDraftName] = useState(folder.name);
   const [draggedId, setDraggedId] = useState<string | null>(null);
@@ -68,6 +72,8 @@ export const FolderModal: React.FC<FolderModalProps> = ({
     dropTargetRef.current = target;
     setDropTarget(target);
   };
+
+  useEffect(() => saveModalSize(modalSize), [modalSize]);
 
   useEffect(() => {
     setDraftName(folder.name);
@@ -114,6 +120,8 @@ export const FolderModal: React.FC<FolderModalProps> = ({
     }
   };
 
+  const sizeMeta = MODAL_SIZE_META[modalSize];
+
   return (
     <motion.div
       initial={{ opacity: 0 }}
@@ -147,7 +155,7 @@ export const FolderModal: React.FC<FolderModalProps> = ({
         onClick={(e) => e.stopPropagation()}
         onDragOver={(e) => e.stopPropagation()}
         onDrop={(e) => e.stopPropagation()}
-        className="w-[min(92vw,150vh)] h-[min(82vh,62vw)] max-h-[90vh] rounded-3xl border border-[var(--app-modal-border)] bg-[var(--app-modal-surface)] backdrop-blur-2xl shadow-[0_24px_80px_rgba(0,0,0,0.18)] dark:shadow-[0_24px_80px_rgba(0,0,0,0.55)] overflow-hidden text-[var(--app-modal-text)] flex flex-col"
+        className={`${MODAL_SIZE_CLASSES[modalSize]} transition-[width,height] duration-200 ease-out rounded-3xl border border-[var(--app-modal-border)] bg-[var(--app-modal-surface)] backdrop-blur-2xl shadow-[0_24px_80px_rgba(0,0,0,0.18)] dark:shadow-[0_24px_80px_rgba(0,0,0,0.55)] overflow-hidden text-[var(--app-modal-text)] flex flex-col`}
       >
         <div className="px-6 py-4 border-b border-[var(--app-modal-border)] shrink-0 bg-[var(--app-modal-bar)]">
           {breadcrumbs.length > 1 && (
@@ -221,14 +229,28 @@ export const FolderModal: React.FC<FolderModalProps> = ({
               </span>
             </div>
 
-            <button
-              type="button"
-              onClick={onClose}
-              className="p-1.5 rounded-lg text-slate-500 dark:text-[var(--app-dark-muted)] hover:bg-slate-200/70 dark:hover:bg-[var(--app-dark-surface-soft)] transition-colors"
-              aria-label="关闭文件夹"
-            >
-              <X className="w-4 h-4" />
-            </button>
+            <div className="flex items-center gap-1">
+              <HintTooltip label={`${sizeMeta.label} · 点击切换`} side="bottom">
+                <Button
+                  size="icon-sm"
+                  variant="ghost"
+                  aria-label={`切换窗口大小，当前${sizeMeta.label}`}
+                  onClick={() => setModalSize(nextModalSize)}
+                  className="text-slate-500 dark:text-[var(--app-dark-muted)]"
+                >
+                  {sizeMeta.icon}
+                </Button>
+              </HintTooltip>
+              <Button
+                size="icon-sm"
+                variant="ghost"
+                aria-label="关闭文件夹"
+                onClick={onClose}
+                className="text-slate-500 dark:text-[var(--app-dark-muted)]"
+              >
+                <X className="w-4 h-4" />
+              </Button>
+            </div>
           </div>
         </div>
 

@@ -10,13 +10,13 @@ import { BOOKMARK_DND_MIME, BOOKMARK_FOLDER_DND_MIME } from '../favorites/consta
 import { FavoritesModalProps, FavoritesModalSize } from '../favorites/types';
 import { useFavoritesController } from '../favorites/useFavoritesController';
 
-const MODAL_SIZE_CLASSES: Record<FavoritesModalSize, string> = {
+export const MODAL_SIZE_CLASSES: Record<FavoritesModalSize, string> = {
   small: 'w-[min(68vw,860px)] h-[min(62vh,560px)]',
   medium: 'w-[min(82vw,1100px)] h-[min(74vh,700px)]',
   large: 'w-[min(92vw,150vh)] h-[min(82vh,62vw)] max-h-[90vh]',
 };
 
-const MODAL_SIZE_META: Record<FavoritesModalSize, { label: string; icon: React.ReactNode }> = {
+export const MODAL_SIZE_META: Record<FavoritesModalSize, { label: string; icon: React.ReactNode }> = {
   small: { label: '小窗口', icon: <Minimize2 className="w-4 h-4" /> },
   medium: { label: '中窗口', icon: <Square className="w-4 h-4" /> },
   large: { label: '大窗口', icon: <Maximize2 className="w-4 h-4" /> },

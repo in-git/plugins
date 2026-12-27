@@ -32,10 +32,22 @@ export function isBrowserBookmarksSupported(): boolean {
   return getBookmarksApi() !== null;
 }
 
+function throwIfLastError(): void {
+  const error = typeof chrome !== 'undefined' ? chrome.runtime?.lastError : undefined;
+  if (error) throw new Error(error.message);
+}
+
 function promisifyResult<T>(invoke: (callback: (result: T) => void) => void): Promise<T> {
   return new Promise((resolve, reject) => {
     try {
-      invoke(resolve);
+      invoke((result) => {
+        try {
+          throwIfLastError();
+          resolve(result);
+        } catch (error) {
+          reject(error);
+        }
+      });
     } catch (error) {
       reject(error);
     }
@@ -45,7 +57,14 @@ function promisifyResult<T>(invoke: (callback: (result: T) => void) => void): Pr
 function promisifyVoid(invoke: (callback: () => void) => void): Promise<void> {
   return new Promise((resolve, reject) => {
     try {
-      invoke(resolve);
+      invoke(() => {
+        try {
+          throwIfLastError();
+          resolve();
+        } catch (error) {
+          reject(error);
+        }
+      });
     } catch (error) {
       reject(error);
     }
@@ -192,7 +211,6 @@ export async function readBrowserBookmarks(): Promise<BrowserBookmarksData> {
   const userRoots = tree.flatMap((node) => node.children || []);
   const bookmarks = flattenBookmarks(userRoots, []);
   const folders = flattenBookmarkFolders(userRoots, []);
-  console.log('[WenlongHome] 浏览器收藏夹数据:', bookmarks);
   return { bookmarks, folders };
 }
 
@@ -233,8 +251,7 @@ export async function ensureBrowserBookmarksReady(): Promise<BrowserBookmarksDat
   try {
     await seedTestBookmarksIfEmpty(api);
     return await readBrowserBookmarks();
-  } catch (error) {
-    console.error('[WenlongHome] 读取浏览器收藏夹失败:', error);
+  } catch {
     return { bookmarks: [], folders: [] };
   }
 }
@@ -242,7 +259,6 @@ export async function ensureBrowserBookmarksReady(): Promise<BrowserBookmarksDat
 export async function removeBrowserBookmark(id: string): Promise<void> {
   const api = getBookmarksApi();
   if (!api) throw new Error('当前环境不支持浏览器收藏夹 API');
-  console.log('[WenlongHome] 触发浏览器收藏夹删除事件:', id);
   await removeNode(api, id);
 }
 
@@ -253,8 +269,13 @@ export async function updateBrowserBookmark(
 ): Promise<void> {
   const api = getBookmarksApi();
   if (!api) throw new Error('当前环境不支持浏览器收藏夹 API');
-  console.log('[WenlongHome] 触发浏览器收藏夹更新事件:', id, title, url);
   await updateNode(api, id, { title, url: normalizeUrl(url) });
+}
+
+export async function renameBrowserFolder(id: string, title: string): Promise<void> {
+  const api = getBookmarksApi();
+  if (!api) throw new Error('当前环境不支持浏览器收藏夹 API');
+  await updateNode(api, id, { title });
 }
 
 // parentId 为 null 时创建在浏览器默认收藏根目录。
@@ -268,7 +289,6 @@ export async function createBrowserFolder(title: string, parentId: string | null
     targetParentId = getDefaultRootId(tree);
   }
 
-  console.log('[WenlongHome] 触发浏览器收藏夹新建文件夹:', title, '→', targetParentId);
   await createNode(api, { parentId: targetParentId, title });
 }
 
@@ -283,8 +303,7 @@ export async function moveBrowserBookmark(id: string, targetFolderId: string | n
     parentId = getDefaultRootId(tree);
   }
 
-  console.log('[WenlongHome] 触发浏览器收藏夹移动事件:', id, '→', parentId);
-  await moveNode(api, id, { parentId, index: -1 });
+  await moveNode(api, id, { parentId });
 }
 
 export async function clearTestBookmarks(): Promise<void> {

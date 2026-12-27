@@ -59,6 +59,7 @@ export const FavoritesContent: React.FC<FavoritesContentProps> = ({ controller }
     setBookmarkToEdit,
     setBookmarkToDelete,
     setEntryToDelete,
+    setFolderToRename,
   } = controller;
 
   const renderLoadMoreHint = () => (
@@ -144,6 +145,12 @@ export const FavoritesContent: React.FC<FavoritesContentProps> = ({ controller }
         </div>
         <div onClick={(e) => e.stopPropagation()}>
           <FavoriteActionButton
+            label={bookmarksLocked ? '请先解锁' : '重命名文件夹'}
+            icon={<Pencil className="w-3.5 h-3.5" />}
+            disabled={bookmarksLocked}
+            onClick={() => setFolderToRename(node)}
+          />
+          <FavoriteActionButton
             label="添加到桌面"
             aria-label={`将目录 ${node.name} 添加到桌面`}
             icon={<Plus className="h-3.5 w-3.5" />}
@@ -225,13 +232,22 @@ export const FavoritesContent: React.FC<FavoritesContentProps> = ({ controller }
           onOpen={() => openFolder(node)}
           icon={<Folder className="h-1/2 w-1/2 text-amber-500" />}
           actions={
-            <FavoriteActionButton
-              className="h-6 w-6 rounded-lg"
-              label="添加到桌面"
-              icon={<Plus className="h-3.5 w-3.5" />}
-              tone="primary"
-              onClick={() => addFolderToDesktop(node)}
-            />
+            <>
+              <FavoriteActionButton
+                className="h-6 w-6 rounded-lg"
+                label={bookmarksLocked ? '请先解锁' : '重命名文件夹'}
+                icon={<Pencil className="h-3.5 w-3.5" />}
+                disabled={bookmarksLocked}
+                onClick={() => setFolderToRename(node)}
+              />
+              <FavoriteActionButton
+                className="h-6 w-6 rounded-lg"
+                label="添加到桌面"
+                icon={<Plus className="h-3.5 w-3.5" />}
+                tone="primary"
+                onClick={() => addFolderToDesktop(node)}
+              />
+            </>
           }
         />
       </div>

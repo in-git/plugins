@@ -25,6 +25,9 @@ export const FavoritesDialogs: React.FC<FavoritesDialogsProps> = ({ controller }
     newBrowserFolderOpen,
     setNewBrowserFolderOpen,
     confirmCreateFolder,
+    folderToRename,
+    setFolderToRename,
+    confirmRenameFolder,
   } = controller;
 
   return (
@@ -89,6 +92,15 @@ export const FavoritesDialogs: React.FC<FavoritesDialogsProps> = ({ controller }
         isOpen={newBrowserFolderOpen}
         onClose={() => setNewBrowserFolderOpen(false)}
         onCreate={confirmCreateFolder}
+      />
+
+      <FolderCreateModal
+        isOpen={folderToRename !== null}
+        onClose={() => setFolderToRename(null)}
+        onCreate={confirmRenameFolder}
+        initialName={folderToRename?.name ?? ''}
+        title="重命名文件夹"
+        confirmLabel="保存"
       />
     </>
   );
