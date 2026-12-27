@@ -3,15 +3,22 @@ import type { FormEvent } from 'react';
 import {
   AlertCircle,
   AlertTriangle,
+  Apple,
+  Chrome,
   Cloud,
+  Compass,
   Eye,
   EyeOff,
+  Globe,
   History,
   Loader2,
   Lock,
   LogOut,
   Mail,
+  Monitor,
   RefreshCw,
+  Smartphone,
+  Tablet,
   Trash2,
   Upload,
   UserRound,
@@ -58,6 +65,35 @@ function formatVersionTime(timestamp: number): string {
     hour: '2-digit',
     minute: '2-digit',
   });
+}
+
+function ClientMetaIcons({ osType, browserType }: { osType?: string; browserType?: string }) {
+  const OsIcon =
+    osType === 'macOS'
+      ? Apple
+      : osType === 'iOS' || osType === 'Android'
+        ? Smartphone
+        : osType === 'iPadOS'
+          ? Tablet
+          : Monitor;
+  const BrowserIcon =
+    browserType === 'Chrome' ? Chrome : browserType === 'Safari' ? Compass : Globe;
+  return (
+    <div className="flex items-center gap-3 text-[11px] text-slate-400 dark:text-[var(--app-dark-muted)]">
+      {osType && (
+        <span className="flex items-center gap-1">
+          <OsIcon className="w-3 h-3" />
+          {osType}
+        </span>
+      )}
+      {browserType && (
+        <span className="flex items-center gap-1">
+          <BrowserIcon className="w-3 h-3" />
+          {browserType}
+        </span>
+      )}
+    </div>
+  );
 }
 
 function GoogleIcon() {
@@ -597,6 +633,12 @@ export const ProfileModal: React.FC<ProfileModalProps> = ({ isOpen, auth, sync, 
                           <RefreshCw className={cn('w-3.5 h-3.5', refreshingHistory && 'animate-spin')} />
                         </button>
                       </div>
+                      {(sync.clientMeta?.osType || sync.clientMeta?.browserType) && (
+                        <ClientMetaIcons
+                          osType={sync.clientMeta?.osType}
+                          browserType={sync.clientMeta?.browserType}
+                        />
+                      )}
                       <div className="max-h-60 overflow-y-auto desk-scroll space-y-1 pr-0.5">
                         {sync.history.versions.length === 0 && (
                           <div className="py-6 text-center text-xs text-slate-400 dark:text-[var(--app-dark-muted)]">

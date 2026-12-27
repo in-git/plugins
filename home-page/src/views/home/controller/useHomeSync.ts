@@ -43,6 +43,7 @@ export function useHomeSync({
   const [syncStatus, setSyncStatus] = useState<HomeSyncStatus>('idle');
   const [syncError, setSyncError] = useState<string | null>(null);
   const [syncHistory, setSyncHistory] = useState<SyncHistory>({ versions: [], pointer: -1 });
+  const [clientMeta, setClientMeta] = useState<{ osType: string; browserType: string } | null>(null);
 
   const lastSyncedSnapshotRef = useRef<string | null>(
     loadStored<string | null>(STORAGE_KEYS.syncedSnapshot, null)
@@ -76,6 +77,11 @@ export function useHomeSync({
       needsPullRef.current = false;
       setSyncError(null);
       setSyncStatus('synced');
+      setClientMeta(
+        remote.osType && remote.browserType
+          ? { osType: remote.osType, browserType: remote.browserType }
+          : null
+      );
       setScreens(nextScreens);
       setActiveScreenId(nextActiveScreenId);
       setOpenFolderId(null);
@@ -167,6 +173,7 @@ export function useHomeSync({
     if (auth.loading) return;
     if (!auth.user || !auth.jwt) {
       markSynced(null);
+      setClientMeta(null);
       setSyncError(null);
       setSyncStatus('idle');
       return;
@@ -197,6 +204,11 @@ export function useHomeSync({
       const result = await saveHomeConfig(jwt, buildPayload(state, '上传配置'));
       if (latestRef.current.jwt !== jwt || latestRef.current.userId !== userId) return false;
       markSynced(serializeSnapshot(state));
+      setClientMeta(
+        result.osType && result.browserType
+          ? { osType: result.osType, browserType: result.browserType }
+          : getClientMeta()
+      );
       setSyncStatus('synced');
       if (result.history) {
         const nextHistory = result.history;
@@ -245,6 +257,7 @@ export function useHomeSync({
   useEffect(() => {
     if (auth.loading || !auth.user || !auth.jwt) {
       setSyncHistory({ versions: [], pointer: -1 });
+      setClientMeta(null);
       return;
     }
     let active = true;
@@ -326,6 +339,7 @@ export function useHomeSync({
     error: syncError,
     history: syncHistory,
     activeVersionId: syncHistory.versions[syncHistory.pointer]?.id ?? null,
+    clientMeta,
     selectVersion: selectSyncVersion,
     deleteVersion: deleteSyncVersion,
     recordVersion: recordSyncVersion,

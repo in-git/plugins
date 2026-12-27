@@ -23,6 +23,7 @@ export interface HomeSyncController {
   error: string | null;
   history: SyncHistory;
   activeVersionId: string | null;
+  clientMeta: { osType: string; browserType: string } | null;
   selectVersion: (versionId: string) => Promise<void>;
   deleteVersion: (versionId: string) => Promise<void>;
   recordVersion: (label?: string) => Promise<void>;
