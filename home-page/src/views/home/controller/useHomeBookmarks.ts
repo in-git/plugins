@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { showToast } from '../../../components/Toast';
 import {
   addBookmarkToTrash,
+  createBrowserFolder,
   ensureBrowserBookmarksReady,
   getBookmarkTrashEntries,
   isBrowserBookmarksSupported,
@@ -102,6 +103,19 @@ export function useHomeBookmarks() {
     [reloadBookmarks, showToast]
   );
 
+  const handleCreateBrowserFolder = useCallback(
+    async (title: string, parentId: string | null) => {
+      try {
+        await createBrowserFolder(title, parentId);
+        await reloadBookmarks();
+        showToast(`已新建文件夹「${title}」`);
+      } catch {
+        showToast('新建文件夹失败，请检查浏览器收藏夹权限。');
+      }
+    },
+    [reloadBookmarks, showToast]
+  );
+
   const handleRestoreBookmark = useCallback(
     async (id: string) => {
       try {
@@ -134,6 +148,7 @@ export function useHomeBookmarks() {
       handleDeleteBookmark,
       handleUpdateBookmark,
       handleMoveBookmarkToFolder,
+      handleCreateBrowserFolder,
       handleRestoreBookmark,
       handleDeleteBookmarkPermanently,
       reloadBookmarks,

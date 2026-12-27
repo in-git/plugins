@@ -257,6 +257,21 @@ export async function updateBrowserBookmark(
   await updateNode(api, id, { title, url: normalizeUrl(url) });
 }
 
+// parentId 为 null 时创建在浏览器默认收藏根目录。
+export async function createBrowserFolder(title: string, parentId: string | null): Promise<void> {
+  const api = getBookmarksApi();
+  if (!api) throw new Error('当前环境不支持浏览器收藏夹 API');
+
+  let targetParentId = parentId;
+  if (!targetParentId) {
+    const tree = await getTree(api);
+    targetParentId = getDefaultRootId(tree);
+  }
+
+  console.log('[WenlongHome] 触发浏览器收藏夹新建文件夹:', title, '→', targetParentId);
+  await createNode(api, { parentId: targetParentId, title });
+}
+
 // targetFolderId 为 null 时移动到浏览器默认收藏根目录。
 export async function moveBrowserBookmark(id: string, targetFolderId: string | null): Promise<void> {
   const api = getBookmarksApi();

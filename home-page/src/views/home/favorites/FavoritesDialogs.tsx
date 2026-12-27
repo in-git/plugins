@@ -1,5 +1,6 @@
 import React from 'react';
 import { ConfirmDialog } from '../../../components/ui';
+import { FolderCreateModal } from '../components/FolderCreateModal';
 import { SiteEditModal } from '../components/SiteEditModal';
 import { FavoritesController } from './useFavoritesController';
 
@@ -21,6 +22,9 @@ export const FavoritesDialogs: React.FC<FavoritesDialogsProps> = ({ controller }
     bookmarkToEdit,
     setBookmarkToEdit,
     saveBookmarkEdit,
+    newBrowserFolderOpen,
+    setNewBrowserFolderOpen,
+    confirmCreateFolder,
   } = controller;
 
   return (
@@ -80,6 +84,12 @@ export const FavoritesDialogs: React.FC<FavoritesDialogsProps> = ({ controller }
           onClose={() => setBookmarkToEdit(null)}
         />
       )}
+
+      <FolderCreateModal
+        isOpen={newBrowserFolderOpen}
+        onClose={() => setNewBrowserFolderOpen(false)}
+        onCreate={confirmCreateFolder}
+      />
     </>
   );
 };

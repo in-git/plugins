@@ -7,20 +7,49 @@ import {
 } from '../../../types';
 import { createId, getDeterministicColor, normalizeUrl } from '../../../utils/url';
 import {
+  ALL_KEY,
   BOOKMARK_DND_MIME,
   BOOKMARK_FOLDER_DND_MIME,
   DEFAULT_SIDEBAR_WIDTH,
   MAX_SIDEBAR_WIDTH,
   MIN_SIDEBAR_WIDTH,
+  MODAL_SIZE_KEY,
   SIDEBAR_WIDTH_KEY,
   TREE_SEP,
   VIEW_MODE_KEY,
 } from './constants';
 import {
   BookmarkTreeNode,
+  FavoritesModalSize,
   FavoritesViewMode,
   MutableTreeNode,
 } from './types';
+
+const MODAL_SIZE_ORDER: FavoritesModalSize[] = ['small', 'medium', 'large'];
+
+export function loadModalSize(): FavoritesModalSize {
+  try {
+    const raw = window.localStorage.getItem(MODAL_SIZE_KEY);
+    return MODAL_SIZE_ORDER.includes(raw as FavoritesModalSize)
+      ? (raw as FavoritesModalSize)
+      : 'large';
+  } catch {
+    return 'large';
+  }
+}
+
+export function saveModalSize(size: FavoritesModalSize): void {
+  try {
+    window.localStorage.setItem(MODAL_SIZE_KEY, size);
+  } catch {
+    // Ignore storage errors
+  }
+}
+
+export function nextModalSize(size: FavoritesModalSize): FavoritesModalSize {
+  const index = MODAL_SIZE_ORDER.indexOf(size);
+  return MODAL_SIZE_ORDER[(index + 1) % MODAL_SIZE_ORDER.length];
+}
 
 export function loadViewMode(): FavoritesViewMode {
   try {
@@ -141,6 +170,30 @@ export function collectEmptyFolderNodes(nodes: BookmarkTreeNode[]): BookmarkTree
     ...(node.count === 0 ? [node] : []),
     ...collectEmptyFolderNodes(node.children),
   ]);
+}
+
+export function collectFolderNodes(nodes: BookmarkTreeNode[]): BookmarkTreeNode[] {
+  return nodes.flatMap((node) => [node, ...collectFolderNodes(node.children)]);
+}
+
+export function findTreeNode(
+  nodes: BookmarkTreeNode[],
+  key: string
+): BookmarkTreeNode | null {
+  const segments = key.split(TREE_SEP);
+  let current = nodes;
+  let match: BookmarkTreeNode | null = null;
+  for (const segment of segments) {
+    match = current.find((node) => node.name === segment) ?? null;
+    if (!match) return null;
+    current = match.children;
+  }
+  return match;
+}
+
+export function parentFolderKey(key: string): string {
+  const segments = key.split(TREE_SEP);
+  return segments.length > 1 ? segments.slice(0, -1).join(TREE_SEP) : ALL_KEY;
 }
 
 export function buildDesktopFolder(

@@ -2,7 +2,13 @@ import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from 're
 import { ArrowUpRight, Check, FolderOpen, Plus, Search, X } from 'lucide-react';
 import { SEARCH_ENGINES } from '../../../data/mockData';
 import { BookmarkEntry, DesktopItem, SearchEngineId, WebSiteItem } from '../../../types';
-import { extractDomain, looksLikeUrl, normalizeUrl } from '../../../utils/url';
+import {
+  extractDomain,
+  getRootDomain,
+  looksLikeUrl,
+  matchesDomainQuery,
+  normalizeUrl,
+} from '../../../utils/url';
 import { SiteIcon } from '../../../components/SiteIcon';
 import {
   Select,
@@ -127,15 +133,11 @@ export const ClockAndSearch: React.FC<ClockAndSearchProps> = ({
   const bookmarkMatches: BookmarkMatch[] = [];
 
   if (trimmedQuery) {
+    const desktopSites: Array<{ site: WebSiteItem; folderName?: string }> = [];
     const walk = (items: DesktopItem[], parentFolderName?: string) => {
       for (const item of items) {
         if (item.type === 'site') {
-          if (
-            item.title.toLowerCase().includes(trimmedQuery) ||
-            item.url.toLowerCase().includes(trimmedQuery)
-          ) {
-            desktopMatches.push({ kind: 'site', site: item, folderName: parentFolderName });
-          }
+          desktopSites.push({ site: item, folderName: parentFolderName });
         } else if (item.type === 'folder') {
           if (item.name.toLowerCase().includes(trimmedQuery)) {
             desktopMatches.push({
@@ -151,6 +153,22 @@ export const ClockAndSearch: React.FC<ClockAndSearchProps> = ({
     };
     walk(desktopItems);
 
+    const matchedDomains = new Set(
+      [...desktopSites.map(({ site }) => site.url), ...bookmarks.map((bm) => bm.url)]
+        .filter((url) => matchesDomainQuery(url, trimmedQuery))
+        .map((url) => getRootDomain(url))
+    );
+
+    for (const { site, folderName } of desktopSites) {
+      if (
+        matchedDomains.has(getRootDomain(site.url)) ||
+        site.title.toLowerCase().includes(trimmedQuery) ||
+        site.url.toLowerCase().includes(trimmedQuery)
+      ) {
+        desktopMatches.push({ kind: 'site', site, folderName });
+      }
+    }
+
     for (const bookmark of bookmarks) {
       const searchable = [
         bookmark.title,
@@ -161,7 +179,10 @@ export const ClockAndSearch: React.FC<ClockAndSearchProps> = ({
       ]
         .join(' ')
         .toLowerCase();
-      if (searchable.includes(trimmedQuery)) {
+      if (
+        matchedDomains.has(getRootDomain(bookmark.url)) ||
+        searchable.includes(trimmedQuery)
+      ) {
         bookmarkMatches.push({ kind: 'bookmark', bookmark });
       }
     }

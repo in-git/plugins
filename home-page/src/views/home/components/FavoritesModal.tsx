@@ -1,18 +1,31 @@
 import React from 'react';
 import { motion } from 'motion/react';
-import { Bookmark, X } from 'lucide-react';
-import { Button } from '../../../components/ui';
+import { Bookmark, Maximize2, Minimize2, Square, X } from 'lucide-react';
+import { Button, HintTooltip } from '../../../components/ui';
 import { FavoritesContent } from '../favorites/FavoritesContent';
 import { FavoritesDialogs } from '../favorites/FavoritesDialogs';
 import { FavoritesSidebar } from '../favorites/FavoritesSidebar';
 import { FavoritesToolbar } from '../favorites/FavoritesToolbar';
 import { BOOKMARK_DND_MIME, BOOKMARK_FOLDER_DND_MIME } from '../favorites/constants';
-import { FavoritesModalProps } from '../favorites/types';
+import { FavoritesModalProps, FavoritesModalSize } from '../favorites/types';
 import { useFavoritesController } from '../favorites/useFavoritesController';
+
+const MODAL_SIZE_CLASSES: Record<FavoritesModalSize, string> = {
+  small: 'w-[min(68vw,860px)] h-[min(62vh,560px)]',
+  medium: 'w-[min(82vw,1100px)] h-[min(74vh,700px)]',
+  large: 'w-[min(92vw,150vh)] h-[min(82vh,62vw)] max-h-[90vh]',
+};
+
+const MODAL_SIZE_META: Record<FavoritesModalSize, { label: string; icon: React.ReactNode }> = {
+  small: { label: '小窗口', icon: <Minimize2 className="w-4 h-4" /> },
+  medium: { label: '中窗口', icon: <Square className="w-4 h-4" /> },
+  large: { label: '大窗口', icon: <Maximize2 className="w-4 h-4" /> },
+};
 
 export const FavoritesModal: React.FC<FavoritesModalProps> = (props) => {
   const controller = useFavoritesController(props);
-  const { onClose, draggingBookmark, handleOverlayDrop } = controller;
+  const { onClose, draggingBookmark, handleOverlayDrop, modalSize, cycleModalSize } = controller;
+  const sizeMeta = MODAL_SIZE_META[modalSize];
 
   return (
     <>
@@ -45,7 +58,7 @@ export const FavoritesModal: React.FC<FavoritesModalProps> = (props) => {
           onClick={(e) => e.stopPropagation()}
           onDragOver={(e) => e.stopPropagation()}
           onDrop={(e) => e.stopPropagation()}
-          className="w-[min(92vw,150vh)] h-[min(82vh,62vw)] max-h-[90vh] flex flex-col rounded-3xl border border-[var(--app-modal-border)] bg-[var(--app-modal-surface)] backdrop-blur-2xl shadow-[0_24px_80px_rgba(0,0,0,0.18)] dark:shadow-[0_24px_80px_rgba(0,0,0,0.55)] overflow-hidden text-[var(--app-modal-text)]"
+          className={`${MODAL_SIZE_CLASSES[modalSize]} transition-[width,height] duration-200 ease-out flex flex-col rounded-3xl border border-[var(--app-modal-border)] bg-[var(--app-modal-surface)] backdrop-blur-2xl shadow-[0_24px_80px_rgba(0,0,0,0.18)] dark:shadow-[0_24px_80px_rgba(0,0,0,0.55)] overflow-hidden text-[var(--app-modal-text)]`}
         >
           <div className="flex items-center justify-between px-6 py-2 border-b border-[var(--app-modal-border)] shrink-0 bg-[var(--app-modal-bar)]">
             <div className="flex items-center gap-3">
@@ -56,15 +69,28 @@ export const FavoritesModal: React.FC<FavoritesModalProps> = (props) => {
                 <h2 className="text-base  tracking-tight">收藏夹</h2>
               </div>
             </div>
-            <Button
-              size="icon-sm"
-              variant="ghost"
-              aria-label="关闭收藏夹"
-              onClick={onClose}
-              className="text-slate-500 dark:text-[var(--app-dark-muted)]"
-            >
-              <X className="w-4 h-4" />
-            </Button>
+            <div className="flex items-center gap-1">
+              <HintTooltip label={`${sizeMeta.label} · 点击切换`} side="bottom">
+                <Button
+                  size="icon-sm"
+                  variant="ghost"
+                  aria-label={`切换窗口大小，当前${sizeMeta.label}`}
+                  onClick={cycleModalSize}
+                  className="text-slate-500 dark:text-[var(--app-dark-muted)]"
+                >
+                  {sizeMeta.icon}
+                </Button>
+              </HintTooltip>
+              <Button
+                size="icon-sm"
+                variant="ghost"
+                aria-label="关闭收藏夹"
+                onClick={onClose}
+                className="text-slate-500 dark:text-[var(--app-dark-muted)]"
+              >
+                <X className="w-4 h-4" />
+              </Button>
+            </div>
           </div>
 
           <div className="flex-1 flex min-h-0">

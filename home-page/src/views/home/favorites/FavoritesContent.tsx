@@ -13,7 +13,7 @@ import { SiteIcon } from '../../../components/SiteIcon';
 import { DesktopTile } from '../../../components/DesktopTile';
 import { extractDomain } from '../../../utils/url';
 import { BookmarkEntry } from '../../../types';
-import { TRASH_KEY, TREE_SEP } from './constants';
+import { ALL_KEY, TRASH_KEY, TREE_SEP } from './constants';
 import { FavoriteActionButton } from './FavoriteActionButton';
 import { BookmarkTreeNode } from './types';
 import { FavoritesController } from './useFavoritesController';
@@ -32,7 +32,7 @@ export const FavoritesContent: React.FC<FavoritesContentProps> = ({ controller }
     viewMode,
     trashEntries,
     visibleTrash,
-    visibleEmptyFolders,
+    visibleFolders,
     visibleBookmarks,
     visibleCount,
     loadMoreTotal,
@@ -49,7 +49,7 @@ export const FavoritesContent: React.FC<FavoritesContentProps> = ({ controller }
     handleListScroll,
     handleBookmarkClick,
     addFolderToDesktop,
-    openEmptyFolder,
+    openFolder,
     handleDragEnded,
     handleFolderDragStart,
     handleBookmarkDragStart,
@@ -110,13 +110,13 @@ export const FavoritesContent: React.FC<FavoritesContentProps> = ({ controller }
     );
   };
 
-  const renderEmptyFolderList = () =>
-    visibleEmptyFolders.map((node) => (
+  const renderFolderList = () =>
+    visibleFolders.map((node) => (
       <div
-        key={`empty-folder-${node.key}`}
+        key={`folder-${node.key}`}
         draggable
-        title="点击查看目录，拖拽到弹窗外即可添加到桌面"
-        onClick={() => openEmptyFolder(node)}
+        title="点击打开目录，拖拽到弹窗外即可添加到桌面"
+        onClick={() => openFolder(node)}
         onDragStart={(e) => handleFolderDragStart(e, node)}
         onDragEnd={handleDragEnded}
         onDragOver={(e) => handleSidebarDragOver(e, node.key)}
@@ -134,7 +134,7 @@ export const FavoritesContent: React.FC<FavoritesContentProps> = ({ controller }
             <div className="flex items-center gap-2">
               <span className="truncate text-sm ">{node.name}</span>
               <span className="shrink-0 rounded-md bg-slate-100 px-1.5 py-0.5 text-xs text-slate-500 dark:bg-white/10 dark:text-[var(--app-dark-muted)]">
-                空目录
+                {node.count === 0 ? '空目录' : `${node.count} 项`}
               </span>
             </div>
             <div className="mt-1 truncate text-xs text-slate-500 dark:text-[var(--app-dark-muted)]">
@@ -144,8 +144,8 @@ export const FavoritesContent: React.FC<FavoritesContentProps> = ({ controller }
         </div>
         <div onClick={(e) => e.stopPropagation()}>
           <FavoriteActionButton
-            label="添加空目录"
-            aria-label={`将空目录 ${node.name} 添加到桌面`}
+            label="添加到桌面"
+            aria-label={`将目录 ${node.name} 添加到桌面`}
             icon={<Plus className="h-3.5 w-3.5" />}
             tone="primary"
             onClick={() => addFolderToDesktop(node)}
@@ -203,30 +203,31 @@ export const FavoritesContent: React.FC<FavoritesContentProps> = ({ controller }
       </div>
     ));
 
-  const renderEmptyFolderGrid = () =>
-    visibleEmptyFolders.map((node: BookmarkTreeNode) => (
+  const renderFolderGrid = () =>
+    visibleFolders.map((node: BookmarkTreeNode) => (
       <div
-        key={`empty-folder-${node.key}`}
+        key={`folder-${node.key}`}
         draggable
         onDragStart={(e) => handleFolderDragStart(e, node)}
         onDragEnd={handleDragEnded}
         onDragOver={(e) => handleSidebarDragOver(e, node.key)}
         onDragLeave={(e) => handleSidebarDragLeave(e, node.key)}
         onDrop={(e) => handleSidebarDrop(e, folderIdByPathKey.get(node.key), node.key)}
-        className={sidebarDropKey === node.key ? 'rounded-xl ring-2 ring-blue-500 bg-blue-500/10' : ''}
+        className={`cursor-pointer ${
+          sidebarDropKey === node.key ? 'rounded-xl ring-2 ring-blue-500 bg-blue-500/10' : ''
+        }`}
       >
         <DesktopTile
           title={node.name}
-          count={0}
+          count={node.count > 0 ? node.count : undefined}
           isLightSurface={isLightSurface}
-          tooltip={`${node.key.split(TREE_SEP).join(' / ')} — 空目录`}
-          dragCursor
-          onOpen={() => openEmptyFolder(node)}
+          tooltip={`${node.key.split(TREE_SEP).join(' / ')} — ${node.count === 0 ? '空目录' : `${node.count} 项`}`}
+          onOpen={() => openFolder(node)}
           icon={<Folder className="h-1/2 w-1/2 text-amber-500" />}
           actions={
             <FavoriteActionButton
               className="h-6 w-6 rounded-lg"
-              label="添加空目录"
+              label="添加到桌面"
               icon={<Plus className="h-3.5 w-3.5" />}
               tone="primary"
               onClick={() => addFolderToDesktop(node)}
@@ -238,7 +239,7 @@ export const FavoritesContent: React.FC<FavoritesContentProps> = ({ controller }
 
   const renderBookmarkGrid = () => (
     <div className="grid grid-cols-[repeat(auto-fill,minmax(96px,1fr))] gap-x-8 gap-y-10 justify-items-center py-4">
-      {renderEmptyFolderGrid()}
+      {renderFolderGrid()}
       {visibleBookmarks.map((bm) => {
         const added = isBookmarkAdded(bm);
         return (
@@ -247,12 +248,12 @@ export const FavoritesContent: React.FC<FavoritesContentProps> = ({ controller }
             draggable
             onDragStart={(e) => handleBookmarkDragStart(e, bm)}
             onDragEnd={handleDragEnded}
+            className="cursor-pointer"
           >
             <DesktopTile
               title={bm.title}
               isLightSurface={isLightSurface}
               tooltip={bm.title}
-              dragCursor
               onOpen={() => handleBookmarkClick(bm.url)}
               site={{ title: bm.title, url: bm.url }}
               indicators={
@@ -372,7 +373,9 @@ export const FavoritesContent: React.FC<FavoritesContentProps> = ({ controller }
         </div>
       ) : contentTotal === 0 ? (
         <div className="py-16 text-center text-xs text-slate-500 dark:text-[var(--app-dark-muted)]">
-          没有找到符合条件的收藏网页或空目录
+          {selectedKey === ALL_KEY
+            ? '没有找到符合条件的收藏网页或空目录'
+            : '没有找到符合条件的收藏网页或文件夹'}
         </div>
       ) : viewMode === 'grid' ? (
         <>
@@ -381,7 +384,7 @@ export const FavoritesContent: React.FC<FavoritesContentProps> = ({ controller }
         </>
       ) : (
         <>
-          {renderEmptyFolderList()}
+          {renderFolderList()}
           {renderBookmarkList()}
           {renderLoadMoreHint()}
         </>

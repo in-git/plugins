@@ -1,5 +1,8 @@
 import React from 'react';
 import {
+  ArrowLeft,
+  ChevronRight,
+  FolderPlus,
   LayoutGrid,
   List,
   Lock,
@@ -9,6 +12,7 @@ import {
   X,
 } from 'lucide-react';
 import { Button, HintTooltip } from '../../../components/ui';
+import { ALL_KEY } from './constants';
 import { AddedFilter } from './types';
 import { FavoritesController } from './useFavoritesController';
 
@@ -29,10 +33,14 @@ export const FavoritesToolbar: React.FC<FavoritesToolbarProps> = ({ controller }
     bookmarksLocked,
     lockBookmarks,
     requestUnlockWarning,
+    breadcrumbs,
+    goUp,
+    setSelectedKey,
+    setNewBrowserFolderOpen,
   } = controller;
 
   return (
-    <div className="p-4 border-b border-slate-200/80 dark:border-[var(--app-dark-border)] shrink-0">
+    <div className="p-4 border-b border-[var(--app-modal-border)] shrink-0 bg-[var(--app-modal-bar)]">
       <div className="flex items-center gap-2">
         <div
           role="group"
@@ -140,6 +148,61 @@ export const FavoritesToolbar: React.FC<FavoritesToolbarProps> = ({ controller }
           </Button>
         </HintTooltip>
       </div>
+      {breadcrumbs.length > 0 && (
+        <div className="mt-3 flex items-center gap-1 text-xs min-w-0">
+          <HintTooltip label="返回上级" side="bottom">
+            <Button
+              size="icon-sm"
+              variant="ghost"
+              aria-label="返回上级"
+              onClick={goUp}
+              className="shrink-0 text-slate-500 dark:text-[var(--app-dark-muted)]"
+            >
+              <ArrowLeft className="w-3.5 h-3.5" />
+            </Button>
+          </HintTooltip>
+          <button
+            type="button"
+            onClick={() => setSelectedKey(ALL_KEY)}
+            className="shrink-0 rounded-md px-1.5 py-1 text-slate-500 transition-colors hover:bg-slate-200/70 dark:text-[var(--app-dark-muted)] dark:hover:bg-white/10"
+          >
+            全部收藏
+          </button>
+          {breadcrumbs.map((crumb, index) => {
+            const last = index === breadcrumbs.length - 1;
+            return (
+              <React.Fragment key={crumb.key}>
+                <ChevronRight className="w-3 h-3 shrink-0 text-slate-400" />
+                <button
+                  type="button"
+                  onClick={() => setSelectedKey(crumb.key)}
+                  aria-current={last ? 'page' : undefined}
+                  className={`min-w-0 truncate rounded-md px-1.5 py-1 transition-colors ${
+                    last
+                      ? 'text-slate-800 dark:text-[var(--app-dark-text)]'
+                      : 'text-slate-500 hover:bg-slate-200/70 dark:text-[var(--app-dark-muted)] dark:hover:bg-white/10'
+                  }`}
+                >
+                  {crumb.name}
+                </button>
+              </React.Fragment>
+            );
+          })}
+          <HintTooltip label={bookmarksLocked ? '请先解锁' : '新建文件夹'} side="bottom">
+            <Button
+              size="sm"
+              variant="ghost"
+              aria-label="新建浏览器文件夹"
+              disabled={bookmarksLocked}
+              onClick={() => setNewBrowserFolderOpen(true)}
+              className="ml-auto shrink-0 gap-1 text-slate-500 dark:text-[var(--app-dark-muted)]"
+            >
+              <FolderPlus className="w-3.5 h-3.5" />
+              新建文件夹
+            </Button>
+          </HintTooltip>
+        </div>
+      )}
     </div>
   );
 };

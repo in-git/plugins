@@ -1,7 +1,7 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { BookmarkEntry, DesktopItem } from '../../../types';
 import { TrashBookmarkEntry } from '../../../services/browserBookmarks';
-import { normalizeUrl } from '../../../utils/url';
+import { getRootDomain, matchesDomainQuery, normalizeUrl } from '../../../utils/url';
 import {
   ALL_KEY,
   BOOKMARK_DND_MIME,
@@ -16,6 +16,7 @@ import {
   AddedFilter,
   BookmarkTreeNode,
   FavoritesModalProps,
+  FavoritesModalSize,
   FavoritesViewMode,
 } from './types';
 import {
@@ -23,12 +24,18 @@ import {
   buildBookmarkTree,
   buildDesktopFolder,
   collectEmptyFolderNodes,
+  collectFolderNodes,
   countTreeNodes,
+  findTreeNode,
   isFavoritesDrag,
+  loadModalSize,
   loadSidebarWidth,
   loadViewMode,
+  nextModalSize,
+  parentFolderKey,
   readDraggedBookmark,
   readDraggedBookmarkFolder,
+  saveModalSize,
   saveSidebarWidth,
   saveViewMode,
 } from './utils';
@@ -49,6 +56,7 @@ export function useFavoritesController({
   onDeleteBookmark,
   onEditBookmark,
   onMoveBookmark,
+  onCreateFolder,
   onRestoreTrashEntry,
   onDeleteTrashEntryPermanently,
 }: FavoritesModalProps) {
@@ -59,12 +67,14 @@ export function useFavoritesController({
   const [visibleCount, setVisibleCount] = useState(PAGE_SIZE);
   const [sidebarWidth, setSidebarWidth] = useState(loadSidebarWidth);
   const [viewMode, setViewMode] = useState<FavoritesViewMode>(loadViewMode);
+  const [modalSize, setModalSize] = useState<FavoritesModalSize>(loadModalSize);
   const [bookmarkToDelete, setBookmarkToDelete] = useState<BookmarkEntry | null>(null);
   const [bookmarkToEdit, setBookmarkToEdit] = useState<BookmarkEntry | null>(null);
   const [entryToDelete, setEntryToDelete] = useState<TrashBookmarkEntry | null>(null);
   const [draggingBookmark, setDraggingBookmark] = useState(false);
   const [bookmarksLocked, setBookmarksLocked] = useState(true);
   const [unlockWarningOpen, setUnlockWarningOpen] = useState(false);
+  const [newBrowserFolderOpen, setNewBrowserFolderOpen] = useState(false);
   const [sidebarDropKey, setSidebarDropKey] = useState<string | null>(null);
   const resizingRef = useRef(false);
   const sidebarWidthRef = useRef(sidebarWidth);
@@ -72,6 +82,7 @@ export function useFavoritesController({
   const listScrollRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => saveViewMode(viewMode), [viewMode]);
+  useEffect(() => saveModalSize(modalSize), [modalSize]);
 
   useEffect(() => {
     if (!draggingBookmark) setSidebarDropKey(null);
@@ -119,59 +130,84 @@ export function useFavoritesController({
     );
   }, [bookmarkTree]);
 
+  const isAllView = selectedKey === ALL_KEY;
+  const isSearching = searchQuery.trim().length > 0;
+  const currentFolder = useMemo(
+    () => (isAllView || selectedKey === TRASH_KEY ? null : findTreeNode(bookmarkTree, selectedKey)),
+    [bookmarkTree, selectedKey, isAllView]
+  );
+  const breadcrumbs = useMemo(() => {
+    if (isAllView || selectedKey === TRASH_KEY) return [];
+    const segments = selectedKey.split(TREE_SEP);
+    return segments.map((name, index) => ({
+      name,
+      key: segments.slice(0, index + 1).join(TREE_SEP),
+    }));
+  }, [selectedKey, isAllView]);
+
   const filteredBookmarks = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
-    return bookmarks.filter((bm) => {
+    const scoped = bookmarks.filter((bm) => {
       if (selectedKey === TRASH_KEY) return false;
-      if (selectedKey !== ALL_KEY) {
-        const key = bookmarkPathKey(bm);
+      const key = bookmarkPathKey(bm);
+      const recursive = isAllView || isSearching;
+      if (!recursive) {
+        if (key !== selectedKey) return false;
+      } else if (!isAllView) {
         if (key !== selectedKey && !key.startsWith(`${selectedKey}${TREE_SEP}`)) return false;
       }
       const added = addedBookmarkUrls.has(normalizeUrl(bm.url));
       if (addedFilter === 'added' && !added) return false;
       if (addedFilter === 'not-added' && added) return false;
-      if (!q) return true;
-      return (
+      return true;
+    });
+    if (!q) return scoped;
+    const matchedDomains = new Set(
+      scoped
+        .filter((bm) => matchesDomainQuery(bm.url, q))
+        .map((bm) => getRootDomain(bm.url))
+    );
+    return scoped.filter(
+      (bm) =>
+        matchedDomains.has(getRootDomain(bm.url)) ||
         bm.title.toLowerCase().includes(q) ||
         bm.url.toLowerCase().includes(q) ||
         bm.description.toLowerCase().includes(q)
-      );
-    });
-  }, [bookmarks, selectedKey, searchQuery, addedFilter, addedBookmarkUrls]);
+    );
+  }, [bookmarks, selectedKey, searchQuery, addedFilter, addedBookmarkUrls, isAllView, isSearching]);
 
-  const filteredEmptyFolders = useMemo(() => {
+  const filteredFolders = useMemo(() => {
+    if (selectedKey === TRASH_KEY) return [];
     const q = searchQuery.trim().toLowerCase();
-    return collectEmptyFolderNodes(bookmarkTree).filter((node) => {
-      if (selectedKey === TRASH_KEY) return false;
-      if (
-        selectedKey !== ALL_KEY &&
-        node.key !== selectedKey &&
-        !node.key.startsWith(`${selectedKey}${TREE_SEP}`)
-      ) {
-        return false;
-      }
+    const candidates = isAllView
+      ? collectEmptyFolderNodes(bookmarkTree)
+      : currentFolder
+        ? isSearching
+          ? collectFolderNodes(currentFolder.children)
+          : currentFolder.children
+        : [];
+    return candidates.filter((node) => {
       if (!q) return true;
       return (
         node.name.toLowerCase().includes(q) ||
         node.key.split(TREE_SEP).join(' / ').toLowerCase().includes(q)
       );
     });
-  }, [bookmarkTree, selectedKey, searchQuery]);
+  }, [bookmarkTree, currentFolder, isAllView, isSearching, searchQuery, selectedKey]);
 
-  const visibleEmptyFolders = useMemo(
-    () => filteredEmptyFolders.slice(0, visibleCount),
-    [filteredEmptyFolders, visibleCount]
+  const visibleFolders = useMemo(
+    () => filteredFolders.slice(0, visibleCount),
+    [filteredFolders, visibleCount]
   );
   const visibleBookmarks = useMemo(
-    () =>
-      filteredBookmarks.slice(0, Math.max(0, visibleCount - filteredEmptyFolders.length)),
-    [filteredBookmarks, filteredEmptyFolders.length, visibleCount]
+    () => filteredBookmarks.slice(0, Math.max(0, visibleCount - filteredFolders.length)),
+    [filteredBookmarks, filteredFolders.length, visibleCount]
   );
   const visibleTrash = useMemo(
     () => trashEntries.slice(0, visibleCount),
     [trashEntries, visibleCount]
   );
-  const contentTotal = filteredEmptyFolders.length + filteredBookmarks.length;
+  const contentTotal = filteredFolders.length + filteredBookmarks.length;
   const loadMoreTotal = selectedKey === TRASH_KEY ? trashEntries.length : contentTotal;
 
   const loadMore = () => {
@@ -236,10 +272,16 @@ export function useFavoritesController({
     onAddFolderToDesktop(buildDesktopFolder(bookmarks, node));
   };
 
-  const openEmptyFolder = (node: BookmarkTreeNode) => {
+  const openFolder = (node: BookmarkTreeNode) => {
     if (Date.now() - dragEndAtRef.current < 250) return;
     setSelectedKey(node.key);
     if (node.children.length > 0 && !expandedKeys.has(node.key)) toggleNode(node.key);
+  };
+
+  const goUp = () => {
+    if (selectedKey !== ALL_KEY && selectedKey !== TRASH_KEY) {
+      setSelectedKey(parentFolderKey(selectedKey));
+    }
   };
 
   const handleDragEnded = () => {
@@ -318,6 +360,7 @@ export function useFavoritesController({
 
   const lockBookmarks = () => setBookmarksLocked(true);
   const requestUnlockWarning = () => setUnlockWarningOpen(true);
+  const cycleModalSize = () => setModalSize((prev) => nextModalSize(prev));
 
   const confirmUnlock = () => {
     setBookmarksLocked(false);
@@ -345,6 +388,18 @@ export function useFavoritesController({
     setBookmarkToEdit(null);
   };
 
+  const confirmCreateFolder = (title: string) => {
+    const trimmed = title.trim();
+    if (!trimmed || bookmarksLocked) return;
+    const parentId =
+      isAllView || selectedKey === TRASH_KEY
+        ? null
+        : (folderIdByPathKey.get(selectedKey) ?? null);
+    void onCreateFolder(trimmed, parentId);
+    setSearchQuery('');
+    setNewBrowserFolderOpen(false);
+  };
+
   return {
     bookmarks,
     trashEntries,
@@ -365,9 +420,12 @@ export function useFavoritesController({
     addedFilter,
     setAddedFilter,
     visibleCount,
+    breadcrumbs,
     sidebarWidth,
     viewMode,
     setViewMode,
+    modalSize,
+    cycleModalSize,
     bookmarkToDelete,
     setBookmarkToDelete,
     bookmarkToEdit,
@@ -379,6 +437,8 @@ export function useFavoritesController({
     bookmarksLocked,
     unlockWarningOpen,
     setUnlockWarningOpen,
+    newBrowserFolderOpen,
+    setNewBrowserFolderOpen,
     sidebarDropKey,
     setSidebarDropKey,
     dragEndAtRef,
@@ -387,7 +447,7 @@ export function useFavoritesController({
     folderCount,
     folderIdByPathKey,
     isBookmarkAdded,
-    visibleEmptyFolders,
+    visibleFolders,
     visibleBookmarks,
     visibleTrash,
     contentTotal,
@@ -399,7 +459,8 @@ export function useFavoritesController({
     handleResizeStart,
     handleResizeMove,
     handleResizeEnd,
-    openEmptyFolder,
+    openFolder,
+    goUp,
     handleDragEnded,
     handleFolderDragStart,
     handleBookmarkDragStart,
@@ -413,6 +474,7 @@ export function useFavoritesController({
     confirmBookmarkDelete,
     confirmTrashDelete,
     saveBookmarkEdit,
+    confirmCreateFolder,
   };
 }
 

@@ -4,6 +4,7 @@ export const TRASH_KEY = '__trash__';
 
 export const SIDEBAR_WIDTH_KEY = 'wenlong_home_favorites_sidebar_width_v1';
 export const VIEW_MODE_KEY = 'wenlong_home_favorites_view_mode_v1';
+export const MODAL_SIZE_KEY = 'wenlong_home_favorites_modal_size_v1';
 
 export const BOOKMARK_DND_MIME = 'application/x-wenlong-bookmark';
 export const BOOKMARK_FOLDER_DND_MIME = 'application/x-wenlong-bookmark-folder';

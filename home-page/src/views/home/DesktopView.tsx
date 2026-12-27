@@ -10,7 +10,6 @@ import { isWallpaperReady, preloadWallpaper } from '../../utils/wallpaperLoader'
 
 interface DesktopViewProps {
   controller: HomePageController;
-  onWallpaperReady?: () => void;
 }
 
 interface BackdropLayer {
@@ -51,8 +50,7 @@ const WallpaperBackdrop: React.FC<{
   target: BackdropLayer;
   alt: string;
   onError?: () => void;
-  onReady?: () => void;
-}> = ({ target, alt, onError, onReady }) => {
+}> = ({ target, alt, onError }) => {
   const [current, setCurrent] = useState<BackdropLayer>(() =>
     target.kind === 'gradient' || isWallpaperReady(target.src)
       ? target
@@ -63,8 +61,6 @@ const WallpaperBackdrop: React.FC<{
   currentRef.current = current;
   const onErrorRef = useRef(onError);
   onErrorRef.current = onError;
-  const onReadyRef = useRef(onReady);
-  onReadyRef.current = onReady;
   const clearTimerRef = useRef<number | null>(null);
 
   useEffect(
@@ -78,7 +74,6 @@ const WallpaperBackdrop: React.FC<{
     let cancelled = false;
     const commit = (next: BackdropLayer) => {
       if (cancelled) return;
-      onReadyRef.current?.();
       const prev = currentRef.current;
       if (prev.src === next.src && prev.kind === next.kind) {
         if (prev.blur !== next.blur) {
@@ -105,10 +100,7 @@ const WallpaperBackdrop: React.FC<{
     void preloadWallpaper(target.src).then((ok) => {
       if (cancelled) return;
       if (ok) commit(target);
-      else {
-        onErrorRef.current?.();
-        onReadyRef.current?.();
-      }
+      else onErrorRef.current?.();
     });
     return () => {
       cancelled = true;
@@ -129,7 +121,7 @@ const WallpaperBackdrop: React.FC<{
   );
 };
 
-export const DesktopView: React.FC<DesktopViewProps> = ({ controller, onWallpaperReady }) => {
+export const DesktopView: React.FC<DesktopViewProps> = ({ controller }) => {
   const { actions } = controller;
   const { settings, isLightSurface, activeBuiltInWallpaper, isCustomImage } = controller;
   const blur = settings.wallpaperBlur;
@@ -164,8 +156,6 @@ export const DesktopView: React.FC<DesktopViewProps> = ({ controller, onWallpape
                 muted
                 loop
                 playsInline
-                onLoadedData={onWallpaperReady}
-                onError={onWallpaperReady}
                 style={{
                   filter: blur > 0 ? `blur(${blur}px)` : undefined,
                 }}
@@ -176,8 +166,6 @@ export const DesktopView: React.FC<DesktopViewProps> = ({ controller, onWallpape
                 src={settings.videoCoverUrl}
                 alt=""
                 referrerPolicy="no-referrer"
-                onLoad={onWallpaperReady}
-                onError={onWallpaperReady}
               />
             )
           ) : (
@@ -185,7 +173,6 @@ export const DesktopView: React.FC<DesktopViewProps> = ({ controller, onWallpape
               target={imageTarget}
               alt={isCustomImage ? '桌面壁纸' : activeBuiltInWallpaper.name}
               onError={isCustomImage ? () => controller.setCustomWallpaperBroken(true) : undefined}
-              onReady={onWallpaperReady}
             />
           )}
         </div>

@@ -7,6 +7,7 @@ import {
 import { TrashBookmarkEntry } from '../../../services/browserBookmarks';
 
 export type FavoritesViewMode = 'list' | 'grid';
+export type FavoritesModalSize = 'small' | 'medium' | 'large';
 export type AddedFilter = 'all' | 'added' | 'not-added';
 
 export interface BookmarkTreeNode {
@@ -36,6 +37,7 @@ export interface FavoritesModalProps {
   onDeleteBookmark: (id: string) => void | Promise<void>;
   onEditBookmark: (id: string, title: string, url: string) => void | Promise<void>;
   onMoveBookmark: (id: string, targetFolderId: string | null) => void | Promise<void>;
+  onCreateFolder: (title: string, parentId: string | null) => void | Promise<void>;
   onRestoreTrashEntry: (id: string) => void | Promise<void>;
   onDeleteTrashEntryPermanently: (id: string) => void;
 }
