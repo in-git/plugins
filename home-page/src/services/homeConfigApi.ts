@@ -6,7 +6,7 @@ import type {
   DesktopItem,
   VirtualScreen,
 } from '../types';
-import { ApiError, apiRequest } from './authApi';
+import { apiRequest } from './authApi';
 import type { TrashBookmarkEntry } from './browserBookmarks';
 import type { SyncHistory } from './syncHistoryApi';
 
@@ -22,7 +22,6 @@ export interface RemoteHomeConfig {
   trashEntries?: TrashBookmarkEntry[];
   schemaVersion?: number;
   clientUpdatedAt?: number;
-  revision?: number;
   updatedAt?: string | null;
   history?: SyncHistory;
 }
@@ -38,36 +37,44 @@ export interface HomeConfigPayload {
   trashEntries?: TrashBookmarkEntry[];
   schemaVersion: number;
   clientUpdatedAt: number;
-  revision: number;
+  osType: string;
+  browserType: string;
   versionLabel?: string;
 }
 
-export type HomeConfigSaveResult =
-  | { status: 'saved'; config: RemoteHomeConfig }
-  | { status: 'conflict'; remote: RemoteHomeConfig };
+export function getClientMeta(): { osType: string; browserType: string } {
+  const ua = navigator.userAgent.toLowerCase();
+  const osType =
+    ua.includes('windows') ? 'Windows'
+    : ua.includes('iphone') || ua.includes('ipod') ? 'iOS'
+    : ua.includes('ipad') ? 'iPadOS'
+    : ua.includes('android') ? 'Android'
+    : ua.includes('mac os') || ua.includes('macintosh') ? 'macOS'
+    : ua.includes('linux') ? 'Linux'
+    : (navigator.platform || 'Unknown');
+  const browserType =
+    ua.includes('edg/') ? 'Edge'
+    : ua.includes('opr/') || ua.includes('opera') ? 'Opera'
+    : ua.includes('chrome/') ? 'Chrome'
+    : ua.includes('firefox/') ? 'Firefox'
+    : ua.includes('safari/') ? 'Safari'
+    : 'Unknown';
+  return { osType: osType.slice(0, 100), browserType: browserType.slice(0, 100) };
+}
 
 export function fetchHomeConfig(token: string): Promise<RemoteHomeConfig> {
   return apiRequest<RemoteHomeConfig>('/site-admin/public/home-config', {}, token);
 }
 
-export async function saveHomeConfig(
+export function saveHomeConfig(
   token: string,
   payload: HomeConfigPayload
-): Promise<HomeConfigSaveResult> {
-  try {
-    const config = await apiRequest<RemoteHomeConfig>(
-      '/site-admin/public/home-config',
-      { method: 'PUT', body: JSON.stringify({ config: JSON.stringify(payload) }) },
-      token
-    );
-    return { status: 'saved', config };
-  } catch (cause) {
-    if (cause instanceof ApiError && cause.status === 409) {
-      const remote = (cause.data as { remote?: RemoteHomeConfig } | null)?.remote;
-      if (remote) return { status: 'conflict', remote };
-    }
-    throw cause;
-  }
+): Promise<RemoteHomeConfig> {
+  return apiRequest<RemoteHomeConfig>(
+    '/site-admin/public/home-config',
+    { method: 'PUT', body: JSON.stringify({ config: JSON.stringify(payload) }) },
+    token
+  );
 }
 
 export function deleteHomeConfig(token: string): Promise<{ ok: boolean }> {

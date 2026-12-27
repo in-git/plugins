@@ -226,11 +226,9 @@ export const ProfileModal: React.FC<ProfileModalProps> = ({ isOpen, auth, sync, 
       ? { className: 'bg-blue-500/10 text-blue-600 dark:text-blue-400', label: '同步中' }
       : sync.status === 'synced'
         ? { className: 'bg-emerald-500/10 text-emerald-600 dark:text-emerald-400', label: '已同步' }
-        : sync.status === 'conflict'
-          ? { className: 'bg-amber-500/10 text-amber-600 dark:text-amber-400', label: '存在冲突' }
-          : sync.status === 'error'
-            ? { className: 'bg-red-500/10 text-red-600 dark:text-red-400', label: '同步失败' }
-            : null;
+        : sync.status === 'error'
+          ? { className: 'bg-red-500/10 text-red-600 dark:text-red-400', label: '同步失败' }
+          : null;
 
   const submittingOverlay = submitting && (
     <div className="absolute inset-0 z-10 flex flex-col items-center justify-center gap-2 rounded-xl bg-white/90 dark:bg-[var(--app-dark-surface-strong)]/90 backdrop-blur-[2px]">

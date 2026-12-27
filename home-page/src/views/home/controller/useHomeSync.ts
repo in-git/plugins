@@ -1,7 +1,7 @@
 import { Dispatch, SetStateAction, useCallback, useEffect, useRef, useState } from 'react';
 import { DEFAULT_SETTINGS } from '../../../data/mockData';
 import { ThemePreset, mergeThemePresets } from '../../../data/themePresets';
-import { HomeConfigPayload, RemoteHomeConfig, fetchHomeConfig, saveHomeConfig } from '../../../services/homeConfigApi';
+import { HomeConfigPayload, RemoteHomeConfig, fetchHomeConfig, getClientMeta, saveHomeConfig } from '../../../services/homeConfigApi';
 import { SyncHistory, SyncSnapshot, syncHistoryApi } from '../../../services/syncHistoryApi';
 import { normalizeThemePresets } from '../../../services/themeApi';
 import { AppSettings, VirtualScreen } from '../../../types';
@@ -40,7 +40,6 @@ export function useHomeSync({
   setOpenFolderId,
   flushLocalScreens,
 }: UseHomeSyncParams) {
-  const [conflictRemote, setConflictRemote] = useState<RemoteHomeConfig | null>(null);
   const [syncStatus, setSyncStatus] = useState<HomeSyncStatus>('idle');
   const [syncError, setSyncError] = useState<string | null>(null);
   const [syncHistory, setSyncHistory] = useState<SyncHistory>({ versions: [], pointer: -1 });
@@ -48,7 +47,6 @@ export function useHomeSync({
   const lastSyncedSnapshotRef = useRef<string | null>(
     loadStored<string | null>(STORAGE_KEYS.syncedSnapshot, null)
   );
-  const revisionRef = useRef(0);
   const syncInFlightRef = useRef<string | null>(null);
   const needsPullRef = useRef(false);
 
@@ -75,9 +73,7 @@ export function useHomeSync({
           settings: nextSettings,
         })
       );
-      revisionRef.current = remote.revision ?? 1;
       needsPullRef.current = false;
-      setConflictRemote(null);
       setSyncError(null);
       setSyncStatus('synced');
       setScreens(nextScreens);
@@ -93,7 +89,7 @@ export function useHomeSync({
   );
 
   const buildPayload = useCallback(
-    (state: HomeLatestRef['current'], revision: number, versionLabel?: string): HomeConfigPayload => ({
+    (state: HomeLatestRef['current'], versionLabel?: string): HomeConfigPayload => ({
       desktopItems: state.screens.find((screen) => screen.id === state.activeScreenId)?.items ?? [],
       screens: state.screens,
       activeScreenId: state.activeScreenId,
@@ -104,38 +100,30 @@ export function useHomeSync({
       trashEntries: state.trashEntries,
       schemaVersion: CONFIG_SCHEMA_VERSION,
       clientUpdatedAt: Date.now(),
-      revision,
+      ...getClientMeta(),
       ...(versionLabel ? { versionLabel } : {}),
     }),
     []
   );
 
   const uploadLocalConfig = useCallback(
-    async (force = false, overrideRevision?: number) => {
+    async (force = false) => {
       const state = latestRef.current;
       const { jwt, userId, loading } = state;
       if (!jwt || userId === null || loading) return;
       if (syncInFlightRef.current) return;
       const authKey = `${userId}:${jwt}`;
       const snapshot = serializeSnapshot(state);
-      if (!force && snapshot === lastSyncedSnapshotRef.current && revisionRef.current > 0) return;
+      if (!force && snapshot === lastSyncedSnapshotRef.current && lastSyncedSnapshotRef.current !== null) return;
 
       syncInFlightRef.current = authKey;
       setSyncStatus('syncing');
       setSyncError(null);
       try {
-        const result = await saveHomeConfig(jwt, buildPayload(state, overrideRevision ?? revisionRef.current));
+        await saveHomeConfig(jwt, buildPayload(state));
         if (latestRef.current.jwt !== jwt || latestRef.current.userId !== userId) return;
-        if (result.status === 'conflict') {
-          setConflictRemote(result.remote);
-          setSyncStatus('conflict');
-          needsPullRef.current = false;
-          return;
-        }
         markSynced(snapshot);
-        revisionRef.current = result.config.revision ?? 1;
         needsPullRef.current = false;
-        setConflictRemote(null);
         setSyncStatus('synced');
       } catch (cause) {
         setSyncStatus('error');
@@ -161,28 +149,8 @@ export function useHomeSync({
       if (latestRef.current.jwt !== jwt || latestRef.current.userId !== userId) return;
       if (!remote.found) {
         markSynced(null);
-        revisionRef.current = remote.revision ?? 0;
-        setConflictRemote(null);
         setSyncError(null);
         setSyncStatus('idle');
-        return;
-      }
-      const { screens: remoteScreens, activeScreenId: remoteActiveScreenId } = resolveRemoteScreens(
-        remote,
-        latestRef.current.screens,
-        latestRef.current.activeScreenId
-      );
-      const remoteSettings: AppSettings = { ...DEFAULT_SETTINGS, ...(remote.settings ?? {}) };
-      const remoteSnapshot = serializeSnapshot({
-        ...latestRef.current,
-        screens: remoteScreens,
-        activeScreenId: remoteActiveScreenId,
-        settings: remoteSettings,
-      });
-      const localSnapshot = serializeSnapshot(latestRef.current);
-      if (lastSyncedSnapshotRef.current !== localSnapshot && localSnapshot !== remoteSnapshot) {
-        setConflictRemote(remote);
-        setSyncStatus('conflict');
         return;
       }
       applyRemoteConfig(remote);
@@ -198,10 +166,7 @@ export function useHomeSync({
   useEffect(() => {
     if (auth.loading) return;
     if (!auth.user || !auth.jwt) {
-      revisionRef.current = 0;
       markSynced(null);
-      clearStored(STORAGE_KEYS.conflict);
-      setConflictRemote(null);
       setSyncError(null);
       setSyncStatus('idle');
       return;
@@ -220,15 +185,6 @@ export function useHomeSync({
     else await uploadLocalConfig(true);
   }, [pullRemoteConfig, uploadLocalConfig]);
 
-  const resolveSyncConflict = useCallback(
-    async (choice: 'remote' | 'local') => {
-      if (!conflictRemote) return;
-      if (choice === 'remote') applyRemoteConfig(conflictRemote);
-      else await uploadLocalConfig(true, conflictRemote.revision);
-    },
-    [conflictRemote, applyRemoteConfig, uploadLocalConfig]
-  );
-
   const forceUploadConfig = useCallback(async (): Promise<boolean> => {
     const { jwt, userId, loading } = latestRef.current;
     if (!jwt || userId === null || loading || syncInFlightRef.current) return false;
@@ -237,31 +193,13 @@ export function useHomeSync({
     setSyncStatus('syncing');
     setSyncError(null);
     try {
-      const remote = await fetchHomeConfig(jwt);
-      if (latestRef.current.jwt !== jwt || latestRef.current.userId !== userId) return false;
       const state = latestRef.current;
-      let result = await saveHomeConfig(
-        jwt,
-        buildPayload(state, remote.revision ?? 0, '上传配置')
-      );
-      if (result.status === 'conflict') {
-        result = await saveHomeConfig(
-          jwt,
-          buildPayload(state, result.remote.revision ?? 0, '上传配置')
-        );
-      }
+      const result = await saveHomeConfig(jwt, buildPayload(state, '上传配置'));
       if (latestRef.current.jwt !== jwt || latestRef.current.userId !== userId) return false;
-      if (result.status === 'conflict') {
-        setConflictRemote(result.remote);
-        setSyncStatus('conflict');
-        return false;
-      }
       markSynced(serializeSnapshot(state));
-      revisionRef.current = result.config.revision ?? 1;
-      setConflictRemote(null);
       setSyncStatus('synced');
-      if (result.config.history) {
-        const nextHistory = result.config.history;
+      if (result.history) {
+        const nextHistory = result.history;
         setSyncHistory((current) => {
           const activeId = current.versions[current.pointer]?.id;
           const pointer = activeId ? nextHistory.versions.findIndex((v) => v.id === activeId) : -1;
@@ -386,7 +324,6 @@ export function useHomeSync({
   const sync: HomeSyncController = {
     status: syncStatus,
     error: syncError,
-    hasConflict: conflictRemote !== null,
     history: syncHistory,
     activeVersionId: syncHistory.versions[syncHistory.pointer]?.id ?? null,
     selectVersion: selectSyncVersion,
@@ -394,14 +331,9 @@ export function useHomeSync({
     recordVersion: recordSyncVersion,
     refreshHistory: refreshSyncHistory,
     retry: retrySync,
-    resolveConflict: resolveSyncConflict,
     upload: forceUploadConfig,
     download: forceDownloadConfig,
   };
-
-  useEffect(() => {
-    if (conflictRemote === null) clearStored(STORAGE_KEYS.conflict);
-  }, [conflictRemote]);
 
   return { sync };
 }

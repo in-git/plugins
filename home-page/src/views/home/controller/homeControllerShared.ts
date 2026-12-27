@@ -16,12 +16,11 @@ import { createId } from '../../../utils/url';
 import { DEFAULT_SCREEN_ICON, normalizeScreenIcon } from '../components/screenPresets';
 
 export type SettingsTab = 'behavior' | 'about' | 'data';
-export type HomeSyncStatus = 'idle' | 'syncing' | 'synced' | 'error' | 'conflict';
+export type HomeSyncStatus = 'idle' | 'syncing' | 'synced' | 'error';
 
 export interface HomeSyncController {
   status: HomeSyncStatus;
   error: string | null;
-  hasConflict: boolean;
   history: SyncHistory;
   activeVersionId: string | null;
   selectVersion: (versionId: string) => Promise<void>;
@@ -29,7 +28,6 @@ export interface HomeSyncController {
   recordVersion: (label?: string) => Promise<void>;
   refreshHistory: () => Promise<boolean>;
   retry: () => Promise<void>;
-  resolveConflict: (choice: 'remote' | 'local') => Promise<void>;
   upload: () => Promise<boolean>;
   download: () => Promise<boolean>;
 }
@@ -57,7 +55,6 @@ export const STORAGE_KEYS = {
   screens: 'wenlong_home_screens_v1',
   settings: 'wenlong_home_settings_v1',
   syncedSnapshot: 'wenlong_home_synced_snapshot_v1',
-  conflict: 'wenlong_home_conflict_v1',
 };
 
 export const DEFAULT_SCREEN_ID = 'screen-default';
