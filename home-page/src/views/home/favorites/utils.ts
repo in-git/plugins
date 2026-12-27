@@ -21,12 +21,6 @@ export type FavoritesDragSource =
   | { type: 'folder'; key: string }
   | { type: 'bookmark'; key: string };
 
-export interface FavoritesDropTarget {
-  key: string;
-  position: 'before' | 'after';
-  layout: 'list' | 'grid';
-}
-
 export function encodeFavoritesDragId(prefix: string, key: string): string {
   return `${prefix}${key}`;
 }
@@ -43,39 +37,6 @@ export function parseFavoritesDragId(id: string | number): FavoritesDragSource |
     return { type: 'bookmark', key: raw.slice(FAVORITES_CONTENT_BOOKMARK_DRAG_PREFIX.length) };
   }
   return null;
-}
-
-export function resolveFavoritesDropTarget(
-  clientX: number,
-  clientY: number
-): FavoritesDropTarget | null {
-  const element = document
-    .elementFromPoint(clientX, clientY)
-    ?.closest('[data-favorites-drop-key]') as HTMLElement | null;
-  const key = element?.dataset.favoritesDropKey;
-  if (!element || !key) return null;
-  const rect = element.getBoundingClientRect();
-  if (rect.width === 0 && rect.height === 0) return null;
-  const vertical = element.dataset.favoritesDropLayout !== 'grid';
-  const before = vertical
-    ? clientY < rect.top + rect.height / 2
-    : clientX < rect.left + rect.width / 2;
-  return { key, position: before ? 'before' : 'after', layout: vertical ? 'list' : 'grid' };
-}
-
-export function getFavoritesDropIndicatorClass(
-  target: FavoritesDropTarget | null,
-  key: string
-): string {
-  if (!target || target.key !== key) return '';
-  if (target.layout === 'grid') {
-    return target.position === 'before'
-      ? 'shadow-[inset_2px_0_0_0_rgb(59,130,246)]'
-      : 'shadow-[inset_-2px_0_0_0_rgb(59,130,246)]';
-  }
-  return target.position === 'before'
-    ? 'shadow-[inset_0_2px_0_0_rgb(59,130,246)]'
-    : 'shadow-[inset_0_-2px_0_0_rgb(59,130,246)]';
 }
 
 export function loadModalSize(): FavoritesModalSize {

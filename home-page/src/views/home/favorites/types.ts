@@ -38,7 +38,7 @@ export interface FavoritesModalProps {
   onMoveBookmark: (id: string, targetFolderId: string | null) => void | Promise<void>;
   onCreateFolder: (title: string, parentId: string | null) => void | Promise<void>;
   onRenameFolder: (id: string, title: string) => void | Promise<void>;
-  onReorderFolder: (id: string, targetId: string, position: 'before' | 'after') => void | Promise<void>;
+  onReorderItem: (id: string, targetId: string, position: 'before' | 'after') => void | Promise<void>;
   onRestoreTrashEntry: (id: string) => void | Promise<void>;
   onDeleteTrashEntryPermanently: (id: string) => void;
 }

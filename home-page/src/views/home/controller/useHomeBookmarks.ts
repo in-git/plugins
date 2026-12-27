@@ -5,7 +5,6 @@ import {
   createBrowserFolder,
   ensureBrowserBookmarksReady,
   getBookmarkTrashEntries,
-  isBrowserBookmarksSupported,
   moveBrowserBookmark,
   readBrowserBookmarks,
   renameBrowserFolder,
@@ -31,12 +30,6 @@ export function useHomeBookmarks() {
   );
 
   const reloadBookmarks = useCallback(async () => {
-    if (!isBrowserBookmarksSupported()) {
-      setBookmarksError('当前普通网页环境无法读取浏览器收藏夹，请在 Edge 扩展新标签页中测试。');
-      setBookmarksLoading(false);
-      return;
-    }
-
     setBookmarksLoading(true);
     try {
       const data = await ensureBrowserBookmarksReady();
@@ -135,7 +128,7 @@ export function useHomeBookmarks() {
     [reloadBookmarks, showToast]
   );
 
-  const handleReorderBrowserFolder = useCallback(
+  const handleReorderBrowserItem = useCallback(
     async (id: string, targetId: string, position: 'before' | 'after') => {
       try {
         await reorderBrowserBookmark(id, targetId, position);
@@ -182,7 +175,7 @@ export function useHomeBookmarks() {
       handleMoveBookmarkToFolder,
       handleCreateBrowserFolder,
       handleRenameBrowserFolder,
-      handleReorderBrowserFolder,
+      handleReorderBrowserItem,
       handleRestoreBookmark,
       handleDeleteBookmarkPermanently,
       reloadBookmarks,

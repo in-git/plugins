@@ -1,6 +1,5 @@
 import { normalizeUrl } from '../utils/url';
-
-const STRAPI_ORIGIN = 'http://127.0.0.1:1337';
+import { STRAPI_ORIGIN } from './authApi';
 const PUBLIC_SITES_PATH = '/site-admin/public/sites';
 const OFFICIAL_CATEGORY = 'official';
 const PAGE_SIZE = 100;

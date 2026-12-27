@@ -16,21 +16,19 @@ import { FavoritesController } from './useFavoritesController';
 import {
   encodeFavoritesDragId,
   FAVORITES_SIDEBAR_DRAG_PREFIX,
-  FavoritesDropTarget,
-  getFavoritesDropIndicatorClass,
 } from './utils';
 
 interface FavoritesSidebarProps {
   controller: FavoritesController;
 }
 
-const ROOT_DROP_ID = 'favorites-root-drop';
+const ROOT_DROP_ID = encodeFavoritesDragId(FAVORITES_SIDEBAR_DRAG_PREFIX, ALL_KEY);
 
 interface DraggableTreeRowProps {
   nodeKey: string;
   style: React.CSSProperties;
   className: string;
-  dropTarget: FavoritesDropTarget | null;
+  droppableDisabled: boolean;
   children: React.ReactNode;
 }
 
@@ -38,12 +36,12 @@ const DraggableTreeRow: React.FC<DraggableTreeRowProps> = ({
   nodeKey,
   style,
   className,
-  dropTarget,
+  droppableDisabled,
   children,
 }) => {
   const id = encodeFavoritesDragId(FAVORITES_SIDEBAR_DRAG_PREFIX, nodeKey);
   const { ref: draggableRef, isDragging } = useDraggable({ id });
-  const { ref: droppableRef } = useDroppable({ id });
+  const { ref: droppableRef, isDropTarget } = useDroppable({ id, disabled: droppableDisabled });
 
   return (
     <div
@@ -51,11 +49,9 @@ const DraggableTreeRow: React.FC<DraggableTreeRowProps> = ({
         draggableRef(node);
         droppableRef(node);
       }}
-      data-favorites-drop-key={nodeKey}
-      data-favorites-drop-layout="list"
       style={style}
-      className={`${className} ${getFavoritesDropIndicatorClass(dropTarget, nodeKey)} ${
-        isDragging ? 'opacity-60' : ''
+      className={`${className} ${isDragging ? 'opacity-50' : ''} ${
+        isDropTarget ? '!bg-blue-500/20 !text-blue-700 dark:!text-blue-300' : ''
       }`}
     >
       {children}
@@ -65,22 +61,20 @@ const DraggableTreeRow: React.FC<DraggableTreeRowProps> = ({
 
 const RootDropButton: React.FC<{
   active: boolean;
-  highlighted: boolean;
   count: number;
+  dropDisabled: boolean;
   onClick: () => void;
-}> = ({ active, highlighted, count, onClick }) => {
-  const { ref } = useDroppable({ id: ROOT_DROP_ID });
+}> = ({ active, count, dropDisabled, onClick }) => {
+  const { ref, isDropTarget } = useDroppable({ id: ROOT_DROP_ID, disabled: dropDisabled });
 
   return (
     <button
       ref={ref}
       type="button"
-      data-favorites-drop-key={ALL_KEY}
-      data-favorites-drop-layout="list"
       onClick={onClick}
       className={`w-full flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs  transition-colors ${
-        highlighted
-          ? 'ring-2 ring-blue-500 bg-blue-500/20 text-blue-700 dark:text-blue-300'
+        isDropTarget
+          ? 'bg-blue-500/20 text-blue-700 dark:text-blue-300'
           : active
             ? 'bg-blue-600 text-white'
             : 'text-slate-600 dark:text-[var(--app-dark-muted)] hover:bg-black/5 dark:hover:bg-white/10'
@@ -102,7 +96,6 @@ export const FavoritesSidebar: React.FC<FavoritesSidebarProps> = ({ controller }
     setSelectedKey,
     expandedKeys,
     toggleNode,
-    dropTarget,
     bookmarksLocked,
     setFolderToRename,
     sidebarWidth,
@@ -124,7 +117,7 @@ export const FavoritesSidebar: React.FC<FavoritesSidebarProps> = ({ controller }
           <DraggableTreeRow
             nodeKey={node.key}
             style={{ paddingLeft: 8 + depth * 14 }}
-            dropTarget={dropTarget}
+            droppableDisabled={bookmarksLocked}
             className={`group flex items-center rounded-xl text-xs  transition-colors cursor-grab active:cursor-grabbing ${
               active
                 ? 'bg-blue-600 text-white'
@@ -201,9 +194,7 @@ export const FavoritesSidebar: React.FC<FavoritesSidebarProps> = ({ controller }
     <>
       <aside
         style={{ width: sidebarWidth }}
-        className={`shrink-0 border-r border-[var(--app-modal-border)] p-4 overflow-y-auto desk-scroll ${
-          dropTarget?.key === ALL_KEY ? 'bg-blue-500/10' : 'bg-[var(--app-modal-sidebar)]'
-        }`}
+        className="shrink-0 border-r border-[var(--app-modal-border)] p-4 overflow-y-auto desk-scroll bg-[var(--app-modal-sidebar)]"
       >
         <div className="mb-2 text-xs  text-slate-500 dark:text-[var(--app-dark-muted)]">
           收藏目录 ({folderCount})
@@ -212,8 +203,8 @@ export const FavoritesSidebar: React.FC<FavoritesSidebarProps> = ({ controller }
         <div className="space-y-1">
           <RootDropButton
             active={selectedKey === ALL_KEY}
-            highlighted={dropTarget?.key === ALL_KEY}
             count={bookmarks.length}
+            dropDisabled={bookmarksLocked}
             onClick={() => setSelectedKey(ALL_KEY)}
           />
           {renderTreeNodes(bookmarkTree, 0)}

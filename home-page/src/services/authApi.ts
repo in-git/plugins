@@ -13,9 +13,10 @@ export interface AuthSession {
 export type OAuthProvider = 'google' | 'github';
 export type OAuthProviders = Record<OAuthProvider, boolean>;
 
-const DEFAULT_STRAPI_ORIGIN = 'http://localhost:1337';
-const STRAPI_ORIGIN = (
-  (import.meta.env.VITE_STRAPI_ORIGIN as string | undefined) || DEFAULT_STRAPI_ORIGIN
+const DEFAULT_STRAPI_ORIGIN = 'https://mx2d.cn';
+export const STRAPI_ORIGIN = (
+  (import.meta.env.VITE_STRAPI_ORIGIN as string | undefined) ||
+  (import.meta.env.DEV ? 'http://localhost:1337' : DEFAULT_STRAPI_ORIGIN)
 ).replace(/\/$/, '');
 
 const apiUrl = (path: string) => new URL(path, STRAPI_ORIGIN).toString();
@@ -183,7 +184,8 @@ export function consumeOAuthReturnUrl(): string | null {
 
 const EXTENSION_ORIGIN = /^(chrome-extension|extension|moz-extension|safari-web-extension):\/\//;
 const OAUTH_LANDING_URL =
-  (import.meta.env.VITE_OAUTH_LANDING_URL as string | undefined) || 'http://localhost:13241/';
+  (import.meta.env.VITE_OAUTH_LANDING_URL as string | undefined) ||
+  (import.meta.env.DEV ? 'http://localhost:13241/' : 'https://mx2d.cn/home-page/app/');
 
 export function startOAuth(provider: OAuthProvider): void {
   const isExtension = EXTENSION_ORIGIN.test(window.location.href);

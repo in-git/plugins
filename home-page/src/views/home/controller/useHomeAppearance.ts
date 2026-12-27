@@ -1,6 +1,7 @@
 import { Dispatch, SetStateAction, useCallback, useEffect, useMemo, useState } from 'react';
 import { FONT_SIZE_PRESETS } from '../settings/constants';
 import {
+  FONT_SIZE_ADJUST,
   FONT_STACKS,
   REMOTE_FONT_FAMILY,
   ThemePreset,
@@ -100,23 +101,58 @@ export function useHomeAppearance({
   ]);
 
   useEffect(() => {
-    const fontUrl = settings.fontUrl.trim();
-    let styleEl = document.getElementById('app-theme-font') as HTMLStyleElement | null;
-    if (fontUrl) {
-      if (!styleEl) {
-        styleEl = document.createElement('style');
-        styleEl.id = 'app-theme-font';
-        document.head.appendChild(styleEl);
-      }
-      styleEl.textContent = `@font-face { font-family: "${REMOTE_FONT_FAMILY}"; src: url("${fontUrl.replace(/"/g, '')}"); font-display: swap; }`;
-    } else {
-      styleEl?.remove();
-    }
+    const rootStyle = document.documentElement.style;
     const stack = FONT_STACKS[settings.fontFamily] || FONT_STACKS.default;
-    document.documentElement.style.setProperty(
-      '--app-font',
-      fontUrl ? `"${REMOTE_FONT_FAMILY}", ${stack}` : stack
-    );
+    const adjust = String(FONT_SIZE_ADJUST[settings.fontFamily] ?? FONT_SIZE_ADJUST.default);
+    const fontUrl = settings.fontUrl.trim().replace(/"/g, '');
+    let cancelled = false;
+    let applied = false;
+
+    const applyFont = (family?: string) => {
+      if (cancelled) return;
+      applied = true;
+      rootStyle.setProperty('--app-font', family ? `"${family}", ${stack}` : stack);
+      rootStyle.setProperty('--app-font-size-adjust', adjust);
+    };
+
+    if (!fontUrl) {
+      applyFont();
+      return;
+    }
+
+    let hash = 0;
+    for (let i = 0; i < fontUrl.length; i += 1) {
+      hash = (hash * 31 + fontUrl.charCodeAt(i)) | 0;
+    }
+    const family = `${REMOTE_FONT_FAMILY}-${(hash >>> 0).toString(36)}`;
+
+    if (document.fonts.check(`16px "${family}"`)) {
+      applyFont(family);
+      return;
+    }
+
+    const face = new FontFace(family, `url("${fontUrl}")`, { display: 'block' });
+    const fallbackTimer = window.setTimeout(() => {
+      if (!applied) applyFont();
+    }, 1500);
+
+    face
+      .load()
+      .then((loaded) => {
+        window.clearTimeout(fallbackTimer);
+        if (cancelled) return;
+        document.fonts.add(loaded);
+        if (!applied) applyFont(family);
+      })
+      .catch(() => {
+        window.clearTimeout(fallbackTimer);
+        applyFont();
+      });
+
+    return () => {
+      cancelled = true;
+      window.clearTimeout(fallbackTimer);
+    };
   }, [settings.fontFamily, settings.fontUrl]);
 
   useEffect(() => {

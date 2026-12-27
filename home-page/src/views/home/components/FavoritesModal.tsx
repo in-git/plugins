@@ -1,8 +1,9 @@
 import React from 'react';
 import { motion } from 'motion/react';
-import { DragDropProvider, PointerSensor } from '@dnd-kit/react';
+import { DragDropProvider, DragOverlay, PointerSensor } from '@dnd-kit/react';
 import { PointerActivationConstraints } from '@dnd-kit/dom';
-import { Bookmark, Maximize2, Minimize2, Square, X } from 'lucide-react';
+import { Bookmark, Folder, Maximize2, Minimize2, Square, X } from 'lucide-react';
+import { SiteIcon } from '../../../components/SiteIcon';
 import { Button, HintTooltip } from '../../../components/ui';
 import { FavoritesContent } from '../favorites/FavoritesContent';
 import { FavoritesDialogs } from '../favorites/FavoritesDialogs';
@@ -10,6 +11,7 @@ import { FavoritesSidebar } from '../favorites/FavoritesSidebar';
 import { FavoritesToolbar } from '../favorites/FavoritesToolbar';
 import { FavoritesModalProps, FavoritesModalSize } from '../favorites/types';
 import { useFavoritesController } from '../favorites/useFavoritesController';
+import { parseFavoritesDragId } from '../favorites/utils';
 
 const FAVORITES_SENSORS = [
   PointerSensor.configure({
@@ -18,19 +20,6 @@ const FAVORITES_SENSORS = [
       Boolean((event.target as HTMLElement | null)?.closest('[data-no-drag]')),
   }),
 ];
-
-interface FavoritesDragEventLike {
-  nativeEvent?: Event;
-  operation: { position: { current: { x: number; y: number } } };
-}
-
-const getDragCoordinates = (event: FavoritesDragEventLike) => {
-  const native = event.nativeEvent as MouseEvent | undefined;
-  if (native && typeof native.clientX === 'number' && typeof native.clientY === 'number') {
-    return { x: native.clientX, y: native.clientY };
-  }
-  return { x: event.operation.position.current.x, y: event.operation.position.current.y };
-};
 
 export const MODAL_SIZE_CLASSES: Record<FavoritesModalSize, string> = {
   small: 'w-[min(68vw,860px)] h-[min(62vh,560px)]',
@@ -48,29 +37,47 @@ export const FavoritesModal: React.FC<FavoritesModalProps> = (props) => {
   const controller = useFavoritesController(props);
   const {
     onClose,
-    draggingBookmark,
     modalRef,
     dragEndAtRef,
-    handleFavoritesDragStart,
-    handleFavoritesDragMove,
     handleFavoritesDragEnd,
     modalSize,
     cycleModalSize,
+    folderById,
+    bookmarks,
   } = controller;
   const sizeMeta = MODAL_SIZE_META[modalSize];
+
+  const renderDragOverlay = (source: { id: string | number }) => {
+    const parsed = parseFavoritesDragId(source.id);
+    if (!parsed) return null;
+    const folder = parsed.type === 'folder' ? folderById.get(parsed.key) : undefined;
+    const bookmark = parsed.type === 'bookmark'
+      ? bookmarks.find((bm) => bm.id === parsed.key)
+      : undefined;
+    const label = folder?.name ?? bookmark?.title;
+    if (!label) return null;
+    return (
+      <div className="flex items-center gap-2.5 max-w-[280px] px-3 py-2 rounded-xl border border-blue-500/30 bg-[var(--app-modal-surface)] shadow-xl text-sm">
+        {bookmark ? (
+          <SiteIcon title={bookmark.title} url={bookmark.url} size="sm" />
+        ) : (
+          <Folder className="w-4 h-4 text-amber-500 shrink-0" />
+        )}
+        <span className="truncate">{label}</span>
+      </div>
+    );
+  };
 
   return (
     <DragDropProvider
       sensors={FAVORITES_SENSORS}
-      onDragStart={handleFavoritesDragStart}
-      onDragMove={(event) => {
-        const { x, y } = getDragCoordinates(event);
-        handleFavoritesDragMove(x, y);
-      }}
       onDragEnd={(event) => {
         const sourceId = event.operation.source?.id != null ? String(event.operation.source.id) : null;
-        const { x, y } = getDragCoordinates(event);
-        handleFavoritesDragEnd(sourceId, x, y, event.canceled);
+        const targetId = event.operation.target?.id != null ? String(event.operation.target.id) : null;
+        const native = event.nativeEvent as MouseEvent | undefined;
+        const x = native?.clientX ?? event.operation.position.current.x;
+        const y = native?.clientY ?? event.operation.position.current.y;
+        handleFavoritesDragEnd(sourceId, targetId, x, y, event.canceled);
       }}
     >
       <motion.div
@@ -83,11 +90,6 @@ export const FavoritesModal: React.FC<FavoritesModalProps> = (props) => {
         }}
         className="fixed inset-0 z-50 flex items-center justify-center bg-black/10 dark:bg-black/50 backdrop-blur-xs p-6"
       >
-        {draggingBookmark && (
-          <div className="pointer-events-none absolute bottom-10 left-1/2 -translate-x-1/2 z-[60] px-4 py-2 rounded-xl bg-blue-600 text-white text-xs  shadow-xl">
-            选座桌面或者侧边栏
-          </div>
-        )}
         <motion.div
           ref={modalRef}
           initial={{ opacity: 0, scale: 0.96, y: 10 }}
@@ -140,6 +142,7 @@ export const FavoritesModal: React.FC<FavoritesModalProps> = (props) => {
         </motion.div>
       </motion.div>
 
+      <DragOverlay>{(source) => renderDragOverlay(source)}</DragOverlay>
       <FavoritesDialogs controller={controller} />
     </DragDropProvider>
   );

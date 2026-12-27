@@ -16,14 +16,12 @@ import {
   collectEmptyFolderNodes,
   collectFolderNodes,
   countTreeNodes,
-  FavoritesDropTarget,
   indexBookmarkTree,
   loadModalSize,
   loadSidebarWidth,
   loadViewMode,
   nextModalSize,
   parseFavoritesDragId,
-  resolveFavoritesDropTarget,
   saveModalSize,
   saveSidebarWidth,
   saveViewMode,
@@ -47,7 +45,7 @@ export function useFavoritesController({
   onMoveBookmark,
   onCreateFolder,
   onRenameFolder,
-  onReorderFolder,
+  onReorderItem,
   onRestoreTrashEntry,
   onDeleteTrashEntryPermanently,
 }: FavoritesModalProps) {
@@ -62,12 +60,10 @@ export function useFavoritesController({
   const [bookmarkToDelete, setBookmarkToDelete] = useState<BookmarkEntry | null>(null);
   const [bookmarkToEdit, setBookmarkToEdit] = useState<BookmarkEntry | null>(null);
   const [entryToDelete, setEntryToDelete] = useState<TrashBookmarkEntry | null>(null);
-  const [draggingBookmark, setDraggingBookmark] = useState(false);
   const [bookmarksLocked, setBookmarksLocked] = useState(true);
   const [unlockWarningOpen, setUnlockWarningOpen] = useState(false);
   const [newBrowserFolderOpen, setNewBrowserFolderOpen] = useState(false);
   const [folderToRename, setFolderToRename] = useState<BookmarkTreeNode | null>(null);
-  const [dropTarget, setDropTarget] = useState<FavoritesDropTarget | null>(null);
   const resizingRef = useRef(false);
   const sidebarWidthRef = useRef(sidebarWidth);
   const dragEndAtRef = useRef(0);
@@ -95,6 +91,12 @@ export function useFavoritesController({
     [bookmarks, browserBookmarkTree]
   );
   const folderById = useMemo(() => indexBookmarkTree(bookmarkTree), [bookmarkTree]);
+  const parentByKey = useMemo(() => {
+    const parents = new Map<string, string | undefined>();
+    for (const [key, node] of folderById) parents.set(key, node.parentId);
+    for (const bookmark of bookmarks) parents.set(bookmark.id, bookmark.parentId);
+    return parents;
+  }, [folderById, bookmarks]);
   const folderCount = useMemo(() => countTreeNodes(bookmarkTree), [bookmarkTree]);
   const addedBookmarkUrls = useMemo(() => {
     const urls = new Set<string>();
@@ -286,28 +288,18 @@ export function useFavoritesController({
     }
   };
 
-  const handleFavoritesDragStart = () => {
-    setDraggingBookmark(true);
-  };
-
-  const handleFavoritesDragMove = (clientX: number, clientY: number) => {
-    const next = bookmarksLocked ? null : resolveFavoritesDropTarget(clientX, clientY);
-    setDropTarget((prev) =>
-      prev?.key === next?.key && prev?.position === next?.position ? prev : next
-    );
-  };
+  const getParentKey = (id: string): string | undefined => parentByKey.get(id);
 
   const handleFavoritesDragEnd = (
     sourceId: string | null,
+    targetId: string | null,
     clientX: number,
     clientY: number,
     canceled: boolean
   ) => {
     const source = sourceId ? parseFavoritesDragId(sourceId) : null;
-    const target = canceled ? null : resolveFavoritesDropTarget(clientX, clientY);
+    const target = targetId ? parseFavoritesDragId(targetId) : null;
     dragEndAtRef.current = Date.now();
-    setDraggingBookmark(false);
-    setDropTarget(null);
 
     if (!source || canceled) return;
 
@@ -329,31 +321,43 @@ export function useFavoritesController({
       return;
     }
 
-    if (bookmarksLocked || !target) return;
+    if (bookmarksLocked || !target || target.key === source.key) return;
 
-    if (source.type === 'folder') {
-      const sourceNode = folderById.get(source.key);
-      const targetNode = target.key === ALL_KEY ? null : folderById.get(target.key);
-      if (sourceNode && targetNode && sourceNode.parentId === targetNode.parentId) {
-        if (source.key !== target.key) {
-          void onReorderFolder(source.key, target.key, target.position);
-        }
-        return;
-      }
-      if (target.key === source.key) return;
-      let ancestor = targetNode;
-      while (ancestor) {
-        if (ancestor.key === source.key) return;
-        ancestor = ancestor.parentId ? folderById.get(ancestor.parentId) : undefined;
-      }
-      void onMoveBookmark(source.key, target.key === ALL_KEY ? null : target.key);
+    if (target.key === ALL_KEY) {
+      void onMoveBookmark(source.key, null);
       return;
     }
 
-    const bm = bookmarks.find((item) => item.id === source.key);
-    if (!bm) return;
-    const targetFolderId = target.key === ALL_KEY ? null : target.key;
-    if (bm.parentId !== targetFolderId) void onMoveBookmark(bm.id, targetFolderId);
+    const sourceParent = getParentKey(source.key);
+    const targetParent = getParentKey(target.key);
+    const targetIsFolder = folderById.has(target.key);
+
+    if (sourceParent === targetParent) {
+      const orderedKeys = [
+        ...(sourceParent
+          ? (folderById.get(sourceParent)?.children ?? []).map((node) => node.key)
+          : bookmarkTree.map((node) => node.key)),
+        ...bookmarks.filter((bm) => bm.parentId === sourceParent).map((bm) => bm.id),
+      ];
+      const fromIndex = orderedKeys.indexOf(source.key);
+      const toIndex = orderedKeys.indexOf(target.key);
+      if (fromIndex >= 0 && toIndex >= 0 && fromIndex !== toIndex) {
+        void onReorderItem(source.key, target.key, fromIndex < toIndex ? 'after' : 'before');
+      }
+      return;
+    }
+
+    if (targetIsFolder) {
+      let cursor = folderById.get(target.key)?.parentId;
+      while (cursor) {
+        if (cursor === source.key) return;
+        cursor = folderById.get(cursor)?.parentId;
+      }
+      void onMoveBookmark(source.key, target.key);
+      return;
+    }
+
+    void onMoveBookmark(source.key, targetParent ?? null);
   };
 
   const lockBookmarks = () => setBookmarksLocked(true);
@@ -435,8 +439,6 @@ export function useFavoritesController({
     setBookmarkToEdit,
     entryToDelete,
     setEntryToDelete,
-    draggingBookmark,
-    setDraggingBookmark,
     bookmarksLocked,
     unlockWarningOpen,
     setUnlockWarningOpen,
@@ -444,7 +446,6 @@ export function useFavoritesController({
     setNewBrowserFolderOpen,
     folderToRename,
     setFolderToRename,
-    dropTarget,
     dragEndAtRef,
     listScrollRef,
     modalRef,
@@ -466,8 +467,6 @@ export function useFavoritesController({
     handleResizeEnd,
     openFolder,
     goUp,
-    handleFavoritesDragStart,
-    handleFavoritesDragMove,
     handleFavoritesDragEnd,
     lockBookmarks,
     requestUnlockWarning,

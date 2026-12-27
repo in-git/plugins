@@ -176,7 +176,7 @@ const DraggableTile: React.FC<DraggableTileProps> = ({
         indicators={
           hint === 'before' || hint === 'after' ? (
             <span
-              className={`absolute top-2 bottom-7 w-1 rounded-full bg-blue-500 shadow-[0_0_8px_rgba(59,130,246,0.75)] pointer-events-none z-20 ${
+              className={`absolute top-2 bottom-7 w-1.5 rounded-full border border-slate-900/50 bg-[var(--app-accent)] dark:border-white/60 pointer-events-none z-20 ${
                 hint === 'before' ? '-left-2.5' : '-right-2.5'
               }`}
             />

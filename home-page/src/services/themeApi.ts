@@ -4,8 +4,7 @@ import {
   type ThemePreset,
 } from '../data/themePresets';
 import type { BackgroundType, WallpaperOption } from '../types';
-
-export const STRAPI_ORIGIN = 'http://127.0.0.1:1337';
+import { STRAPI_ORIGIN } from './authApi';
 const PUBLIC_THEMES_PATH = '/site-admin/public/themes';
 const PUBLIC_WALLPAPERS_PATH = '/site-admin/public/wallpapers';
 const DEFAULT_WALLPAPER_CATEGORY = '默认';

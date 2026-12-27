@@ -56,6 +56,7 @@ interface DraggableScreenProps {
   screen: VirtualScreen;
   active: boolean;
   isLightSurface: boolean;
+  dropPosition: DropTarget['position'] | undefined;
   onClick: () => void;
   onEdit: () => void;
 }
@@ -64,6 +65,7 @@ const DraggableScreen: React.FC<DraggableScreenProps> = ({
   screen,
   active,
   isLightSurface,
+  dropPosition,
   onClick,
   onEdit,
 }) => {
@@ -79,6 +81,15 @@ const DraggableScreen: React.FC<DraggableScreenProps> = ({
       data-screen-chip-id={screen.id}
       className="group relative flex shrink-0 items-center"
     >
+      {dropPosition && (
+        <span
+          className={cn(
+            'pointer-events-none absolute -top-1 -bottom-1 z-30 w-1 rounded-full border bg-[var(--app-accent)]',
+            dropPosition === 'before' ? '-left-1.5' : '-right-1.5',
+            isLightSurface ? 'border-slate-900/50' : 'border-white/60'
+          )}
+        />
+      )}
       <button
         type="button"
         onClick={onClick}
@@ -138,6 +149,7 @@ export const ScreenBar: React.FC<ScreenBarProps> = ({
   onCreateScreen,
   onEditScreen,
 }) => {
+  const [dropTarget, setDropTarget] = useState<DropTarget | null>(null);
   const suppressClickRef = useRef(false);
   const suppressTimerRef = useRef<number | null>(null);
 
@@ -171,6 +183,26 @@ export const ScreenBar: React.FC<ScreenBarProps> = ({
       onDragStart={() => {
         suppressNextClick();
       }}
+      onDragMove={(event) => {
+        const sourceId =
+          event.operation.source?.id != null ? String(event.operation.source.id) : null;
+        const native = event.nativeEvent as MouseEvent | null;
+        const clientX =
+          native && typeof native.clientX === 'number'
+            ? native.clientX
+            : event.operation.position.current.x;
+        const clientY =
+          native && typeof native.clientY === 'number'
+            ? native.clientY
+            : event.operation.position.current.y;
+        setDropTarget(
+          resolveDropPosition(
+            sourceId,
+            event.operation.target ?? hitTestScreen(clientX, clientY),
+            clientX,
+          ),
+        );
+      }}
       onDragEnd={(event) => {
         const sourceId =
           event.operation.source?.id != null ? String(event.operation.source.id) : null;
@@ -196,6 +228,7 @@ export const ScreenBar: React.FC<ScreenBarProps> = ({
         }
 
         suppressNextClick();
+        setDropTarget(null);
       }}
     >
       <div className="flex w-full justify-center">
@@ -216,6 +249,7 @@ export const ScreenBar: React.FC<ScreenBarProps> = ({
               screen={screen}
               active={screen.id === activeScreenId}
               isLightSurface={isLightSurface}
+              dropPosition={dropTarget?.id === screen.id ? dropTarget.position : undefined}
               onClick={() => handleSelectScreen(screen.id)}
               onEdit={() => onEditScreen(screen.id)}
             />

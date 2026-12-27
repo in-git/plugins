@@ -36,7 +36,9 @@
     --app-modal-border: rgba(0, 0, 0, 0.08);
     --app-modal-text: #1d1d1f;
     --app-modal-muted: #6e6e73;
+    --app-font-size-adjust: 0.52;
     font-family: var(--app-font);
+    font-size-adjust: var(--app-font-size-adjust);
     -webkit-font-smoothing: antialiased;
     -moz-osx-font-smoothing: grayscale;
   }

@@ -26,7 +26,7 @@
     "service_worker": "background.js"
   },
   "permissions": ["bookmarks", "tabs"],
-  "host_permissions": ["http://127.0.0.1:1337/*", "http://localhost:1337/*"],
+  "host_permissions": ["https://mx2d.cn/*", "http://127.0.0.1:1337/*", "http://localhost:1337/*"],
   "externally_connectable": {
     "matches": [
       "http://localhost:13241/*",

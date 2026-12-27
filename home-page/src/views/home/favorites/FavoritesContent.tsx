@@ -1,5 +1,5 @@
-import React from 'react';
-import { useDraggable, useDroppable } from '@dnd-kit/react';
+import React, { useMemo } from 'react';
+import { useSortable } from '@dnd-kit/react/sortable';
 import {
   ArrowUpRight,
   Check,
@@ -22,49 +22,53 @@ import {
   encodeFavoritesDragId,
   FAVORITES_CONTENT_BOOKMARK_DRAG_PREFIX,
   FAVORITES_CONTENT_FOLDER_DRAG_PREFIX,
-  FavoritesDropTarget,
-  getFavoritesDropIndicatorClass,
 } from './utils';
 
 interface FavoritesContentProps {
   controller: FavoritesController;
 }
 
-interface DraggableFolderItemProps {
-  nodeKey: string;
-  layout: 'list' | 'grid';
-  dropTarget: FavoritesDropTarget | null;
+const NO_SORTABLE_PLUGINS = () => [];
+
+interface SortableItemProps {
+  index: number;
+  group: string;
+  droppableDisabled: boolean;
   title?: string;
   className: string;
   onClick?: () => void;
   children: React.ReactNode;
 }
 
+interface DraggableFolderItemProps extends SortableItemProps {
+  nodeKey: string;
+}
+
 const DraggableFolderItem: React.FC<DraggableFolderItemProps> = ({
   nodeKey,
-  layout,
-  dropTarget,
+  index,
+  group,
+  droppableDisabled,
   title,
   className,
   onClick,
   children,
 }) => {
   const id = encodeFavoritesDragId(FAVORITES_CONTENT_FOLDER_DRAG_PREFIX, nodeKey);
-  const { ref: draggableRef, isDragging } = useDraggable({ id });
-  const { ref: droppableRef } = useDroppable({ id });
+  const { ref, isDragging, isDropTarget } = useSortable({
+    id,
+    index,
+    group,
+    disabled: { droppable: droppableDisabled },
+  });
 
   return (
     <div
-      ref={(node) => {
-        draggableRef(node);
-        droppableRef(node);
-      }}
-      data-favorites-drop-key={nodeKey}
-      data-favorites-drop-layout={layout}
+      ref={ref}
       title={title}
       onClick={onClick}
-      className={`${className} ${getFavoritesDropIndicatorClass(dropTarget, nodeKey)} ${
-        isDragging ? 'opacity-60' : ''
+      className={`${className} transition-colors ${isDragging ? 'opacity-50' : ''} ${
+        isDropTarget ? 'bg-blue-500/10' : ''
       }`}
     >
       {children}
@@ -72,31 +76,36 @@ const DraggableFolderItem: React.FC<DraggableFolderItemProps> = ({
   );
 };
 
-interface DraggableBookmarkItemProps {
+interface DraggableBookmarkItemProps extends SortableItemProps {
   bookmarkId: string;
-  title?: string;
-  className: string;
-  onClick?: () => void;
-  children: React.ReactNode;
 }
 
 const DraggableBookmarkItem: React.FC<DraggableBookmarkItemProps> = ({
   bookmarkId,
+  index,
+  group,
+  droppableDisabled,
   title,
   className,
   onClick,
   children,
 }) => {
-  const { ref: draggableRef, isDragging } = useDraggable({
-    id: encodeFavoritesDragId(FAVORITES_CONTENT_BOOKMARK_DRAG_PREFIX, bookmarkId),
+  const id = encodeFavoritesDragId(FAVORITES_CONTENT_BOOKMARK_DRAG_PREFIX, bookmarkId);
+  const { ref, isDragging, isDropTarget } = useSortable({
+    id,
+    index,
+    group,
+    disabled: { droppable: droppableDisabled },
   });
 
   return (
     <div
-      ref={draggableRef}
+      ref={ref}
       title={title}
       onClick={onClick}
-      className={`${className} ${isDragging ? 'opacity-60' : ''}`}
+      className={`${className} transition-colors ${isDragging ? 'opacity-50' : ''} ${
+        isDropTarget ? 'bg-blue-500/10' : ''
+      }`}
     >
       {children}
     </div>
@@ -115,11 +124,12 @@ export const FavoritesContent: React.FC<FavoritesContentProps> = ({ controller }
     visibleTrash,
     visibleFolders,
     visibleBookmarks,
+    folderById,
+    bookmarks,
     visibleCount,
     loadMoreTotal,
     contentTotal,
     isBookmarkAdded,
-    dropTarget,
     dragEndAtRef,
     listScrollRef,
     onReloadBookmarks,
@@ -135,6 +145,19 @@ export const FavoritesContent: React.FC<FavoritesContentProps> = ({ controller }
     setEntryToDelete,
     setFolderToRename,
   } = controller;
+
+  const parentByKey = useMemo(() => {
+    const map = new Map<string, string>();
+    for (const [key, node] of folderById) {
+      if (node.parentId) map.set(key, node.parentId);
+    }
+    for (const bm of bookmarks) {
+      if (bm.parentId) map.set(bm.id, bm.parentId);
+    }
+    return map;
+  }, [folderById, bookmarks]);
+
+  const getSortGroup = (key: string) => parentByKey.get(key) || 'favorites-root';
 
   const renderLoadMoreHint = () => (
     <div className="py-4 text-center text-xs text-slate-400 dark:text-slate-500">
@@ -186,15 +209,16 @@ export const FavoritesContent: React.FC<FavoritesContentProps> = ({ controller }
   };
 
   const renderFolderList = () =>
-    visibleFolders.map((node) => (
+    visibleFolders.map((node, index) => (
       <DraggableFolderItem
         key={`folder-${node.key}`}
         nodeKey={node.key}
-        layout="list"
-        dropTarget={dropTarget}
+        index={index}
+        group={getSortGroup(node.key)}
+        droppableDisabled={bookmarksLocked}
         title="点击打开目录，拖拽到弹窗外即可添加到桌面"
         onClick={() => openFolder(node)}
-        className="group flex items-center justify-between gap-3 py-3.5 px-1 cursor-pointer active:cursor-grabbing rounded-xl"
+        className="group relative flex items-center justify-between gap-3 py-3.5 px-1 cursor-grab active:cursor-grabbing rounded-xl"
       >
         <div className="flex items-center gap-3 min-w-0">
           <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-amber-500/12 text-amber-600 dark:text-amber-400">
@@ -231,17 +255,20 @@ export const FavoritesContent: React.FC<FavoritesContentProps> = ({ controller }
     ));
 
   const renderBookmarkList = () =>
-    visibleBookmarks.map((bm) => (
+    visibleBookmarks.map((bm, index) => (
       <DraggableBookmarkItem
         key={bm.id}
         bookmarkId={bm.id}
+        index={visibleFolders.length + index}
+        group={getSortGroup(bm.id)}
+        droppableDisabled={bookmarksLocked}
         title={
           isBookmarkAdded(bm)
             ? '已添加，点击打开链接'
             : '点击打开链接，拖拽到弹窗外即可添加到桌面'
         }
         onClick={() => handleBookmarkClick(bm.url)}
-        className="group flex items-center justify-between gap-3 py-3.5 px-1 cursor-pointer active:cursor-grabbing"
+        className="group relative flex items-center justify-between gap-3 py-3.5 px-1 cursor-grab active:cursor-grabbing"
       >
         <div className="flex items-center gap-3 min-w-0">
           <SiteIcon title={bm.title} url={bm.url} size="sm" />
@@ -278,13 +305,14 @@ export const FavoritesContent: React.FC<FavoritesContentProps> = ({ controller }
     ));
 
   const renderFolderGrid = () =>
-    visibleFolders.map((node: BookmarkTreeNode) => (
+    visibleFolders.map((node: BookmarkTreeNode, index) => (
       <DraggableFolderItem
         key={`folder-${node.key}`}
         nodeKey={node.key}
-        layout="grid"
-        dropTarget={dropTarget}
-        className="cursor-pointer rounded-xl"
+        index={index}
+        group={getSortGroup(node.key)}
+        droppableDisabled={bookmarksLocked}
+        className="relative cursor-grab active:cursor-grabbing rounded-xl"
       >
         <DesktopTile
           title={node.name}
@@ -318,10 +346,17 @@ export const FavoritesContent: React.FC<FavoritesContentProps> = ({ controller }
   const renderBookmarkGrid = () => (
     <div className="grid grid-cols-[repeat(auto-fill,minmax(96px,1fr))] gap-x-8 gap-y-10 justify-items-center py-4">
       {renderFolderGrid()}
-      {visibleBookmarks.map((bm) => {
+      {visibleBookmarks.map((bm, index) => {
         const added = isBookmarkAdded(bm);
         return (
-          <DraggableBookmarkItem key={bm.id} bookmarkId={bm.id} className="cursor-pointer">
+          <DraggableBookmarkItem
+            key={bm.id}
+            bookmarkId={bm.id}
+            index={visibleFolders.length + index}
+            group={getSortGroup(bm.id)}
+            droppableDisabled={bookmarksLocked}
+            className="relative cursor-grab active:cursor-grabbing"
+          >
             <DesktopTile
               title={bm.title}
               isLightSurface={isLightSurface}

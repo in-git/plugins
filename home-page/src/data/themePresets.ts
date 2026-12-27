@@ -36,6 +36,13 @@ export const FONT_STACKS: Record<AppFontFamily, string> = {
   mono: '"JetBrains Mono", "Cascadia Code", "Consolas", "Courier New", monospace',
 };
 
+export const FONT_SIZE_ADJUST: Record<AppFontFamily, number> = {
+  default: 0.52,
+  geometric: 0.52,
+  serif: 0.48,
+  mono: 0.55,
+};
+
 export function getWallpapersFromPresets(presets: ThemePreset[]): WallpaperOption[] {
   const seen = new Set<string>();
   const wallpapers: WallpaperOption[] = [];

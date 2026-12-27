@@ -2,7 +2,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import { Check, Image as ImageIcon, Palette, Upload } from 'lucide-react';
 import { AppModal } from '../../../components';
 import { APP_MODAL_SIDEBAR_CLASS } from '../../../components/AppModal';
-import { FONT_STACKS, ThemePreset } from '../../../data/themePresets';
+import { FONT_SIZE_ADJUST, FONT_STACKS, ThemePreset } from '../../../data/themePresets';
 import { fetchRemoteWallpapers, getCachedDefaultWallpapers } from '../../../services/themeApi';
 import { AppSettings, WallpaperOption } from '../../../types';
 import { resolveCachedWallpaperUrl, useCachedImageUrl } from '../../../utils/wallpaperCache';
@@ -291,7 +291,10 @@ export const WallpaperModal: React.FC<WallpaperModalProps> = ({
                   >
                     <span
                       className="text-base  text-white drop-shadow-[0_1px_6px_rgba(0,0,0,0.8)]"
-                      style={{ fontFamily: FONT_STACKS[preset.fontFamily] }}
+                      style={{
+                        fontFamily: FONT_STACKS[preset.fontFamily],
+                        fontSizeAdjust: FONT_SIZE_ADJUST[preset.fontFamily],
+                      }}
                     >
                       Aa {preset.name}
                     </span>
