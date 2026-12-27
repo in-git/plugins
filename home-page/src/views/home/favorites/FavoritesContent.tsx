@@ -28,8 +28,6 @@ interface FavoritesContentProps {
   controller: FavoritesController;
 }
 
-const NO_SORTABLE_PLUGINS = () => [];
-
 interface SortableItemProps {
   index: number;
   group: string;
@@ -68,7 +66,7 @@ const DraggableFolderItem: React.FC<DraggableFolderItemProps> = ({
       title={title}
       onClick={onClick}
       className={`${className} transition-colors ${isDragging ? 'opacity-50' : ''} ${
-        isDropTarget ? 'bg-blue-500/10' : ''
+        isDropTarget && !droppableDisabled ? 'bg-blue-500/10' : ''
       }`}
     >
       {children}
@@ -104,7 +102,7 @@ const DraggableBookmarkItem: React.FC<DraggableBookmarkItemProps> = ({
       title={title}
       onClick={onClick}
       className={`${className} transition-colors ${isDragging ? 'opacity-50' : ''} ${
-        isDropTarget ? 'bg-blue-500/10' : ''
+        isDropTarget && !droppableDisabled ? 'bg-blue-500/10' : ''
       }`}
     >
       {children}
