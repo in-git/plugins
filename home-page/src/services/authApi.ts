@@ -13,10 +13,13 @@ export interface AuthSession {
 export type OAuthProvider = 'google' | 'github';
 export type OAuthProviders = Record<OAuthProvider, boolean>;
 
-const DEFAULT_STRAPI_ORIGIN = 'https://mx2d.cn';
+const LOCAL_API_ORIGIN = 'http://localhost:1337';
+const PRODUCTION_API_ORIGIN = 'https://mx2d.cn';
+
+// 仅用于后端接口请求，不作为页面跳转目标
 export const STRAPI_ORIGIN = (
   (import.meta.env.VITE_STRAPI_ORIGIN as string | undefined) ||
-  (import.meta.env.DEV ? 'http://localhost:1337' : DEFAULT_STRAPI_ORIGIN)
+  (import.meta.env.DEV ? LOCAL_API_ORIGIN : PRODUCTION_API_ORIGIN)
 ).replace(/\/$/, '');
 
 const apiUrl = (path: string) => new URL(path, STRAPI_ORIGIN).toString();
@@ -93,11 +96,19 @@ export async function restoreAuthSession(): Promise<AuthSession> {
   return { jwt, user };
 }
 
-export async function loginRequest(email: string, password: string): Promise<AuthSession> {
-  return apiRequest<AuthSession>('/api/auth/local', {
-    method: 'POST',
-    body: JSON.stringify({ identifier: email, password }),
-  });
+export async function loginRequest(
+  email: string,
+  password: string,
+  signal?: AbortSignal
+): Promise<AuthSession> {
+  return apiRequest<AuthSession>(
+    '/api/auth/local',
+    {
+      method: 'POST',
+      body: JSON.stringify({ identifier: email, password }),
+      signal,
+    }
+  );
 }
 
 async function solveRegisterProof(challenge: string, difficulty: number): Promise<string> {
@@ -116,27 +127,37 @@ async function solveRegisterProof(challenge: string, difficulty: number): Promis
 export async function registerRequest(
   username: string,
   email: string,
-  password: string
+  password: string,
+  signal?: AbortSignal
 ): Promise<AuthSession> {
   const { challenge, difficulty } = await apiRequest<{ challenge: string; difficulty: number }>(
-    '/site-admin/public/auth/register-challenge'
+    '/site-admin/public/auth/register-challenge',
+    { signal }
   );
   const proof = await solveRegisterProof(challenge, difficulty);
-  await apiRequest('/site-admin/public/auth/register', {
-    method: 'POST',
-    body: JSON.stringify({ username, email, password, challenge, proof, website: '' }),
-  });
-  return loginRequest(email, password);
+  await apiRequest(
+    '/site-admin/public/auth/register',
+    {
+      method: 'POST',
+      body: JSON.stringify({ username, email, password, challenge, proof, website: '' }),
+      signal,
+    }
+  );
+  return loginRequest(email, password, signal);
 }
 
 export async function fetchCurrentUser(token: string): Promise<AuthUser> {
   return apiRequest<AuthUser>('/api/users/me', {}, token);
 }
 
-export async function updateProfileRequest(token: string, nickname: string): Promise<AuthUser> {
+export async function updateProfileRequest(
+  token: string,
+  nickname: string,
+  signal?: AbortSignal
+): Promise<AuthUser> {
   return apiRequest<AuthUser>(
     '/site-admin/public/auth/profile',
-    { method: 'PUT', body: JSON.stringify({ nickname }) },
+    { method: 'PUT', body: JSON.stringify({ nickname }), signal },
     token
   );
 }
@@ -182,16 +203,8 @@ export function consumeOAuthReturnUrl(): string | null {
   }
 }
 
-const EXTENSION_ORIGIN = /^(chrome-extension|extension|moz-extension|safari-web-extension):\/\//;
-const OAUTH_LANDING_URL =
-  (import.meta.env.VITE_OAUTH_LANDING_URL as string | undefined) ||
-  (import.meta.env.DEV ? 'http://localhost:13241/' : 'https://mx2d.cn/home-page/app/');
-
 export function startOAuth(provider: OAuthProvider): void {
-  const isExtension = EXTENSION_ORIGIN.test(window.location.href);
-  const returnTo = isExtension
-    ? `${OAUTH_LANDING_URL}?ext=${encodeURIComponent(chrome.runtime.id)}`
-    : saveOAuthReturnUrl();
+  const returnTo = saveOAuthReturnUrl();
   const callback = new URL(`/site-admin/public/auth/oauth/callback/${provider}`, STRAPI_ORIGIN);
   callback.searchParams.set('returnTo', returnTo);
   const connect = new URL(`/api/connect/${provider}`, STRAPI_ORIGIN);

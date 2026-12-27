@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import {
   AuthUser,
   consumeOAuthReturnUrl,
@@ -63,6 +63,7 @@ export interface AuthSessionController {
   updateNickname: (nickname: string) => Promise<boolean>;
   logout: () => Promise<void>;
   startOAuth: (provider: OAuthProvider) => void;
+  cancelSubmit: () => void;
 }
 
 export function useAuthSession(): AuthSessionController {
@@ -72,6 +73,8 @@ export function useAuthSession(): AuthSessionController {
   const [submitting, setSubmitting] = useState(false);
   const [providers, setProviders] = useState<OAuthProviders>({ google: false, github: false });
   const [error, setError] = useState<string | null>(null);
+  const submitAbortRef = useRef<AbortController | null>(null);
+  const oauthTimerRef = useRef<number | null>(null);
 
   const clearError = useCallback(() => setError(null), []);
 
@@ -202,18 +205,37 @@ export function useAuthSession(): AuthSessionController {
     async (email: string, password: string) => {
       setError(null);
       setSubmitting(true);
+      const controller = new AbortController();
+      submitAbortRef.current = controller;
       const startedAt = Date.now();
       try {
-        const session = await loginRequest(email, password);
+        const session = await loginRequest(email, password, controller.signal);
         const remaining = 450 - (Date.now() - startedAt);
-        if (remaining > 0) await new Promise((resolve) => setTimeout(resolve, remaining));
+        if (remaining > 0) {
+          await new Promise<void>((resolve) => {
+            const timer = window.setTimeout(resolve, remaining);
+            controller.signal.addEventListener(
+              'abort',
+              () => {
+                window.clearTimeout(timer);
+                resolve();
+              },
+              { once: true }
+            );
+          });
+        }
+        if (controller.signal.aborted) return false;
         applySession(session);
         return true;
       } catch (cause) {
+        if (controller.signal.aborted) return false;
         setError(cause instanceof Error ? cause.message : '登录失败');
         return false;
       } finally {
-        setSubmitting(false);
+        if (submitAbortRef.current === controller) {
+          submitAbortRef.current = null;
+          setSubmitting(false);
+        }
       }
     },
     [applySession]
@@ -223,14 +245,20 @@ export function useAuthSession(): AuthSessionController {
     async (username: string, email: string, password: string) => {
       setError(null);
       setSubmitting(true);
+      const controller = new AbortController();
+      submitAbortRef.current = controller;
       try {
-        applySession(await registerRequest(username, email, password));
+        applySession(await registerRequest(username, email, password, controller.signal));
         return true;
       } catch (cause) {
+        if (controller.signal.aborted) return false;
         setError(cause instanceof Error ? cause.message : '注册失败');
         return false;
       } finally {
-        setSubmitting(false);
+        if (submitAbortRef.current === controller) {
+          submitAbortRef.current = null;
+          setSubmitting(false);
+        }
       }
     },
     [applySession]
@@ -241,14 +269,20 @@ export function useAuthSession(): AuthSessionController {
       if (!jwt) return false;
       setError(null);
       setSubmitting(true);
+      const controller = new AbortController();
+      submitAbortRef.current = controller;
       try {
-        setUser(await updateProfileRequest(jwt, nickname));
+        setUser(await updateProfileRequest(jwt, nickname, controller.signal));
         return true;
       } catch (cause) {
+        if (controller.signal.aborted) return false;
         setError(cause instanceof Error ? cause.message : '保存失败');
         return false;
       } finally {
-        setSubmitting(false);
+        if (submitAbortRef.current === controller) {
+          submitAbortRef.current = null;
+          setSubmitting(false);
+        }
       }
     },
     [jwt]
@@ -265,7 +299,20 @@ export function useAuthSession(): AuthSessionController {
   const startOAuth = useCallback((provider: OAuthProvider) => {
     setError(null);
     setSubmitting(true);
-    window.setTimeout(() => startOAuthRequest(provider), 250);
+    oauthTimerRef.current = window.setTimeout(() => {
+      oauthTimerRef.current = null;
+      startOAuthRequest(provider);
+    }, 250);
+  }, []);
+
+  const cancelSubmit = useCallback(() => {
+    submitAbortRef.current?.abort();
+    submitAbortRef.current = null;
+    if (oauthTimerRef.current !== null) {
+      window.clearTimeout(oauthTimerRef.current);
+      oauthTimerRef.current = null;
+    }
+    setSubmitting(false);
   }, []);
 
   return {
@@ -281,5 +328,6 @@ export function useAuthSession(): AuthSessionController {
     updateNickname,
     logout,
     startOAuth,
+    cancelSubmit,
   };
 }
