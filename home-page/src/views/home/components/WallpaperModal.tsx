@@ -3,13 +3,27 @@ import { Check, Image as ImageIcon, Palette, Upload } from 'lucide-react';
 import { AppModal } from '../../../components';
 import { APP_MODAL_SIDEBAR_CLASS } from '../../../components/AppModal';
 import { ThemePreset, themePresetToSettings } from '../../../data/themePresets';
-import { fetchRemoteWallpapers, getCachedDefaultWallpapers } from '../../../services/themeApi';
+import {
+  DefaultWallpapersCache,
+  WallpaperPage,
+  fetchDynamicWallpapers,
+  fetchRemoteWallpapers,
+  getCachedDefaultWallpapers,
+  getCachedDynamicWallpapers,
+} from '../../../services/themeApi';
 import { AppSettings, WallpaperOption } from '../../../types';
 import { resolveCachedWallpaperUrl, useCachedImageUrl } from '../../../utils/wallpaperCache';
 import { preloadWallpaper } from '../../../utils/wallpaperLoader';
 import { createWallpaperPlaceholderBackground } from '../../../utils/wallpaperPlaceholder';
+import { SegmentedSwitch } from '../settings/SegmentedSwitch';
 
 type WallpaperTab = 'themes' | 'gallery' | 'upload';
+type GalleryCategory = 'static' | 'dynamic';
+
+const GALLERY_CATEGORIES = [
+  { id: 'static', label: '静态壁纸' },
+  { id: 'dynamic', label: '动态壁纸' },
+];
 
 interface WallpaperModalProps {
   settings: AppSettings;
@@ -31,12 +45,22 @@ const GalleryWallpaperCard: React.FC<GalleryWallpaperCardProps> = ({
   placeholderBackground,
   onSelect,
 }) => {
+  const [hovered, setHovered] = useState(false);
   const previewSrc = useCachedImageUrl(wp.thumbSrc || wp.src);
+  const isVideo = wp.kind === 'video' && Boolean(wp.videoUrl);
   return (
     <button
       type="button"
-      onMouseEnter={() => void resolveCachedWallpaperUrl(wp.src)}
-      onFocus={() => void resolveCachedWallpaperUrl(wp.src)}
+      onMouseEnter={() => {
+        if (isVideo) setHovered(true);
+        else void resolveCachedWallpaperUrl(wp.src);
+      }}
+      onMouseLeave={() => setHovered(false)}
+      onFocus={() => {
+        if (isVideo) setHovered(true);
+        else void resolveCachedWallpaperUrl(wp.src);
+      }}
+      onBlur={() => setHovered(false)}
       onClick={onSelect}
       className={`group relative rounded-2xl overflow-hidden border text-left transition-all ${
         active
@@ -48,7 +72,17 @@ const GalleryWallpaperCard: React.FC<GalleryWallpaperCardProps> = ({
         className="aspect-video w-full relative overflow-hidden bg-slate-800"
         style={{ background: placeholderBackground }}
       >
-        {wp.kind === 'image' ? (
+        {isVideo && hovered ? (
+          <video
+            src={wp.videoUrl}
+            poster={previewSrc}
+            autoPlay
+            muted
+            loop
+            playsInline
+            className="w-full h-full object-cover"
+          />
+        ) : wp.kind === 'image' || isVideo ? (
           <img
             src={previewSrc}
             alt={wp.name}
@@ -68,61 +102,58 @@ const GalleryWallpaperCard: React.FC<GalleryWallpaperCardProps> = ({
   );
 };
 
-export const WallpaperModal: React.FC<WallpaperModalProps> = ({
-  settings,
-  themePresets,
-  onUpdateSettings,
-  onClose,
-}) => {
-  const [activeTab, setActiveTab] = useState<WallpaperTab>('themes');
-  const [isDragging, setIsDragging] = useState(false);
-  const [uploadStatus, setUploadStatus] = useState<'idle' | 'success'>('idle');
-  const fileInputRef = useRef<HTMLInputElement>(null);
-  const [cachedWallpapers] = useState(() => getCachedDefaultWallpapers());
-  const [wallpapers, setWallpapers] = useState<WallpaperOption[]>(
-    () => cachedWallpapers?.items ?? []
-  );
+function useWallpaperGallery(
+  active: boolean,
+  fetcher: (page: number, signal: AbortSignal) => Promise<WallpaperPage>,
+  getCached: () => DefaultWallpapersCache | null
+) {
+  const [cachedWallpapers] = useState(getCached);
+  const [items, setItems] = useState<WallpaperOption[]>(() => cachedWallpapers?.items ?? []);
   const [page, setPage] = useState(cachedWallpapers?.page ?? 1);
   const [pageCount, setPageCount] = useState(cachedWallpapers?.pageCount ?? 1);
-  const [galleryLoading, setGalleryLoading] = useState(false);
+  const [loading, setLoading] = useState(false);
   const [loadingMore, setLoadingMore] = useState(false);
   const [loadMoreError, setLoadMoreError] = useState(false);
   const loadingMoreRef = useRef(false);
   const loadMoreAbortRef = useRef<AbortController | null>(null);
 
-  const hasMore = page < pageCount;
-
   useEffect(() => {
-    if (activeTab !== 'gallery') return;
-    const cached = getCachedDefaultWallpapers();
+    if (!active) return;
+    const cached = getCached();
     if (cached?.fresh) {
-      setWallpapers(cached.items);
+      setItems(cached.items);
       setPage(cached.page);
       setPageCount(cached.pageCount);
       setLoadMoreError(false);
       return;
     }
     const controller = new AbortController();
-    setGalleryLoading(!cached);
+    setLoading(!cached);
     setLoadMoreError(false);
-    fetchRemoteWallpapers(1, controller.signal)
+    fetcher(1, controller.signal)
       .then((result) => {
         if (controller.signal.aborted) return;
-        setWallpapers(result.items);
+        setItems(result.items);
         setPage(result.page);
         setPageCount(result.pageCount);
       })
       .catch(() => {})
       .finally(() => {
-        if (!controller.signal.aborted) setGalleryLoading(false);
+        if (!controller.signal.aborted) setLoading(false);
       });
     return () => controller.abort();
-  }, [activeTab]);
+  }, [active, fetcher, getCached]);
 
   useEffect(() => () => loadMoreAbortRef.current?.abort(), []);
 
+  const abortLoadMore = () => {
+    loadMoreAbortRef.current?.abort();
+    loadingMoreRef.current = false;
+    setLoadingMore(false);
+  };
+
   const loadMore = async () => {
-    if (loadingMoreRef.current || galleryLoading || !hasMore) return;
+    if (loadingMoreRef.current || loading || page >= pageCount) return;
     loadMoreAbortRef.current?.abort();
     const controller = new AbortController();
     loadMoreAbortRef.current = controller;
@@ -130,9 +161,9 @@ export const WallpaperModal: React.FC<WallpaperModalProps> = ({
     setLoadingMore(true);
     setLoadMoreError(false);
     try {
-      const result = await fetchRemoteWallpapers(page + 1, controller.signal);
+      const result = await fetcher(page + 1, controller.signal);
       if (controller.signal.aborted) return;
-      setWallpapers((prev) => {
+      setItems((prev) => {
         const ids = new Set(prev.map((item) => item.id));
         return [...prev, ...result.items.filter((item) => !ids.has(item.id))];
       });
@@ -148,11 +179,45 @@ export const WallpaperModal: React.FC<WallpaperModalProps> = ({
     }
   };
 
+  return {
+    items,
+    loading,
+    loadingMore,
+    loadMoreError,
+    hasMore: page < pageCount,
+    loadMore,
+    abortLoadMore,
+  };
+}
+
+export const WallpaperModal: React.FC<WallpaperModalProps> = ({
+  settings,
+  themePresets,
+  onUpdateSettings,
+  onClose,
+}) => {
+  const [activeTab, setActiveTab] = useState<WallpaperTab>('themes');
+  const [galleryCategory, setGalleryCategory] = useState<GalleryCategory>('static');
+  const [isDragging, setIsDragging] = useState(false);
+  const [uploadStatus, setUploadStatus] = useState<'idle' | 'success'>('idle');
+  const fileInputRef = useRef<HTMLInputElement>(null);
+  const staticGallery = useWallpaperGallery(
+    activeTab === 'gallery' && galleryCategory === 'static',
+    fetchRemoteWallpapers,
+    getCachedDefaultWallpapers
+  );
+  const dynamicGallery = useWallpaperGallery(
+    activeTab === 'gallery' && galleryCategory === 'dynamic',
+    fetchDynamicWallpapers,
+    getCachedDynamicWallpapers
+  );
+  const gallery = galleryCategory === 'static' ? staticGallery : dynamicGallery;
+
   const handleGalleryScroll = (e: React.UIEvent<HTMLDivElement>) => {
     if (activeTab !== 'gallery') return;
     const el = e.currentTarget;
     if (el.scrollTop + el.clientHeight < el.scrollHeight - 120) return;
-    void loadMore();
+    void gallery.loadMore();
   };
 
   const handleUploadWallpaper = (file?: File) => {
@@ -191,9 +256,8 @@ export const WallpaperModal: React.FC<WallpaperModalProps> = ({
     <button
       type="button"
       onClick={() => {
-        loadMoreAbortRef.current?.abort();
-        loadingMoreRef.current = false;
-        setLoadingMore(false);
+        staticGallery.abortLoadMore();
+        dynamicGallery.abortLoadMore();
         setActiveTab(id);
         setUploadStatus('idle');
       }}
@@ -289,44 +353,74 @@ export const WallpaperModal: React.FC<WallpaperModalProps> = ({
       )}
 
       {activeTab === 'gallery' && (
-        <div>
-          {galleryLoading ? (
+        <div className="space-y-5">
+          <SegmentedSwitch
+            className="w-fit"
+            options={GALLERY_CATEGORIES}
+            value={galleryCategory}
+            onChange={(id) => {
+              staticGallery.abortLoadMore();
+              dynamicGallery.abortLoadMore();
+              setGalleryCategory(id as GalleryCategory);
+            }}
+          />
+          {gallery.loading ? (
             <div className="py-8 text-center text-xs text-slate-500 dark:text-[var(--app-dark-muted)]">
               加载中...
             </div>
-          ) : wallpapers.length ? (
+          ) : gallery.items.length ? (
             <>
               <div className="grid grid-cols-5 gap-3.5">
-                {wallpapers.map((wp) => (
-                  <GalleryWallpaperCard
-                    key={wp.id}
-                    wallpaper={wp}
-                    active={settings.wallpaperId === wp.id}
-                    placeholderBackground={createWallpaperPlaceholderBackground({
-                      seed: wp.id,
-                      accentColor: settings.accentColor,
-                      secondaryColor: settings.secondaryColor,
-                      surfaceMode: settings.surfaceMode,
-                    })}
-                    onSelect={() =>
-                      onUpdateSettings({
-                        wallpaperId: wp.id,
-                        wallpaperUrl: wp.src,
-                        backgroundType: wp.kind,
-                      })
-                    }
-                  />
-                ))}
+                {gallery.items.map((wp) => {
+                  const isDynamic = wp.kind === 'video';
+                  return (
+                    <GalleryWallpaperCard
+                      key={wp.id}
+                      wallpaper={wp}
+                      active={
+                        settings.wallpaperId === wp.id &&
+                        (isDynamic
+                          ? settings.backgroundType === 'video'
+                          : settings.backgroundType !== 'video')
+                      }
+                      placeholderBackground={createWallpaperPlaceholderBackground({
+                        seed: wp.id,
+                        accentColor: settings.accentColor,
+                        secondaryColor: settings.secondaryColor,
+                        surfaceMode: settings.surfaceMode,
+                      })}
+                      onSelect={() =>
+                        isDynamic
+                          ? onUpdateSettings({
+                              wallpaperId: wp.id,
+                              wallpaperUrl: wp.src,
+                              backgroundType: 'video',
+                              videoUrl: wp.videoUrl,
+                              videoCoverUrl: wp.src,
+                            })
+                          : onUpdateSettings({
+                              wallpaperId: wp.id,
+                              wallpaperUrl: wp.src,
+                              backgroundType: wp.kind,
+                            })
+                      }
+                    />
+                  );
+                })}
               </div>
-              {hasMore && (
+              {gallery.hasMore && (
                 <div className="py-4 text-center">
                   <button
                     type="button"
-                    disabled={loadingMore}
-                    onClick={() => void loadMore()}
+                    disabled={gallery.loadingMore}
+                    onClick={() => void gallery.loadMore()}
                     className="px-4 py-2 rounded-xl text-xs  border border-slate-200 dark:border-[var(--app-dark-border)] text-slate-600 dark:text-[var(--app-dark-muted)] hover:bg-slate-100 dark:hover:bg-[var(--app-dark-surface-soft)] disabled:opacity-60 transition-colors"
                   >
-                    {loadingMore ? '加载中...' : loadMoreError ? '加载失败，点击重试' : '加载更多'}
+                    {gallery.loadingMore
+                      ? '加载中...'
+                      : gallery.loadMoreError
+                        ? '加载失败，点击重试'
+                        : '加载更多'}
                   </button>
                 </div>
               )}

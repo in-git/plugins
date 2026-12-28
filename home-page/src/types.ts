@@ -68,9 +68,10 @@ export interface WallpaperOption {
   id: string;
   name: string;
   subtitle: string;
-  kind: 'image' | 'gradient';
+  kind: 'image' | 'gradient' | 'video';
   src: string;
   thumbSrc?: string;
+  videoUrl?: string;
 }
 
 export type SearchEngineId = 'bing' | 'google' | 'baidu' | 'duckduckgo';

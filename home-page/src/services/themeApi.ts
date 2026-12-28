@@ -9,6 +9,7 @@ const PUBLIC_THEMES_PATH = '/site-admin/public/themes';
 const PUBLIC_WALLPAPERS_PATH = '/site-admin/public/wallpapers';
 const DEFAULT_WALLPAPER_CATEGORY = '默认';
 const WALLPAPERS_CACHE_KEY = 'wenlong_home_default_wallpapers_v2';
+const DYNAMIC_WALLPAPERS_CACHE_KEY = 'wenlong_home_dynamic_wallpapers_v1';
 const WALLPAPERS_CACHE_TTL = 6 * 60 * 60 * 1000;
 export const WALLPAPER_PAGE_SIZE = 15;
 const MINIO_HOST = 'a75a497797d64d90f.app.workbuddy.host';
@@ -46,6 +47,8 @@ interface BackendWallpaper {
   category?: string | null;
   imageUrl?: string | null;
   thumbUrl?: string | null;
+  mime?: string | null;
+  type?: string | null;
   width?: number | null;
   height?: number | null;
 }
@@ -162,9 +165,9 @@ export interface DefaultWallpapersCache extends WallpaperPage {
   fresh: boolean;
 }
 
-export function getCachedDefaultWallpapers(): DefaultWallpapersCache | null {
+function readCachedWallpapers(key: string): DefaultWallpapersCache | null {
   try {
-    const raw = window.localStorage.getItem(WALLPAPERS_CACHE_KEY);
+    const raw = window.localStorage.getItem(key);
     if (!raw) return null;
     const parsed = JSON.parse(raw) as {
       updatedAt?: unknown;
@@ -194,10 +197,16 @@ export function getCachedDefaultWallpapers(): DefaultWallpapersCache | null {
   }
 }
 
-function saveCachedDefaultWallpapers(page: WallpaperPage): void {
+export const getCachedDefaultWallpapers = (): DefaultWallpapersCache | null =>
+  readCachedWallpapers(WALLPAPERS_CACHE_KEY);
+
+export const getCachedDynamicWallpapers = (): DefaultWallpapersCache | null =>
+  readCachedWallpapers(DYNAMIC_WALLPAPERS_CACHE_KEY);
+
+function saveCachedWallpapers(key: string, page: WallpaperPage): void {
   try {
     window.localStorage.setItem(
-      WALLPAPERS_CACHE_KEY,
+      key,
       JSON.stringify({ ...page, updatedAt: Date.now() })
     );
   } catch {
@@ -205,15 +214,18 @@ function saveCachedDefaultWallpapers(page: WallpaperPage): void {
   }
 }
 
-export async function fetchRemoteWallpapers(
-  page = 1,
-  signal?: AbortSignal
-): Promise<WallpaperPage> {
-  const params = new URLSearchParams({
-    category: DEFAULT_WALLPAPER_CATEGORY,
-    page: String(page),
-    pageSize: String(WALLPAPER_PAGE_SIZE),
-  });
+const VIDEO_URL_PATTERN = /\.(mp4|webm|mov|mkv|avi|m4v|mpeg|mpg|ogv|3gp|flv|wmv|ts)$/i;
+
+const isVideoWallpaper = (item: BackendWallpaper): boolean =>
+  cleanText(item.type).toLowerCase() === 'dynamic' ||
+  cleanText(item.mime).toLowerCase().startsWith('video/') ||
+  VIDEO_URL_PATTERN.test(cleanText(item.imageUrl).split(/[?#]/)[0]);
+
+const requestWallpapers = async (
+  params: URLSearchParams,
+  signal?: AbortSignal,
+  dynamic = false
+): Promise<WallpaperPage> => {
   const base = import.meta.env.DEV
     ? PUBLIC_WALLPAPERS_PATH
     : `${STRAPI_ORIGIN}${PUBLIC_WALLPAPERS_PATH}`;
@@ -224,26 +236,72 @@ export async function fetchRemoteWallpapers(
   const items = list
     .map((item): WallpaperOption | null => {
       const id = cleanText(item.documentId);
-      const src = resolveMediaUrl(cleanText(item.imageUrl));
-      if (!id || !src) return null;
+      if (!id) return null;
       const width = Number(item.width) || 0;
       const height = Number(item.height) || 0;
+      const subtitle = width && height ? `${width}×${height}` : '';
+      const name = cleanText(item.title) || '未命名壁纸';
+      if (dynamic) {
+        if (!isVideoWallpaper(item)) return null;
+        const videoUrl = resolveMediaUrl(cleanText(item.imageUrl));
+        const cover = resolveMediaUrl(cleanText(item.thumbUrl));
+        if (!videoUrl) return null;
+        return {
+          id,
+          name,
+          subtitle,
+          kind: 'video',
+          src: cover,
+          thumbSrc: cover || undefined,
+          videoUrl,
+        };
+      }
+      const src = resolveMediaUrl(cleanText(item.imageUrl));
+      if (!src) return null;
       return {
         id,
-        name: cleanText(item.title) || '未命名壁纸',
-        subtitle: width && height ? `${width}×${height}` : '',
+        name,
+        subtitle,
         kind: 'image',
         src,
         thumbSrc: resolveMediaUrl(cleanText(item.thumbUrl)) || undefined,
       };
     })
     .filter((item): item is WallpaperOption => item !== null);
-  const result: WallpaperPage = {
+  return {
     items,
-    page,
+    page: Math.max(1, Number(params.get('page')) || 1),
     pageCount: Math.max(1, Number(payload.pagination?.pageCount) || 1),
     total: Number(payload.pagination?.total) || items.length,
   };
-  if (page === 1 && items.length > 0) saveCachedDefaultWallpapers(result);
+};
+
+export async function fetchRemoteWallpapers(
+  page = 1,
+  signal?: AbortSignal
+): Promise<WallpaperPage> {
+  const params = new URLSearchParams({
+    category: DEFAULT_WALLPAPER_CATEGORY,
+    page: String(page),
+    pageSize: String(WALLPAPER_PAGE_SIZE),
+  });
+  const result = await requestWallpapers(params, signal);
+  if (page === 1 && result.items.length > 0) saveCachedWallpapers(WALLPAPERS_CACHE_KEY, result);
+  return result;
+}
+
+export async function fetchDynamicWallpapers(
+  page = 1,
+  signal?: AbortSignal
+): Promise<WallpaperPage> {
+  const params = new URLSearchParams({
+    type: 'dynamic',
+    page: String(page),
+    pageSize: String(WALLPAPER_PAGE_SIZE),
+  });
+  const result = await requestWallpapers(params, signal, true);
+  if (page === 1 && result.items.length > 0) {
+    saveCachedWallpapers(DYNAMIC_WALLPAPERS_CACHE_KEY, result);
+  }
   return result;
 }

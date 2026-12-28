@@ -1,5 +1,7 @@
 import React from 'react';
 import { AlertCircle, Eye, EyeOff, Loader2, Lock, Mail, UserRound, X } from 'lucide-react';
+import authBg from '../../../../assets/images/wallpaper_alpine_mist_1795852578493.jpg';
+import brandIcon from '../../../../logo.webp';
 import { Button } from '../../../components/ui/button';
 import { Input } from '../../../components/ui/input';
 import { translateAuthError } from '../../../services/authApi';
@@ -40,17 +42,33 @@ export const AuthPanel: React.FC<AuthPanelProps> = ({
 
   return (
     <div className="relative flex-1 flex min-h-0">
-      <div className="flex-1 overflow-y-auto desk-scroll [scrollbar-width:none] [&::-webkit-scrollbar]:hidden p-8">
-        <button
-          type="button"
-          aria-label="关闭"
-          disabled={submitting}
-          onClick={onClose}
-          className="absolute right-5 top-5 z-20 w-10 h-10 rounded-full flex items-center justify-center border border-[var(--app-modal-border)] bg-white/80 dark:bg-[var(--app-dark-surface-strong)] text-slate-600 dark:text-[var(--app-dark-muted)] hover:bg-slate-100 dark:hover:bg-white/10 transition-colors disabled:opacity-50"
-        >
-          <X className="w-4 h-4" />
-        </button>
-        <div className="relative" aria-busy={submitting}>
+      <div className="relative hidden sm:block w-[44%] shrink-0 overflow-hidden">
+        <img
+          src={authBg}
+          alt=""
+          className="absolute inset-0 w-full h-full object-cover"
+        />
+        <div className="absolute inset-0 bg-gradient-to-t from-black/55 via-black/10 to-transparent" />
+        <div className="absolute inset-x-0 bottom-0 flex items-center gap-2.5 p-6 text-white">
+          <span className="w-8 h-8 rounded-xl bg-white flex items-center justify-center shrink-0">
+            <img src={brandIcon} alt="" className="w-6 h-6 object-contain" />
+          </span>
+          <span className="text-sm font-semibold tracking-tight">文龙办公主页</span>
+        </div>
+      </div>
+
+      <button
+        type="button"
+        aria-label="关闭"
+        disabled={submitting}
+        onClick={onClose}
+        className="absolute right-5 top-5 z-20 w-10 h-10 rounded-full flex items-center justify-center border border-[var(--app-modal-border)] bg-white/80 dark:bg-[var(--app-dark-surface-strong)] text-slate-600 dark:text-[var(--app-dark-muted)] hover:bg-slate-100 dark:hover:bg-white/10 transition-colors disabled:opacity-50"
+      >
+        <X className="w-4 h-4" />
+      </button>
+
+      <div className="relative flex-1 min-w-0 flex flex-col overflow-y-auto desk-scroll [scrollbar-width:none] [&::-webkit-scrollbar]:hidden p-8">
+        <div className="relative my-auto" aria-busy={submitting}>
           {submittingOverlay}
           {loading ? (
             <div className="flex justify-center py-8">
@@ -85,7 +103,7 @@ export const AuthPanel: React.FC<AuthPanelProps> = ({
                   </label>
                 )}
 
-                <label className="block space-y-4">
+                <label className="block space-y-2">
                   <span className="text-xs  text-slate-600 dark:text-[var(--app-dark-muted)]">
                     邮箱
                   </span>

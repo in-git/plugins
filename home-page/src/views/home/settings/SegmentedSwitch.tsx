@@ -1,18 +1,26 @@
 import React from 'react';
+import { cn } from '@/lib/utils';
 import { SegmentedOption } from './types';
 
 interface SegmentedSwitchProps {
   options: SegmentedOption[];
   value: string;
   onChange: (id: string) => void;
+  className?: string;
 }
 
 export const SegmentedSwitch: React.FC<SegmentedSwitchProps> = ({
   options,
   value,
   onChange,
+  className,
 }) => (
-  <div className="flex items-center gap-1 p-1 rounded-xl bg-slate-100 dark:bg-[var(--app-dark-surface-soft)]">
+  <div
+    className={cn(
+      'flex items-center gap-1 p-1 rounded-xl bg-slate-100 dark:bg-[var(--app-dark-surface-soft)]',
+      className
+    )}
+  >
     {options.map((option) => (
       <button
         key={option.id}

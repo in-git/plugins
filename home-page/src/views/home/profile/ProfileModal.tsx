@@ -53,7 +53,7 @@ export const ProfileModal: React.FC<ProfileModalProps> = (props) => {
         dialogClassName={
           user
             ? 'w-[min(92vw,720px)] h-[min(80vh,560px)] sm:max-w-none'
-            : 'w-[min(92vw,420px)]'
+            : 'w-[min(92vw,760px)] h-[min(86vh,560px)] sm:max-w-none'
         }
         showHeader={!!user}
         showCloseTrigger={!!user && !submitting && !configBusy}
