@@ -46,9 +46,9 @@ export function useProfileModal({
     setMode('login');
     setShowPwd(false);
     setPassword('');
-    setNickname(user?.username ?? '');
+    setNickname(user?.nickname ?? '');
     setActiveTab('profile');
-  }, [isOpen, user?.username]);
+  }, [isOpen, user?.nickname]);
 
   useEffect(() => {
     if (!isOpen) {

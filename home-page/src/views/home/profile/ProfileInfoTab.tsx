@@ -29,13 +29,10 @@ export const ProfileInfoTab: React.FC<ProfileInfoTabProps> = ({
     <div className="space-y-4">
       <div className="flex items-center gap-3">
         <div className="w-11 h-11 rounded-full bg-blue-600 text-white flex items-center justify-center text-base  shrink-0">
-          {user.username.slice(0, 1).toUpperCase()}
+          {(user.nickname || '?').slice(0, 1).toUpperCase()}
         </div>
         <div className="flex-1 min-w-0">
-          <div className="text-sm  truncate">{user.username}</div>
-          <div className="mt-0.5 text-xs text-slate-500 dark:text-[var(--app-dark-muted)] truncate">
-            {user.email}
-          </div>
+          <div className="text-sm  truncate">{user.nickname}</div>
         </div>
         {syncPill && (
           <span
@@ -74,7 +71,7 @@ export const ProfileInfoTab: React.FC<ProfileInfoTabProps> = ({
           <Button
             type="submit"
             className="h-10 px-4"
-            disabled={submitting || !nickname.trim() || nickname.trim() === user.username}
+            disabled={submitting || !nickname.trim() || nickname.trim() === user.nickname}
           >
             {submitting && <Loader2 className="w-3.5 h-3.5 animate-spin" />}
             保存
